@@ -124,7 +124,10 @@ export class Game {
       card: () => this.round.card,
       course: () => ({ seed: this.round.seed, mode: this.round.mode, strokes: this.round.strokes, holeIndex: this.round.holeIndex }),
       startCourse: (mode, seed) => this.startCourse(mode, seed),
-      dismissSummary: () => this.toNextHole(),
+      dismissSummary: () => {
+        this.menuOpen = false; // the summary sheet set it; leaving it on would freeze the next hole
+        this.toNextHole();
+      },
       onClose: () => void (this.menuOpen = false),
     });
     this.hud.setLeftHanded(this.settings.leftHanded);
@@ -384,7 +387,10 @@ export class Game {
     if (o.kind === 'holed' || o.kind === 'pickedUp') {
       this.ball = restBall(this.round.hole.cup, 'holed');
       this.message = this.holedMessage();
-      if (o.gimme) this.message.lines.unshift(GIMME_NOTE);
+      if (o.gimme) {
+        this.message.lines.unshift(GIMME_NOTE);
+        this.audio.play('ball', { type: 'holed', pos: { ...this.round.hole.cup } }); // cup sound and buzz for the tap-in too
+      }
     } else if (o.kind === 'water' || o.kind === 'outOfBounds') {
       this.ball = restBall(this.round.ball);
       this.message = this.penaltyMessage(o.kind, o.penalty);
