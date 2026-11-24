@@ -1,0 +1,330 @@
+# One Hand Golf — Design Document
+
+Working title. Version 0.1 (first playable). Last updated 2026-11-23.
+
+## 1. Pitch
+
+A portrait, mobile-web golf game you can play with one thumb while holding the phone in the same
+hand. Every hole is generated on the fly (par 3, 4 or 5), so the course never ends. The swing is
+a Golden Tee style pull-back-and-flick, adapted from a trackball to a thumb.
+
+Session shape: open the page, you are on a tee within two seconds, and a hole takes about a
+minute. Stop any time; it resumes where you left off.
+
+## 2. Pillars
+
+1. **One hand, always.** If a feature needs a second hand, a second finger, or a reach to the top
+   of the screen, it is redesigned or cut. This outranks every other pillar.
+2. **The swing is the game.** Skill lives in the thumb gesture: how far back, how clean the
+   flick, what angle. Luck plays a small part.
+3. **Endless but fair.** Any generated hole can be finished at par by a competent player. No
+   impossible carries, no greens in a lake.
+4. **Calm, natural look.** Reads like a softened aerial photo of a real course. Not cartoon.
+5. **Instant.** No accounts, no loading screens, no assets to download. Works offline once loaded.
+
+## 3. Core loop
+
+1. Hole intro: a quick fly-over from green back to tee (tap anywhere in the thumb zone to skip).
+2. Aim, pick a club (auto-picked for you), swing.
+3. Watch the ball fly, bounce and roll. Camera follows.
+4. Repeat until holed. On the green the same gesture putts.
+5. Score card flashes for the hole, then the next hole generates. Forever.
+
+There is no timer and nothing happens until you swing: the game always waits for you.
+
+## 4. Controls
+
+### 4.1 One-hand rules (apply to every screen)
+
+- Portrait only. Every interactive element sits in the **thumb zone**: the bottom 45% of the screen.
+  The top 55% is display only (course view, hole info, wind).
+- Single touch only. No pinch, no two-finger anything, no long-press that hides a required action.
+- Touch targets are at least 48 CSS px, 56 preferred, with 8 px gaps.
+- Secondary buttons hug the side of the holding hand. A **handedness** setting (right by default)
+  mirrors the layout.
+- Menus, score cards and dialogs are bottom sheets. Their buttons obey the same zone.
+- No time pressure anywhere. A half-finished gesture can always be cancelled.
+- The page never scrolls, zooms, or pull-to-refreshes. Respect safe-area insets.
+
+### 4.2 Screen layout (right-handed; mirrored for left)
+
+```
++--------------------------+
+| Hole 7  Par 4  412y   -2 |  info strip (display only)
+| Wind 8 mph  ->           |
+|                          |
+|       course view        |  display only; world is rotated
+|     (aim points up)      |  so the aim direction is "up"
+|                          |
+|            o  <- ball at ~58% of screen height
+|..........................|  thumb zone starts (45%)
+| [<   aim strip    >]     |  drag to rotate aim; tap an end = 1 degree
+| [- 7 iron 160y +] [map]  |  club stepper, overview toggle
+|                          |
+|        SWING PAD         |  pull down, flick up
+|                    [menu]|
++--------------------------+
+```
+
+### 4.3 The swing (Golden Tee, for a thumb)
+
+1. **Touch** anywhere on the swing pad. That point is the anchor.
+2. **Pull down** for the backswing. A power ring fills from 0 to 100% over a fixed pull distance
+   (about 120 CSS px), with ticks at 25/50/75. A light haptic tick at 100%. It clamps at 100.
+3. **Flick up** to hit. The swing fires when the thumb, moving up, crosses the anchor or lifts
+   off, whichever is first.
+4. **Cancel** by lifting during the backswing without flicking up. No stroke is counted.
+
+What the gesture produces:
+
+| Output | From | Notes |
+|---|---|---|
+| Power 0..1 | Backswing distance | Predictable and readable: this is the main dial. |
+| Tempo 0.8..1.0 multiplier on power | Flick speed | A lazy flick loses up to 20%. A committed flick gets all of it. |
+| Shape -1..1 | Angle of the flick against straight up | Inside a 5 degree dead zone it is straight. From 5 to 35 degrees it scales to full curve. The ball curves toward the side you flick to. |
+
+Thumbs naturally move in an arc, so a per-hand bias angle is subtracted before the dead zone. It
+is one tunable number per hand for v1. A calibration screen is future work.
+
+**Putting** uses the same gesture. Power maps to putt distance, there is no curve, and the flick
+angle gives only a small push or pull.
+
+### 4.4 Everything else
+
+- **Aim strip**: drag sideways to rotate the aim (the world turns; the ball stays put). Tap the
+  left or right end to nudge 1 degree. Aim starts pointed at the smart target (next fairway
+  waypoint, or the pin when in range).
+- **Club stepper**: minus and plus around the club name and its full carry. Auto-selected each
+  shot from the distance to target and the lie.
+- **Map**: tap to toggle a whole-hole overview. Tap again to return.
+- **Menu**: bottom sheet with score card, settings (handedness, sound, haptics), new round, seed.
+
+## 5. Shot model
+
+World units are yards (1 unit = 1 yard), height included. Putts display in feet.
+
+### 5.1 Clubs (full carry in yards, no wind, fairway lie)
+
+Driver 250, 3W 225, 5W 205, 4i 190, 5i 180, 6i 170, 7i 160, 8i 148, 9i 136, PW 122, GW 105,
+SW 88, LW 70, Putter. Lower-lofted clubs launch lower and roll further; wedges land soft.
+
+### 5.2 Ball physics (2.5D)
+
+The ball has a ground position, a height, and velocity for each. Fixed 120 Hz step, deterministic.
+
+- **Flight**: gravity plus drag, tuned so each club at 100% lands within 3% of its table carry.
+  Wind pushes the ball while it is airborne, more the higher it is. Shape adds a sideways
+  acceleration that fades through the flight.
+- **Landing**: bounce with restitution and energy loss per surface, then roll.
+- **Roll**: friction per surface. On the green the local slope accelerates the ball downhill.
+- **Cup**: the ball drops if it reaches the cup slower than a capture speed. Capture radius is a
+  little generous (about 1.5x real) because a thumb is not a putter.
+
+### 5.3 Lies
+
+| Surface | Distance | Accuracy | Roll |
+|---|---|---|---|
+| Tee, fairway | 100% | best | medium |
+| Rough | 85% | wider | short |
+| Sand | 70% (wedges 90%) | wider | very short |
+| Green | putter only by default | — | long, slope matters |
+
+A small random spread is applied per shot (about 1% power, half a degree on the fairway, more
+from rough and sand). It is drawn from a seeded stream so a round can be replayed.
+
+### 5.4 Hazards and rules
+
+- **Water**: +1 stroke. Drop where the ball last crossed into the water, on dry ground, no nearer
+  the hole.
+- **Out of bounds** (outside the hole's corridor): +1 stroke, replay from the previous spot.
+- **Trees**: a ball below canopy height inside a canopy loses most of its speed and drops. A ball
+  above it flies over.
+- **Stroke cap**: par + 5, then the ball is picked up and the hole is scored at the cap.
+
+## 6. Hole generation
+
+### 6.1 Seeds
+
+A round has a course seed. Hole `n` is generated from `hash(courseSeed, n)`, so the same seed
+always gives the same course, any hole can be regenerated alone, and nothing has to be stored.
+All randomness in generation and simulation comes from a small seeded PRNG. `Math.random` is
+never used there.
+
+### 6.2 Recipe
+
+1. **Par and length**: par 3 (25%), par 4 (50%), par 5 (25%), never three of the same in a row.
+   Lengths: par 3 110-220 y, par 4 290-440 y, par 5 470-570 y.
+2. **Routing**: a centerline from tee to green. Par 3s are straight or nearly so. Par 4s get zero
+   or one dogleg, par 5s one or two. Bends sit at landing distances (around 220-260 y from the
+   tee, then every 200-230 y).
+3. **Corridor**: hole bounds are the centerline padded by 60-80 y. Outside is out of bounds.
+4. **Fairway**: a ribbon around the centerline with slowly varying width (25-45 y), starting
+   60-100 y off the tee. Par 3s have little or none.
+5. **Green**: a blobby rounded shape 22-38 y across with a fringe of fairway. Its surface is a
+   smooth height field (a tilted plane plus one or two gentle bumps), max slope about 4%. The cup
+   sits at least 4 y from the edge on a flatter spot.
+6. **Hazards**: bunkers beside landing zones and around the green; water (a pond beside the line,
+   or sometimes a creek across it) on some holes; trees clustered in the rough and at dogleg
+   corners. Tee box is a small rectangle.
+7. **Wind**: direction and 0-15 mph per hole.
+8. **Rasterise**: stamp all shapes into a surface grid (1 y cells) for O(1) "what am I on"
+   lookups. The renderer and the physics both read this grid, so they can never disagree.
+
+### 6.3 Fairness checks
+
+After generating, validate. If any check fails, regenerate with the next attempt number (same
+seed, deterministic). After 20 failed attempts fall back to a plain, hazard-light template.
+
+- Tee, landing zones and green are on dry, in-bounds ground.
+- Each landing zone has fairway at least 22 y wide.
+- No forced carry over water or sand longer than 170 y.
+- The green is reachable along the ground from at least one side.
+- No tree canopy within 12 y of the tee line of flight for the first 40 y.
+
+A headless **bot golfer** (aims at the next waypoint, picks the right club, swings perfectly)
+plays hundreds of seeds in the test suite. Every hole must be finished by the bot in par + 2 or
+better. This is the guard that keeps "infinite" from meaning "sometimes broken".
+
+### 6.4 Difficulty
+
+A difficulty value rises from 0 to 1 over the first 18 holes, then wobbles between 0.6 and 1.
+It narrows fairways, adds hazards, strengthens wind and steepens greens. Hole 1 is always gentle.
+
+## 7. Modes, scoring, saving
+
+- **Endless** (default): hole after hole, running score against par. A summary card every 9 holes.
+- **Seeded**: the course seed is shown in the menu and can be set from the URL (`?seed=`), so two
+  people can play the same course.
+- **Daily**: seed taken from today's date. Same course for everyone that day.
+- **Saving**: `localStorage` holds settings, the current round (seed, hole number, strokes, ball
+  position), the score card and bests. A reload resumes mid-hole.
+
+## 8. Look and camera
+
+### 8.1 Style
+
+Top-down view, drawn on a 2D canvas. The target is "aerial photograph, simplified": natural,
+slightly desaturated colours, soft shadows from one sun direction, subtle texture. No outlines,
+no thick strokes, no bouncy animation, no faces on anything.
+
+| Element | Treatment |
+|---|---|
+| Rough | Deep green `#4c7038`, fine noise speckle |
+| Fairway | `#6a9a4a`, alternating mow stripes at about 4% lightness difference |
+| Green | `#7db35c`, smoother, thin lighter fringe |
+| Sand | `#d8c79a`, soft inner shadow at the lip, light grain |
+| Water | `#3d6c88` to `#2f566f` gradient, slow drifting highlights |
+| Trees | Layered canopy blobs `#2f5730` / `#3b6a39`, soft ground shadow offset by the sun |
+| Ball | White, hairline dark rim, shadow that separates from the ball with height |
+| Pin | Thin pole, small red flag that leans with the wind |
+| UI | Dark translucent panels, off-white text, one amber accent, system font |
+
+### 8.2 Camera
+
+- **Aiming**: the world is rotated so the aim direction is up. The ball sits at about 58% of
+  screen height, just above the thumb zone. Zoom is set so the current club's full distance lands
+  near the top of the view.
+- **Aim aid**: a thin line to the club's 100% landing point with a small landing circle, plus
+  distance to the pin. It shows the straight shot only: wind and shape are for the player to judge.
+- **Flight**: follows the ball with a little look-ahead, easing out as the ball climbs.
+- **Putting**: zooms in on the green. Slope is shown by small drifting marks that flow downhill.
+- **Overview**: fits the whole hole.
+
+### 8.3 Drawing cost
+
+The static hole (ground, sand, water, tree shadows) is baked once per hole into an offscreen
+canvas at about 4 px per yard, plus a sharper bake of the green for putting. Each frame draws the
+baked image under the camera transform, then the moving things (ball, shadow, flag, canopies,
+aim aid). Device pixel ratio is capped at 2.
+
+## 9. Sound and haptics
+
+Short synthesised sounds (Web Audio, no files): club strike scaled by power, landing thud by
+surface, splash, cup rattle. Haptics through `navigator.vibrate` where it exists (not iOS Safari):
+a tick at full backswing, a tap on impact, a longer buzz on hole-out. Both can be turned off.
+Audio stays silent until the first touch.
+
+## 10. Technical design
+
+### 10.1 Stack
+
+- TypeScript (strict), Vite, Canvas 2D, Pointer Events. **No runtime dependencies.**
+- Vitest for tests. `npm run check` is the type check; `npm test` is type check plus tests.
+- HUD and menus are plain DOM and CSS over the canvas.
+- Output is a static site (`dist/`) with relative paths, so it can be hosted anywhere. A web
+  manifest and a small service worker make it installable and offline-capable.
+
+### 10.2 Module map
+
+Logic that can be tested without a browser stays free of DOM and canvas.
+
+```
+src/
+  core/    types.ts (shared contracts)  rng.ts  vec.ts
+  gen/     hole generator, shapes, rasteriser, fairness checks, tuning.ts      (pure)
+  sim/     clubs, launch, ball step, lies, tuning.ts                            (pure)
+  input/   swing recogniser (state machine fed x, y, time), tuning.ts           (pure)
+  game/    round state machine, rules and penalties, scoring, save/load         (pure, storage injected)
+  bot/     bot golfer used by tests                                             (pure)
+  render/  bake, camera, scene, palette.ts                                      (canvas)
+  ui/      hud, controls, bottom sheets, styles                                 (DOM)
+  audio/   sounds, haptics
+  main.ts  wiring only
+```
+
+Each area owns its own tuning file, so tuning one thing does not collide with another. Tests sit
+next to the code as `*.test.ts`.
+
+### 10.3 Shared contracts (sketch; `src/core/types.ts` is the real thing)
+
+```ts
+type Vec2 = { x: number; y: number };
+enum Surface { Rough, Fairway, Green, Tee, Sand, Water, OutOfBounds }
+
+interface Hole {
+  courseSeed: number; index: number; par: 3 | 4 | 5; lengthYd: number;
+  width: number; height: number;                 // bounds in yards; origin top-left
+  tee: Vec2; cup: Vec2; centerline: Vec2[];      // waypoints: tee, landing zones, green centre
+  shapes: { tee: Vec2[]; fairway: Vec2[][]; green: Vec2[]; bunkers: Vec2[][]; water: Vec2[][] };
+  trees: { pos: Vec2; radius: number; height: number }[];
+  grid: { cell: number; cols: number; rows: number; data: Uint8Array };   // Surface per cell
+  green: { tilt: Vec2; bumps: { pos: Vec2; radius: number; height: number }[] };
+  wind: { dir: number; speedMph: number };
+}
+
+interface SwingResult { power: number; tempo: number; shape: number }     // 0..1, 0.8..1, -1..1
+interface BallState { pos: Vec2; z: number; vel: Vec2; vz: number; spin: number;
+                      phase: 'flight' | 'roll' | 'rest' | 'holed' }
+
+generateHole(courseSeed: number, index: number): Hole
+surfaceAt(hole: Hole, p: Vec2): Surface
+greenSlopeAt(hole: Hole, p: Vec2): Vec2
+launchBall(from: Vec2, aimRad: number, club: Club, swing: SwingResult, lie: Surface, rng: Rng): BallState
+stepBall(ball: BallState, hole: Hole, dt: number): BallEvent[]            // mutates ball
+```
+
+### 10.4 Loop
+
+Simulation runs at a fixed 120 Hz from an accumulator; rendering runs on `requestAnimationFrame`
+and interpolates. The round state machine has the states intro, aiming, swinging, ball moving,
+penalty, holed, score card. Only "aiming" accepts input other than skip.
+
+## 11. First-pass scope
+
+**In**: everything above, one parkland look, endless/seeded/daily modes, save and resume,
+sound and haptics, installable PWA.
+
+**Out for now**: terrain elevation off the green, backspin and shot types (chip, flop, punch),
+multiple course themes, thumb-arc calibration screen, multiplayer, leaderboards, accounts,
+replays, landscape orientation, desktop mouse polish beyond "it works for testing".
+
+**Expected to need tuning after first play** (all are single numbers in a tuning file): backswing
+pull distance, tempo curve, shape dead zone and hand bias, capture radius, green speed, wind
+strength, roll distances, difficulty ramp, camera zoom and ball height on screen, palette.
+
+## 12. Open questions
+
+- How should it reach the phone for play-testing: a static host (GitHub Pages, Netlify,
+  Cloudflare Pages) or the dev server over the local network? The build supports both.
+- Does the aim strip feel better as a drag strip (current choice) or as hold-to-turn buttons?
+- Should the aim aid hint at wind drift for beginners, with a setting to turn it off?

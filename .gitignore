@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.vite/
+*.log
+crew-notes.md
+crew-report.md
+.claude/settings.local.json
