@@ -66,9 +66,14 @@ export class Menu {
     this.input.placeholder = 'Seed';
     this.input.setAttribute('aria-label', 'Course seed');
     this.input.autocomplete = 'off';
-    const go = btn('seedGo', 'Go', () => {
+    const goSeed = (): void => {
       const s = seedFromText(this.input.value);
       if (s !== null) this.request('seeded', s);
+    };
+    const go = btn('seedGo', 'Go', goSeed);
+    this.input.enterKeyHint = 'go';
+    this.input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') goSeed(); // the keyboard's own Go key works too
     });
     const en = btn('seedEndless', 'Endless', () => this.request('endless'));
     const da = btn('seedDaily', 'Daily', () => this.request('daily'));
@@ -211,6 +216,7 @@ export class Menu {
   }
 
   private start(mode: Mode, seed?: number): void {
+    this.input.blur(); // drop the on-screen keyboard
     show(this.wrap, false);
     this.host.startCourse(mode, seed);
     this.host.onClose();
