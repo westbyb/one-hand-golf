@@ -67,7 +67,7 @@ describe('layout thumb zone', () => {
 
   it('every button and text field in the UI is placed through the layout table', () => {
     const makesControl = /(?<!function )\bbutton\(|el\('(input|select|textarea|button|a)'|createElement\('(input|select|textarea|button|a)'/;
-    const found = lines.filter((l) => makesControl.test(l.line));
+    const found = lines.filter((l) => !l.where.startsWith('./dom.ts:') && makesControl.test(l.line)); // dom.ts: the helpers themselves
     expect(found.length).toBeGreaterThan(5); // the scan is really reading the UI sources
     for (const l of found) expect(l.line, l.where).toMatch(/\.place\(/);
   });
