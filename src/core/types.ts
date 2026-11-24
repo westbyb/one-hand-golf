@@ -1,0 +1,134 @@
+// Shared contracts. Add fields or types; never rename or remove.
+// Units: yards for all distances and heights, radians for angles, seconds for time,
+// unless a comment says otherwise. World origin is top-left of the hole bounds, +y down.
+
+/** 2D point or vector, yards unless noted. */
+export interface Vec2 {
+  x: number; // yards (or unit-less for directions)
+  y: number; // yards
+}
+
+/** Ground type. Stored one byte per grid cell, so keep values below 256. */
+export enum Surface {
+  Rough = 0,
+  Fairway = 1,
+  Green = 2,
+  Tee = 3,
+  Sand = 4,
+  Water = 5,
+  OutOfBounds = 6,
+}
+
+export interface TreeObstacle {
+  pos: Vec2; // yards, trunk position
+  radius: number; // yards, canopy radius
+  height: number; // yards, top of canopy above ground
+}
+
+export interface GreenBump {
+  pos: Vec2; // yards, centre
+  radius: number; // yards, influence radius
+  height: number; // yards, peak height (negative for a dip)
+}
+
+export interface Hole {
+  courseSeed: number; // integer seed of the course
+  index: number; // hole number within the course, 0-based
+  par: 3 | 4 | 5;
+  lengthYd: number; // yards, tee to cup along the centreline
+  width: number; // yards, bounds width
+  height: number; // yards, bounds height (origin top-left)
+  tee: Vec2; // yards
+  cup: Vec2; // yards
+  cupRadius: number; // yards, ball drops if it reaches the cup slowly enough
+  centerline: Vec2[]; // yards, waypoints: tee, landing zones, green centre
+  shapes: {
+    tee: Vec2[]; // yards, polygon
+    fairway: Vec2[][]; // yards, polygons
+    green: Vec2[]; // yards, polygon
+    bunkers: Vec2[][]; // yards, polygons
+    water: Vec2[][]; // yards, polygons
+  };
+  trees: TreeObstacle[];
+  grid: {
+    cell: number; // yards per cell
+    cols: number; // cells across
+    rows: number; // cells down
+    data: Uint8Array; // Surface per cell, row-major, length cols*rows
+  };
+  green: {
+    tilt: Vec2; // yards of fall per 100 yards, direction ball is pushed
+    bumps: GreenBump[];
+  };
+  wind: {
+    dir: number; // radians, direction the wind blows toward
+    speedMph: number; // miles per hour
+  };
+}
+
+export interface Club {
+  id: string; // stable identifier, e.g. 'driver', '7i', 'putter'
+  name: string; // display name
+  carryYd: number; // yards, full swing carry, no wind, fairway lie
+  loftRad: number; // radians, launch angle above horizontal
+  rollFactor: number; // unit-less, multiplier on landing roll (1 = normal)
+  isPutter: boolean; // putter rolls on the ground and ignores loft
+  maxPowerYd: number; // yards, distance at power 1 (putter: feet are shown in UI)
+}
+
+export interface SwingResult {
+  power: number; // 0..1, fraction of full swing distance
+  tempo: number; // 0.8..1, 1 is ideal tempo; lower costs distance and accuracy
+  shape: number; // -1..1, negative hooks left, positive fades right
+}
+
+export type BallPhase = 'flight' | 'roll' | 'rest' | 'holed';
+
+export interface BallState {
+  pos: Vec2; // yards, ground position under the ball
+  z: number; // yards, height above ground
+  vel: Vec2; // yards per second, horizontal
+  vz: number; // yards per second, vertical (up positive)
+  spin: number; // revolutions per second, backspin positive
+  phase: BallPhase;
+}
+
+export type BallEvent =
+  | { type: 'landed'; pos: Vec2; surface: Surface; speed: number } // speed: yards per second at impact
+  | { type: 'bounced'; pos: Vec2; surface: Surface; speed: number } // speed: yards per second after bounce
+  | { type: 'hitTree'; pos: Vec2; tree: number } // tree: index into Hole.trees
+  | { type: 'enteredWater'; pos: Vec2; crossing: Vec2 } // crossing: yards, last dry point where the ball crossed the water edge
+  | { type: 'outOfBounds'; pos: Vec2; crossing: Vec2 } // crossing: yards, last in-bounds point
+  | { type: 'holed'; pos: Vec2 }
+  | { type: 'stopped'; pos: Vec2; surface: Surface };
+
+/** Seeded random stream. All logic randomness comes from here. */
+export interface Rng {
+  /** Next float in [0, 1). */
+  float(): number;
+  /** Integer in [min, max] inclusive. */
+  int(min: number, max: number): number;
+  /** Float in [min, max). */
+  range(min: number, max: number): number;
+  /** Uniformly chosen element; array must be non-empty. */
+  pick<T>(items: readonly T[]): T;
+  /** Independent child stream derived from this stream's seed and a label; does not advance this stream. */
+  fork(label: string): Rng;
+}
+
+// Function signatures (implemented in gen/ and sim/).
+export type GenerateHole = (courseSeed: number, index: number) => Hole;
+export type SurfaceAt = (hole: Hole, p: Vec2) => Surface;
+/** Ground slope on the green at p; yards of fall per yard, pointing downhill. */
+export type GreenSlopeAt = (hole: Hole, p: Vec2) => Vec2;
+/** aimRad: radians, 0 = +x axis, clockwise positive on screen (+y down). */
+export type LaunchBall = (
+  from: Vec2,
+  aimRad: number,
+  club: Club,
+  swing: SwingResult,
+  lie: Surface,
+  rng: Rng,
+) => BallState;
+/** Advances the ball by dt seconds; mutates ball; returns events in order. */
+export type StepBall = (ball: BallState, hole: Hole, dt: number) => BallEvent[];
