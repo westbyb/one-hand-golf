@@ -124,7 +124,10 @@ export class Game {
       card: () => this.round.card,
       course: () => ({ seed: this.round.seed, mode: this.round.mode, strokes: this.round.strokes, holeIndex: this.round.holeIndex }),
       startCourse: (mode, seed) => this.startCourse(mode, seed),
-      dismissSummary: () => this.toNextHole(),
+      dismissSummary: () => {
+        this.menuOpen = false; // the summary sheet set it; leaving it on would freeze the next hole
+        this.toNextHole();
+      },
       onClose: () => void (this.menuOpen = false),
     });
     this.hud.setLeftHanded(this.settings.leftHanded);
@@ -142,7 +145,11 @@ export class Game {
     this.round = this.initialRound();
     this.enterRound();
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') this.save();
+      if (document.visibilityState !== 'hidden') return;
+      // A backswing held while the page hides may never get its pointerup: drop it, no stroke.
+      this.pad.abort();
+      this.cancelSwing();
+      this.save();
     });
     requestAnimationFrame((ms) => this.frame(ms));
   }
@@ -226,7 +233,13 @@ export class Game {
 
   private startIntro(): void {
     const h = this.round.hole;
-    const pts: Vec2[] = [h.cup, ...[...h.centerline].reverse()];
+    // Skip waypoints right by the cup (the green centre): a leg of a few yards points anywhere
+    // and would spin the opening view.
+    const pts: Vec2[] = [h.cup];
+    for (const p of [...h.centerline].reverse()) {
+      const q = pts[pts.length - 1];
+      if (Math.hypot(p.x - q.x, p.y - q.y) >= T.INTRO_MIN_LEG_YD) pts.push(p);
+    }
     const last = pts[pts.length - 1];
     if (last.x !== h.tee.x || last.y !== h.tee.y) pts.push(h.tee);
     const cum = [0];
@@ -384,7 +397,10 @@ export class Game {
     if (o.kind === 'holed' || o.kind === 'pickedUp') {
       this.ball = restBall(this.round.hole.cup, 'holed');
       this.message = this.holedMessage();
-      if (o.gimme) this.message.lines.unshift(GIMME_NOTE);
+      if (o.gimme) {
+        this.message.lines.unshift(GIMME_NOTE);
+        this.audio.play('ball', { type: 'holed', pos: { ...this.round.hole.cup } }); // cup sound and buzz for the tap-in too
+      }
     } else if (o.kind === 'water' || o.kind === 'outOfBounds') {
       this.ball = restBall(this.round.ball);
       this.message = this.penaltyMessage(o.kind, o.penalty);

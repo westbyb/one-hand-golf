@@ -3,13 +3,13 @@
 import type { SwingResult } from '../core/types';
 import { attachSwing } from '../input/dom';
 import { SwingRecognizer, type SwingLive } from '../input/swing';
-import type { Hand } from '../input/tuning';
+import { SWING_TUNING, type Hand } from '../input/tuning';
 import { el, setText, type Placer } from './dom';
 import { swingReadout } from './format';
 import { PuttRingLabels, puttFeet } from './putting';
 import { getClub } from '../sim/clubs';
 import {
-  CANCEL_MSG_S, DEPTH_DOT_PX, READOUT_S, RING_RADIUS_PX, RING_TICKS, RING_TICK_LEN_PX, TRACE_FADE_S, TRACE_MAX_POINTS,
+  CANCEL_MSG_S, DEPTH_DOT_PX, PULL_MAX_PAD_FRAC, READOUT_S, RING_LIFT_PX, RING_RADIUS_PX, RING_TICKS, RING_TICK_LEN_PX, TRACE_FADE_S, TRACE_MAX_POINTS,
 } from './tuning';
 
 export interface SwingPadHooks {
@@ -129,6 +129,8 @@ export class SwingPad {
         }
         const r = this.el.getBoundingClientRect();
         this.origin = { x: r.left, y: r.top };
+        // On short screens the pad is shorter than a full pull: shrink the pull so 100% stays reachable.
+        if (r.height > 0) this.recognizer.tuning.pullFullPx = Math.min(SWING_TUNING.pullFullPx, Math.round(r.height * PULL_MAX_PAD_FRAC));
         const p = this.local(e);
         this.points = [`${p.x},${p.y}`];
         this.recording = true;
@@ -204,12 +206,13 @@ export class SwingPad {
     const pull = this.recognizer.tuning.pullFullPx;
     const R = RING_RADIUS_PX;
     const C = 2 * Math.PI * R;
+    const ry = ay - RING_LIFT_PX; // ring centre, above the thumb
     for (const c of [this.ringBg, this.ringFill]) {
       c.setAttribute('cx', String(ax));
-      c.setAttribute('cy', String(ay));
+      c.setAttribute('cy', String(ry));
     }
     this.ringFill.setAttribute('stroke-dasharray', `${C * live.backswing} ${C}`);
-    this.ringFill.setAttribute('transform', `rotate(-90 ${ax} ${ay})`);
+    this.ringFill.setAttribute('transform', `rotate(-90 ${ax} ${ry})`);
     this.gfx.classList.toggle('full', live.full);
     this.gfx.classList.toggle('armed', live.armed);
     RING_TICKS.forEach((f, i) => {
@@ -218,9 +221,9 @@ export class SwingPad {
       const r1 = R + RING_TICK_LEN_PX / 2;
       const t = this.ticks[i];
       t.setAttribute('x1', String(ax + Math.cos(a) * r0));
-      t.setAttribute('y1', String(ay + Math.sin(a) * r0));
+      t.setAttribute('y1', String(ry + Math.sin(a) * r0));
       t.setAttribute('x2', String(ax + Math.cos(a) * r1));
-      t.setAttribute('y2', String(ay + Math.sin(a) * r1));
+      t.setAttribute('y2', String(ry + Math.sin(a) * r1));
       t.classList.toggle('passed', live.backswing >= f);
     });
     this.guide.setAttribute('x1', String(ax));
@@ -229,7 +232,7 @@ export class SwingPad {
     this.guide.setAttribute('y2', String(ay + pull));
     this.depth.setAttribute('cx', String(ax));
     this.depth.setAttribute('cy', String(ay + live.backswing * pull));
-    this.puttLabels.place(ax, ay, live.backswing);
+    this.puttLabels.place(ax, ry, live.backswing);
     this.trace.setAttribute('points', this.points.join(' '));
   }
 }

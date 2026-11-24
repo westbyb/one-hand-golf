@@ -143,7 +143,10 @@
 .ohg-club-carry { font-size: 13px; color: var(--ohg-text-dim); }
 
 /* Swing pad. */
-.ohg-pad { z-index: 1; touch-action: none; cursor: grab; }
+/* Above the aim strip and club row so the lifted power ring draws over them (it takes no touches);
+   the menu button, which sits inside the pad's area, stays above the pad. */
+.ohg-pad { z-index: 3; touch-action: none; cursor: grab; }
+.ohg-root > .ohg-menu-btn { z-index: 4; }
 .ohg-pad-face {
   position: absolute;
   inset: 4px 16px 16px 16px;
@@ -152,11 +155,12 @@
   border: 1px solid var(--ohg-line);
   pointer-events: none;
 }
+/* The hint sits near the top of the pad: a swing started high has room for a full pull. */
 .ohg-pad-hint {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 28px;
+  top: 22px;
   text-align: center;
   color: var(--ohg-text-dim);
   font-size: 14px;
@@ -165,7 +169,7 @@
 .ohg-pad-readout {
   position: absolute;
   left: 50%;
-  top: 14px;
+  bottom: 24px;
   transform: translateX(-50%);
   padding: 6px 14px;
   border-radius: 12px;
@@ -191,7 +195,7 @@
 .ohg-pad-gfx.done,
 .ohg-pad-gfx.cancelled { opacity: 0; transition: opacity var(--ohg-fade) ease-in; }
 .ohg-guide { stroke: var(--ohg-line); stroke-width: 2; stroke-dasharray: 4 6; }
-.ohg-ring-bg { fill: rgba(18, 22, 18, 0.35); stroke: var(--ohg-line); stroke-width: 7; }
+.ohg-ring-bg { fill: rgba(18, 22, 18, 0.8); stroke: var(--ohg-line); stroke-width: 7; }
 .ohg-ring-fill { fill: none; stroke: var(--ohg-text); stroke-width: 7; stroke-linecap: round; }
 .ohg-pad-gfx.full .ohg-ring-fill { stroke: var(--ohg-accent); }
 .ohg-pad-gfx.cancelled .ohg-ring-fill { stroke: var(--ohg-text-dim); }

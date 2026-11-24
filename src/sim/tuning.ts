@@ -37,7 +37,7 @@ export const LIES: Record<Surface, LieTuning> = {
 export const WEDGE_IDS: readonly string[] = ['pw', 'gw', 'sw', 'lw']; // clubs that get wedgeDistanceMul
 export const PUTTER_SPREAD_MUL = 0.3; // putter spread is this fraction of the lie spread
 export const TEMPO_MIN = 0.8; // lowest tempo the input can give
-export const TEMPO_DISTANCE_LOSS = 0.1; // distance lost at the lowest tempo (linear up to tempo 1)
+export const TEMPO_DISTANCE_LOSS = 0.2; // distance lost at the lowest tempo, linear up to tempo 1 (DESIGN 4.3: up to 20%)
 export const TEMPO_SPREAD_MUL = 2; // spread multiplier at the lowest tempo (linear down to 1)
 
 // ---- Bounce and roll, per surface the ball lands on or rolls over ----
@@ -62,7 +62,7 @@ export const REST_SPEED = 0.02; // yd/s; below this, and not pushed by a slope, 
 
 // ---- Green (DESIGN 5.2) ----
 export const SLOPE_GAIN = 1.5; // multiplier on gravity pull along the green slope (game feel knob)
-export const BUMP_SHARPNESS = 2; // exponent of the bump falloff (1 - (d/r)^2)^this
+// The green's shape (tilt and bumps) comes from src/gen; its slope formula lives in gen/green.ts.
 
 // ---- Cup (DESIGN 5.2) ----
 export const REAL_CUP_RADIUS_YD = 0.059; // a real cup is 4.25 in across
@@ -78,6 +78,9 @@ export const TREE_TRUNK_KEEP = 0.1; // fraction of speed kept when a rolling bal
 
 // ---- Putter ----
 export const PUTTER_ROLL_DECEL = GROUND[Surface.Green].rollDecel; // yd/s^2 assumed when turning power into putt speed
+// The fringe is fairway on the grid. A putt from off the green rolls over it at this rate until it
+// first reaches the green, so the aim line and the feet on the ring stay true. Raise for a slower fringe.
+export const PUTT_FRINGE_DECEL = PUTTER_ROLL_DECEL; // yd/s^2
 // Power curve: distance = PUTT_MAX_YD * power ^ k, with k set so a quarter pull rolls PUTT_QUARTER_YD.
 // Short putts get most of the pull; 55 yd covers a 40 yd uphill putt on the biggest, steepest greens.
 export const PUTT_MAX_YD = 55; // yd rolled on a flat green at a full pull (165 ft)

@@ -171,3 +171,20 @@ describe('green slope', () => {
     expect(b.z).toBe(0);
   });
 });
+
+describe('putting from the fringe', () => {
+  // flatGreenHole: green of radius 30 round the cup at (60, 100); fairway (the fringe) outside it.
+  const DOWN = Math.PI / 2;
+
+  it('a putt from just off the green rolls the distance the ring promises', () => {
+    const from = { x: 60, y: 133 }; // 3 yd of fringe, then green
+    const r = takeShot(flatGreenHole(), from, -Math.PI / 2, putter, { power: puttPowerFor(10), tempo: 1, shape: 0 }, Surface.Fairway, createRng(4));
+    expect(Math.abs(dist(r.ball.pos, from) - 10)).toBeLessThan(0.4);
+  });
+
+  it('a putt that runs off the green slows on the fairway as usual', () => {
+    const from = { x: 60, y: 120 }; // 10 yd from the green edge, rolling off it
+    const r = takeShot(flatGreenHole(), from, DOWN, putter, { power: puttPowerFor(20), tempo: 1, shape: 0 }, Surface.Green, createRng(4));
+    expect(dist(r.ball.pos, from)).toBeLessThan(14); // 10 yd of green, then the fairway's own friction
+  });
+});

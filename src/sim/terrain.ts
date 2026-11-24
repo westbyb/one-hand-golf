@@ -1,7 +1,7 @@
 // Ground lookups on a Hole: surface under a point and green slope.
 import { Surface } from '../core/types';
 import type { Hole, Vec2 } from '../core/types';
-import { BUMP_SHARPNESS } from './tuning';
+import { fieldSlope } from '../gen/green';
 
 /** Surface at p. Anything outside the hole's bounds or grid is OutOfBounds. */
 export function surfaceAt(hole: Hole, p: Vec2): Surface {
@@ -13,21 +13,11 @@ export function surfaceAt(hole: Hole, p: Vec2): Surface {
   return g.data[cy * g.cols + cx] as Surface;
 }
 
-/** Ground slope at p, yards of fall per yard, pointing downhill. Tilt plus bumps. */
+/**
+ * Ground slope at p, yards of fall per yard, pointing downhill. Tilt plus bumps. The same height
+ * field the generator built and the renderer draws (gen/green.ts), so they can never disagree.
+ * The caller decides where it applies (the sim only uses it on Green cells).
+ */
 export function greenSlopeAt(hole: Hole, p: Vec2): Vec2 {
-  let sx = hole.green.tilt.x / 100;
-  let sy = hole.green.tilt.y / 100;
-  for (const b of hole.green.bumps) {
-    const dx = p.x - b.pos.x;
-    const dy = p.y - b.pos.y;
-    const d = Math.hypot(dx, dy);
-    if (d >= b.radius || d < 1e-9) continue;
-    const u = d / b.radius;
-    // height = H * (1 - u^2)^n; d height / d d = H * n * (1 - u^2)^(n-1) * (-2u / r)
-    const dh = b.height * BUMP_SHARPNESS * Math.pow(1 - u * u, BUMP_SHARPNESS - 1) * ((-2 * u) / b.radius);
-    // downhill is minus the gradient
-    sx -= (dh * dx) / d;
-    sy -= (dh * dy) / d;
-  }
-  return { x: sx, y: sy };
+  return fieldSlope(hole.green, p);
 }

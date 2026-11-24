@@ -51,6 +51,15 @@ export function createAudio(getSettings: () => AudioSettings): GameAudio {
     for (const type of ['pointerdown', 'touchend', 'keydown'])
       document.addEventListener(type, unlock, { passive: true, capture: true });
   }
+  // src/pwa sends these when the page is hidden or shown (DESIGN 9: quiet in the background).
+  if (typeof window !== 'undefined') {
+    window.addEventListener('ohg:pause', () => {
+      if (ctx && ctx.state === 'running') void ctx.suspend().catch(() => undefined);
+    });
+    window.addEventListener('ohg:resume', () => {
+      if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => undefined); // else the next touch resumes it
+    });
+  }
 
   const sound = (cue: Cue | null): void => {
     if (!cue || !ctx || !out || !noise || !getSettings().sound) return;

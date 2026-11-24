@@ -11,10 +11,10 @@ export const GREEN_BAKE_MIN_ZOOM = 5; // CSS px per yard above which the green b
 export const MAX_DPR = 2; // device pixel ratio cap
 
 // ---- Camera ----
-export const BALL_ANCHOR_Y = 0.58; // ball sits at this fraction of screen height when aiming
+export const BALL_ANCHOR_Y = 0.5; // ball sits at this fraction of screen height when aiming (above the thumb zone at 0.55)
 export const AIM_TOP_MARGIN = 0.12; // club's full distance lands this far below the top (fraction of height)
 export const AIM_MIN_FIT_YD = 25; // aiming never zooms in further than fitting this distance
-export const FLIGHT_ANCHOR_Y = 0.55; // ball sits here while it flies
+export const FLIGHT_ANCHOR_Y = 0.45; // follow point sits here while the ball flies (the ball trails it a little)
 export const FLIGHT_LOOKAHEAD_S = 0.45; // follow point leads the ball by this many seconds of velocity
 export const FLIGHT_ZOOM_OUT_PER_YD = 0.012; // zoom falls by this fraction per yard of height
 export const FLIGHT_MIN_ZOOM_FRAC = 0.55; // zoom never drops below this fraction of the aiming zoom

@@ -322,7 +322,29 @@ replays, landscape orientation, desktop mouse polish beyond "it works for testin
 pull distance, tempo curve, shape dead zone and hand bias, capture radius, green speed, wind
 strength, roll distances, difficulty ramp, camera zoom and ball height on screen, palette.
 
-## 12. Open questions
+## 12. As built (first playable, where the build knowingly differs)
+
+- **Ball height on screen**: the ball sits at 50% of screen height when aiming, not 58%. At 58% it
+  sat under the aim strip, inside the thumb zone. In flight the camera's follow point sits at 45%.
+- **Power ring**: drawn about 60 px above the touch point, over the club row, so the pulling thumb
+  does not cover it. The swing hint sits at the top of the pad to invite a high start, because a
+  full 120 px pull needs room below the anchor. On short phones the full pull shrinks to 75% of
+  the pad's height so 100% stays reachable.
+- **Timed messages**: the penalty message, holed banner and score flash advance on short timers
+  (and any tap skips them). Nothing that needs input is timed. The nine-hole summary waits for a tap.
+- **During flight** the thumb zone takes no input at all, menu included (10.4: only aiming accepts input).
+- **Reload mid-flight**: a shot in flight is not saved. Reloading returns to aiming from where that
+  shot was played, with the stroke not counted.
+- **Gimme**: a ball that stops within 1.5 ft of the cup is tapped in for one stroke (a setting in
+  `game/tuning.ts`, on by default).
+- **Fringe**: the fringe is fairway on the surface grid. A putt from the fringe rolls over it at
+  green speed until it reaches the green, so the aim line and the feet on the ring stay true; the
+  putter is picked by default when only a short strip of fringe lies between ball and green.
+- **Cup capture radius** comes from the generator (`CUP_RADIUS_YD`, 0.09 y, about 1.5x a real cup).
+- **Haptics** do nothing on iOS Safari (no `navigator.vibrate`), as expected.
+- Tuning knobs and where they live: see `TUNING.md`.
+
+## 13. Open questions
 
 - How should it reach the phone for play-testing: a static host (GitHub Pages, Netlify,
   Cloudflare Pages) or the dev server over the local network? The build supports both.
