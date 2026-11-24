@@ -37,7 +37,7 @@ export const LIES: Record<Surface, LieTuning> = {
 export const WEDGE_IDS: readonly string[] = ['pw', 'gw', 'sw', 'lw']; // clubs that get wedgeDistanceMul
 export const PUTTER_SPREAD_MUL = 0.3; // putter spread is this fraction of the lie spread
 export const TEMPO_MIN = 0.8; // lowest tempo the input can give
-export const TEMPO_DISTANCE_LOSS = 0.1; // distance lost at the lowest tempo (linear up to tempo 1)
+export const TEMPO_DISTANCE_LOSS = 0.2; // distance lost at the lowest tempo, linear up to tempo 1 (DESIGN 4.3: up to 20%)
 export const TEMPO_SPREAD_MUL = 2; // spread multiplier at the lowest tempo (linear down to 1)
 
 // ---- Bounce and roll, per surface the ball lands on or rolls over ----
