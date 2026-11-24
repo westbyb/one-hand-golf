@@ -1,0 +1,55 @@
+﻿import { describe, expect, it } from 'vitest';
+import { newCard, recordHole } from '../game';
+import { roundInProgress, scoreRows, shareLink, summaryLines, totalLine } from './menulogic';
+
+describe('score card rows', () => {
+  it('lists holes with strokes, par and to-par, and a running total', () => {
+    let card = newCard();
+    card = recordHole(card, { index: 0, par: 4, strokes: 3, pickedUp: false });
+    card = recordHole(card, { index: 1, par: 3, strokes: 5, pickedUp: false });
+    const rows = scoreRows(card);
+    expect(rows.map((r) => [r.hole, r.par, r.strokes, r.toPar])).toEqual([[1, 4, 3, '-1'], [2, 3, 5, '+2']]);
+    expect(totalLine(card)).toBe('Total +1 after 2 holes');
+  });
+  it('handles an empty card', () => {
+    expect(scoreRows(newCard())).toEqual([]);
+    expect(totalLine(newCard())).toContain('after 0 holes');
+  });
+});
+
+describe('roundInProgress', () => {
+  it('is false only for a fresh round', () => {
+    expect(roundInProgress({ strokes: 0, holeIndex: 0, played: 0 })).toBe(false);
+    expect(roundInProgress({ strokes: 1, holeIndex: 0, played: 0 })).toBe(true);
+    expect(roundInProgress({ strokes: 0, holeIndex: 2, played: 2 })).toBe(true);
+  });
+});
+
+describe('summaryLines', () => {
+  it('mentions the best nine only when it is one', () => {
+    const n = { fromHole: 0, toHole: 8, strokes: 38, par: 36, toPar: 2, isBestNine: false };
+    expect(summaryLines(n)).toHaveLength(2);
+    expect(summaryLines({ ...n, isBestNine: true })).toHaveLength(3);
+  });
+});
+
+describe('shareLink', () => {
+  it('uses Web Share when present', async () => {
+    let got = '';
+    expect(await shareLink({ share: async (d) => void (got = d.url ?? '') }, 't', 'u')).toBe('shared');
+    expect(got).toBe('u');
+  });
+  it('copies when Web Share is missing or fails', async () => {
+    let copied = '';
+    const writeText = async (s: string): Promise<void> => void (copied = s);
+    expect(await shareLink({ writeText }, 't', 'link')).toBe('copied');
+    expect(copied).toBe('link');
+    expect(await shareLink({ share: async () => Promise.reject(new Error('no')), writeText }, 't', 'l2')).toBe('copied');
+  });
+  it('treats a dismissed share sheet as done and reports failure when nothing works', async () => {
+    const abort = Object.assign(new Error('x'), { name: 'AbortError' });
+    expect(await shareLink({ share: async () => Promise.reject(abort) }, 't', 'u')).toBe('shared');
+    expect(await shareLink({}, 't', 'u')).toBe('failed');
+  });
+});
+

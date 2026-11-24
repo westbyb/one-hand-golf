@@ -1,0 +1,240 @@
+﻿// Menu bottom sheet (DESIGN 4.1, 4.4, 7): main page, score card, settings, course seed and modes,
+// new-round confirmation and the nine-hole summary. Every control comes from the layout table.
+import type { Mode, NineSummary, ScoreCard, Settings } from '../game';
+import { buildSeedLink, seedFromText } from '../game';
+import { button, el, setText, show, type Placer } from './dom';
+import type { ControlId } from './layout';
+import { modeLabel, roundInProgress, scoreRows, shareLink, summaryLines, totalLine } from './menulogic';
+
+export interface MenuHost {
+  settings(): Settings;
+  setSettings(s: Settings): void; // apply at once and save
+  card(): ScoreCard;
+  course(): { seed: number; mode: Mode; strokes: number; holeIndex: number };
+  startCourse(mode: Mode, seed?: number): void; // endless: fresh seed, daily: today's, seeded: seed
+  dismissSummary(): void;
+  onClose(): void;
+}
+
+type Page = 'main' | 'card' | 'settings' | 'seed' | 'confirm' | 'summary';
+
+const NOTE_MS = 2500; // how long "Link copied" stays in the title
+
+export class Menu {
+  private readonly wrap: HTMLDivElement;
+  private readonly title: HTMLDivElement;
+  private readonly body: HTMLDivElement;
+  private readonly list: HTMLDivElement;
+  private readonly input: HTMLInputElement;
+  private readonly closeBtn: HTMLButtonElement;
+  private readonly handBtn: HTMLButtonElement;
+  private readonly soundBtn: HTMLButtonElement;
+  private readonly hapticsBtn: HTMLButtonElement;
+  private readonly pages = new Map<Page, HTMLElement[]>();
+  private page: Page = 'main';
+  private pending: { mode: Mode; seed?: number } | null = null;
+  private summary: NineSummary | null = null;
+  private note = '';
+  private noteTimer = 0;
+
+  constructor(parent: HTMLElement, placer: Placer, private readonly host: MenuHost) {
+    this.wrap = el('div', 'ohg-sheet-wrap', parent);
+    const scrim = el('div', 'ohg-scrim', this.wrap);
+    scrim.addEventListener('pointerdown', (e) => e.preventDefault());
+    const panel = placer.place(el('div', 'ohg-sheet ohg-panel', this.wrap), 'sheet');
+    this.title = el('div', 'ohg-sheet-title', panel);
+    this.body = el('div', 'ohg-sheet-body', panel);
+
+    const btn = (id: ControlId, label: string, tap: () => void): HTMLButtonElement =>
+      placer.place(button('ohg-sheet-btn', this.wrap, label, tap), id);
+    const sc = btn('menuScore', 'Score card', () => this.go('card'));
+    const se = btn('menuSettings', 'Settings', () => this.go('settings'));
+    const nr = btn('menuNewRound', 'New round', () => this.request('endless'));
+    const sd = btn('menuSeed', 'Course seed', () => this.go('seed'));
+    this.closeBtn = btn('sheetClose', 'Close', () => this.back());
+    this.closeBtn.classList.add('ohg-sheet-close');
+
+    this.list = placer.place(el('div', 'ohg-sheet-list', this.wrap), 'cardList');
+
+    this.handBtn = btn('setHand', '', () => this.change({ leftHanded: !this.host.settings().leftHanded }));
+    this.soundBtn = btn('setSound', '', () => this.change({ sound: !this.host.settings().sound }));
+    this.hapticsBtn = btn('setHaptics', '', () => this.change({ haptics: !this.host.settings().haptics }));
+
+    this.input = placer.place(el('input', 'ohg-sheet-input', this.wrap), 'seedInput');
+    this.input.type = 'text';
+    this.input.inputMode = 'numeric';
+    this.input.placeholder = 'Seed';
+    this.input.setAttribute('aria-label', 'Course seed');
+    this.input.autocomplete = 'off';
+    const go = btn('seedGo', 'Go', () => {
+      const s = seedFromText(this.input.value);
+      if (s !== null) this.request('seeded', s);
+    });
+    const en = btn('seedEndless', 'Endless', () => this.request('endless'));
+    const da = btn('seedDaily', 'Daily', () => this.request('daily'));
+    const sh = btn('seedShare', 'Share', () => void this.share());
+    const no = btn('confirmNo', 'Cancel', () => this.go('main'));
+    const yes = btn('confirmYes', 'Start new', () => this.confirm());
+    yes.classList.add('ohg-sheet-accent');
+
+    this.pages.set('main', [sc, se, nr, sd, this.closeBtn]);
+    this.pages.set('card', [this.list, this.closeBtn]);
+    this.pages.set('settings', [this.handBtn, this.soundBtn, this.hapticsBtn, this.closeBtn]);
+    this.pages.set('seed', [this.input, go, en, da, sh, this.closeBtn]);
+    this.pages.set('confirm', [no, yes]);
+    this.pages.set('summary', [this.closeBtn]);
+    show(this.wrap, false);
+  }
+
+  get isOpen(): boolean {
+    return this.wrap.style.display !== 'none';
+  }
+
+  open(): void {
+    this.summary = null;
+    this.go('main');
+    show(this.wrap, true);
+  }
+
+  close(): void {
+    if (!this.isOpen) return;
+    show(this.wrap, false);
+    this.input.blur();
+    this.host.onClose();
+  }
+
+  /** The nine-hole card: shown by the game after every ninth hole, one tap (Continue) dismisses it. */
+  showSummary(n: NineSummary): void {
+    this.summary = n;
+    this.go('summary');
+    show(this.wrap, true);
+  }
+
+  get summaryOpen(): boolean {
+    return this.isOpen && this.page === 'summary';
+  }
+
+  // ---------------------------------------------------------------- pages
+
+  private back(): void {
+    if (this.page === 'summary') {
+      show(this.wrap, false);
+      this.summary = null;
+      this.host.dismissSummary();
+    } else if (this.page === 'main') this.close();
+    else this.go('main');
+  }
+
+  private go(page: Page): void {
+    this.page = page;
+    for (const [p, els] of this.pages) for (const e of els) if (p !== page) show(e, false);
+    for (const e of this.pages.get(page) ?? []) show(e, true);
+    const h = this.host.course();
+    let title = 'Menu';
+    let body = '';
+    let close = 'Back';
+    if (page === 'main') {
+      title = `Menu  -  ${modeLabel(h.mode)}`;
+      close = 'Close';
+    } else if (page === 'card') {
+      const card = this.host.card();
+      title = card.played === 0 ? 'Score card' : `Score card  -  ${totalLine(card)}`;
+      this.fillList(card);
+    } else if (page === 'settings') {
+      title = 'Settings';
+      this.syncSettings();
+    } else if (page === 'seed') {
+      title = `Seed ${h.seed}  -  ${modeLabel(h.mode)}`;
+      this.input.value = String(h.seed);
+    } else if (page === 'confirm') {
+      title = 'Start a new round?';
+      body = 'Your current round will be lost.';
+    } else if (this.summary) {
+      title = 'Nine holes done';
+      body = summaryLines(this.summary).join('\n');
+      close = 'Continue';
+    }
+    setText(this.title, this.note && page === 'seed' ? this.note : title);
+    setText(this.body, body);
+    setText(this.closeBtn, close);
+  }
+
+  private fillList(card: ScoreCard): void {
+    this.list.textContent = '';
+    const rows = scoreRows(card);
+    if (rows.length === 0) el('div', 'ohg-sheet-empty', this.list, 'No holes finished yet.');
+    for (const r of rows) {
+      const row = el('div', 'ohg-sheet-row', this.list);
+      el('span', 'ohg-sheet-hole', row, `Hole ${r.hole}`);
+      el('span', 'ohg-sheet-dim', row, `Par ${r.par}`);
+      el('span', '', row, `${r.strokes}`);
+      el('span', 'ohg-sheet-dim ohg-sheet-name', row, r.name);
+      el('span', 'ohg-strong ohg-sheet-topar', row, r.toPar);
+    }
+    this.list.scrollTop = this.list.scrollHeight; // newest holes in view
+  }
+
+  // ---------------------------------------------------------------- settings
+
+  private change(patch: Partial<Settings>): void {
+    this.host.setSettings({ ...this.host.settings(), ...patch });
+    this.syncSettings();
+  }
+
+  private syncSettings(): void {
+    const s = this.host.settings();
+    const set = (b: HTMLButtonElement, name: string, on: boolean, text: string): void => {
+      setText(b, `${name}\n${text}`);
+      b.classList.toggle('on', on);
+    };
+    set(this.handBtn, 'Hand', false, s.leftHanded ? 'Left' : 'Right');
+    set(this.soundBtn, 'Sound', s.sound, s.sound ? 'On' : 'Off');
+    set(this.hapticsBtn, 'Haptics', s.haptics, s.haptics ? 'On' : 'Off');
+  }
+
+  // ---------------------------------------------------------------- modes
+
+  /** Starts a course now, or asks first when a round is in progress. */
+  private request(mode: Mode, seed?: number): void {
+    const c = this.host.course();
+    if (roundInProgress({ strokes: c.strokes, holeIndex: c.holeIndex, played: this.host.card().played })) {
+      this.pending = { mode, seed };
+      this.go('confirm');
+    } else this.start(mode, seed);
+  }
+
+  private confirm(): void {
+    const p = this.pending;
+    this.pending = null;
+    if (p) this.start(p.mode, p.seed);
+    else this.go('main');
+  }
+
+  private start(mode: Mode, seed?: number): void {
+    show(this.wrap, false);
+    this.host.startCourse(mode, seed);
+    this.host.onClose();
+  }
+
+  private async share(): Promise<void> {
+    const url = buildSeedLink(location.href, this.host.course().seed);
+    const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
+    const r = await shareLink(
+      {
+        share: typeof nav.share === 'function' ? (d) => nav.share!(d) : undefined,
+        writeText: navigator.clipboard ? (t) => navigator.clipboard.writeText(t) : undefined,
+      },
+      'One Hand Golf course',
+      url,
+    );
+    this.note = r === 'copied' ? 'Link copied' : r === 'failed' ? 'Could not share the link' : '';
+    if (this.page === 'seed' && this.note) {
+      setText(this.title, this.note);
+      window.clearTimeout(this.noteTimer);
+      this.noteTimer = window.setTimeout(() => {
+        this.note = '';
+        if (this.page === 'seed') setText(this.title, `Seed ${this.host.course().seed}  -  ${modeLabel(this.host.course().mode)}`);
+      }, NOTE_MS);
+    }
+  }
+}
