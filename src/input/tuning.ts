@@ -1,0 +1,67 @@
+// Swing and aim gesture tuning. Distances are CSS pixels, times milliseconds, speeds CSS px
+// per second, angles degrees (converted to radians in logic). DESIGN.md 4.3 and 4.4.
+
+export type Hand = 'right' | 'left';
+
+export interface SwingTuning {
+  pullFullPx: number;
+  minPullPx: number;
+  armTravelPx: number;
+  disarmPx: number;
+  easeTolerancePx: number;
+  speedWindowMs: number;
+  maxGapMs: number;
+  flickMinSpeed: number;
+  flickFullSpeed: number;
+  puttFlickMinSpeed: number;
+  puttFlickFullSpeed: number;
+  tempoMin: number;
+  tempoCurve: number;
+  deadZoneDeg: number;
+  fullShapeDeg: number;
+  angleMinTravelPx: number;
+  handBiasDeg: Record<Hand, number>;
+  puttPushMaxDeg: number;
+}
+
+export const SWING_TUNING: SwingTuning = {
+  pullFullPx: 120, // pull distance below the anchor that gives 100% power
+  minPullPx: 12, // backswing shorter than this cannot fire; lifting cancels instead
+  armTravelPx: 10, // upward travel from the turn point before a flick counts (beats jitter)
+  disarmPx: 10, // moving back down this far after arming aborts the flick and resumes backswing
+  easeTolerancePx: 12, // a slow upward drift beyond this lowers power (lets you ease off an overpull)
+  speedWindowMs: 50, // flick speed is measured over this trailing window
+  maxGapMs: 32, // a gap between samples longer than this is a pause, counted as this long
+  flickMinSpeed: 250, // upward speed that arms a flick; tempo is at its minimum here
+  flickFullSpeed: 900, // upward speed at or above which tempo is a perfect 1.0
+  puttFlickMinSpeed: 150, // putt mode: upward speed that arms a stroke
+  puttFlickFullSpeed: 450, // putt mode: upward speed for full tempo (putts are gentler strokes)
+  tempoMin: 0.8, // tempo multiplier for the laziest flick that still fires
+  tempoCurve: 0.6, // exponent on the 0..1 speed fraction; below 1 rewards a moderate flick early
+  deadZoneDeg: 5, // flick angles (after hand bias) inside this count as dead straight
+  fullShapeDeg: 35, // flick angle (after hand bias) that gives full shape of 1
+  angleMinTravelPx: 6, // live angle reads 0 until the thumb has moved up this far
+  handBiasDeg: {
+    right: -4, // a right thumb arcs up and to the left; this much leftward drift reads as straight
+    left: 4, // mirror of the right hand
+  },
+  puttPushMaxDeg: 2, // putt mode: push or pull at a full-shape angle, in degrees off the aim line
+};
+
+export interface AimTuning {
+  degPerPx: number;
+  accelDegPerPx2: number;
+  dragSign: number;
+  nudgeDeg: number;
+  tapSlopPx: number;
+  endZonePx: number;
+}
+
+export const AIM_TUNING: AimTuning = {
+  degPerPx: 0.1, // aim sensitivity near the start of a drag: degrees per pixel (fine control)
+  accelDegPerPx2: 0.001, // extra degrees per pixel squared, so long drags turn quickly
+  dragSign: 1, // +1: dragging right turns the aim clockwise (to the right)
+  nudgeDeg: 1, // a tap on either end of the strip nudges the aim this much
+  tapSlopPx: 8, // a press that moves less than this is a tap, not a drag
+  endZonePx: 56, // width of the tappable nudge zone at each end of the strip
+};
