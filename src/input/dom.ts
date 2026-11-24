@@ -63,7 +63,15 @@ export function attachAim(el: HTMLElement, aim: AimControl, onAim: (aimRad: numb
     aim.cancel(e.pointerId);
     onAim(aim.aimRad);
   };
-  return listen(el, down, move, up, cancel);
+  const lost = (e: PointerEvent): void => {
+    if (aim.active) cancel(e); // capture lost without a pointerup: free the strip for the next touch
+  };
+  el.addEventListener('lostpointercapture', lost);
+  const detach = listen(el, down, move, up, cancel);
+  return () => {
+    el.removeEventListener('lostpointercapture', lost);
+    detach();
+  };
 }
 
 type Handler = (e: PointerEvent) => void;
