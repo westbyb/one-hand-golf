@@ -17,6 +17,7 @@ import { aimOffset, formatDistance, formatToPar, scoreName, shortClubName } from
 import { Hud, type MessageText } from './hud';
 import { FixedStep } from './loop';
 import { Menu } from './menu';
+import { GIMME_NOTE, puttAimYd } from './putting';
 import { SwingPad } from './swingpad';
 import * as T from './tuning';
 import './styles.css';
@@ -383,6 +384,7 @@ export class Game {
     if (o.kind === 'holed' || o.kind === 'pickedUp') {
       this.ball = restBall(this.round.hole.cup, 'holed');
       this.message = this.holedMessage();
+      if (o.gimme) this.message.lines.unshift(GIMME_NOTE);
     } else if (o.kind === 'water' || o.kind === 'outOfBounds') {
       this.ball = restBall(this.round.ball);
       this.message = this.penaltyMessage(o.kind, o.penalty);
@@ -478,7 +480,7 @@ export class Game {
     const c = this.club;
     if (!c.isPutter) return effectiveCarry(c, this.round.lie);
     const toCup = Math.hypot(this.round.hole.cup.x - this.round.ball.x, this.round.hole.cup.y - this.round.ball.y);
-    return Math.min(c.maxPowerYd, Math.max(T.PUTT_AIM_MIN_YD, toCup));
+    return puttAimYd(c, this.round.phase === 'swinging' ? this.pad.recognizer.live.backswing : null, toCup);
   }
 
   /** The aim the view is turned to right now (also orients the wind arrow). */

@@ -7,7 +7,9 @@ import {
   CROSSING_MAX,
   CROSSING_STEP,
   CUP_CAPTURE_SPEED,
+  CUP_EDGE_SPEED_FRAC,
   CUP_RADIUS_MUL,
+  REAL_CUP_RADIUS_YD,
   GRAVITY,
   GROUND,
   MAX_KEEP_HORIZONTAL,
@@ -166,8 +168,10 @@ function stepRolling(b: BallState, hole: Hole, dt: number, events: BallEvent[]):
   const nowSpeed = Math.hypot(vx, vy);
 
   // Cup: swept test so a fast ball cannot skip over it between steps.
-  const cupR = hole.cupRadius * CUP_RADIUS_MUL;
-  if (nowSpeed < CUP_CAPTURE_SPEED && segmentDistance(prev, b.pos, hole.cup) <= cupR) {
+  // A centred ball drops at a firmer pace than one catching the lip.
+  const cupR = Math.max(hole.cupRadius, REAL_CUP_RADIUS_YD * CUP_RADIUS_MUL);
+  const off = segmentDistance(prev, b.pos, hole.cup) / cupR;
+  if (off <= 1 && nowSpeed < CUP_CAPTURE_SPEED * (1 - (1 - CUP_EDGE_SPEED_FRAC) * off * off)) {
     b.pos.x = hole.cup.x;
     b.pos.y = hole.cup.y;
     b.vel.x = 0;

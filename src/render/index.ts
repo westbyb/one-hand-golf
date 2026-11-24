@@ -95,7 +95,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     layer(baked.ground);
     if (camera.pose.zoom >= GREEN_BAKE_MIN_ZOOM) layer(baked.green);
     drawWaterHighlights(ctx, scene, pattern, view.time);
-    if (view.mode === 'putting') drawSlopeMarks(ctx, scene, view.time);
+    if (view.mode === 'putting') drawSlopeMarks(ctx, scene, view.time, camera.pose.zoom);
 
     // Screen layers (CSS px).
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -1,5 +1,6 @@
 // Club table, DESIGN 5.1. Carry is full swing, no wind, fairway lie.
 import type { Club } from '../core/types';
+import { PUTT_MAX_YD } from './tuning';
 
 const deg = (d: number): number => (d * Math.PI) / 180;
 
@@ -23,8 +24,8 @@ export const CLUBS: readonly Club[] = [
   iron('gw', 'Gap Wedge', 105, 41, 0.6),
   iron('sw', 'Sand Wedge', 88, 46, 0.5),
   iron('lw', 'Lob Wedge', 70, 52, 0.4),
-  // Putter: rolls on the ground. maxPowerYd is the putt length at power 1 on a flat green (90 ft).
-  { id: 'putter', name: 'Putter', carryYd: 30, loftRad: 0, rollFactor: 1, isPutter: true, maxPowerYd: 30 },
+  // Putter: rolls on the ground. maxPowerYd is the putt length at power 1 on a flat green (sim/putt.ts curve).
+  { id: 'putter', name: 'Putter', carryYd: PUTT_MAX_YD, loftRad: 0, rollFactor: 1, isPutter: true, maxPowerYd: PUTT_MAX_YD },
 ];
 
 export function getClub(id: string): Club {

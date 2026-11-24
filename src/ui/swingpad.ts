@@ -6,6 +6,8 @@ import { SwingRecognizer, type SwingLive } from '../input/swing';
 import type { Hand } from '../input/tuning';
 import { el, setText, type Placer } from './dom';
 import { swingReadout } from './format';
+import { PuttRingLabels, puttFeet } from './putting';
+import { getClub } from '../sim/clubs';
 import {
   CANCEL_MSG_S, DEPTH_DOT_PX, READOUT_S, RING_RADIUS_PX, RING_TICKS, RING_TICK_LEN_PX, TRACE_FADE_S, TRACE_MAX_POINTS,
 } from './tuning';
@@ -40,6 +42,7 @@ export class SwingPad {
   private readonly ticks: SVGLineElement[] = [];
   private readonly depth: SVGCircleElement;
   private readonly trace: SVGPolylineElement;
+  private readonly puttLabels: PuttRingLabels;
   private origin = { x: 0, y: 0 }; // pad's client position at touch-down
   private points: string[] = [];
   private recording = false;
@@ -64,6 +67,7 @@ export class SwingPad {
     this.ringFill = svg('circle', 'ohg-ring-fill', this.gfx);
     for (let i = 0; i < RING_TICKS.length; i++) this.ticks.push(svg('line', 'ohg-tick', this.gfx));
     this.depth = svg('circle', 'ohg-depth', this.gfx);
+    this.puttLabels = new PuttRingLabels(this.gfx);
     this.ringBg.setAttribute('r', String(RING_RADIUS_PX));
     this.ringFill.setAttribute('r', String(RING_RADIUS_PX));
     this.depth.setAttribute('r', String(DEPTH_DOT_PX));
@@ -79,6 +83,7 @@ export class SwingPad {
 
   setPutt(putt: boolean): void {
     this.recognizer.putt = putt;
+    this.puttLabels.setClub(putt ? getClub('putter') : null);
     this.idleHint();
   }
 
@@ -154,7 +159,8 @@ export class SwingPad {
         this.recording = false;
         this.began = false;
         if (ev.type === 'fired') {
-          this.flash(swingReadout(ev.result, this.recognizer.putt), false, READOUT_S);
+          const ft = this.recognizer.putt ? puttFeet(getClub('putter'), ev.result.power) : undefined;
+          this.flash(swingReadout(ev.result, this.recognizer.putt, ft), false, READOUT_S);
           this.gfx.classList.add('done');
           this.hooks.onFire(ev.result);
         } else {
@@ -223,6 +229,7 @@ export class SwingPad {
     this.guide.setAttribute('y2', String(ay + pull));
     this.depth.setAttribute('cx', String(ax));
     this.depth.setAttribute('cy', String(ay + live.backswing * pull));
+    this.puttLabels.place(ax, ay, live.backswing);
     this.trace.setAttribute('points', this.points.join(' '));
   }
 }
