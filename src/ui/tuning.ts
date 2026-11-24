@@ -16,11 +16,11 @@ export const SETTLE_S = 0.7; // pause after the ball stops, before the rules are
 export const HOLED_SETTLE_S = 0.4; // shorter pause when it drops
 export const PENALTY_MSG_S = 2.4; // penalty message stays this long unless tapped away
 export const HOLED_BANNER_S = 1.6; // "Birdie" banner before the score flash
-export const CARD_S = 3.5; // score flash before the next hole, unless tapped away
-export const NINE_CARD_S = 7; // score flash with a nine-hole summary
+export const CARD_S = 3.5; // score flash before the next hole, unless tapped away (the nine-hole summary waits for a tap)
 
 // ---- Swing pad ----
-export const RING_RADIUS_PX = 42; // power ring radius around the anchor
+export const RING_RADIUS_PX = 42; // power ring radius
+export const RING_LIFT_PX = 62; // ring centre sits this far above the touch point, so the pulling thumb never covers it
 export const RING_TICKS = [0.25, 0.5, 0.75]; // tick marks on the ring (DESIGN 4.3)
 export const RING_TICK_LEN_PX = 9; // tick length, across the ring
 export const DEPTH_DOT_PX = 5; // radius of the dot that marks the backswing depth on the guide line
@@ -39,8 +39,4 @@ export const PUTT_LABEL_GAP_PX = 17; // feet labels sit this far outside the rin
 export const FEET_PER_YD = 3; // putts are shown in feet
 export const ON_LINE_DEG = 0.5; // aim within this of the suggested line reads "on line"
 export const SHORT_NAME_MAX = 8; // club names longer than this use the short id (PW, GW, ...)
-
-// ---- Haptics (ms) ----
-export const HAPTIC_FULL_MS = 12; // tick at 100% backswing
-export const HAPTIC_IMPACT_MS = 22; // tap on impact
-export const HAPTIC_HOLED_MS = [40, 60, 90]; // buzz pattern on hole-out
+// Haptic timings live in src/audio/tuning.ts.
