@@ -1,0 +1,16 @@
+﻿{
+  "name": "One Hand Golf",
+  "short_name": "One Hand Golf",
+  "description": "Endless golf you play with one thumb.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#3c5a2f",
+  "theme_color": "#4c7038",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

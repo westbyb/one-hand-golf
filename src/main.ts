@@ -2,3 +2,5 @@
 import { startGame } from './ui/app';
 
 startGame(document.getElementById('game') as HTMLCanvasElement, document.getElementById('hud') as HTMLElement);
+import { setupPwa } from './pwa/pwa';
+setupPwa();
