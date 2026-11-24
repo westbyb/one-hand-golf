@@ -1,0 +1,72 @@
+// Trees clustered in the rough and at dogleg corners (6.2.6). Placed after rasterising.
+import type { Rng, TreeObstacle, Vec2 } from '../core/types';
+import { Surface } from '../core/types';
+import { add, dist, dot, fromAngle, norm, perp, scale, sub } from '../core/vec';
+import { nearestOnPolyline, pathAt, segmentDistance } from './geom';
+import type { Layout } from './layout';
+import { type Grid, surfaceIn } from './raster';
+import * as T from './tuning';
+import { atDiff, blend, intRange, range, side } from './util';
+
+const BLOCKING = new Set<Surface>([Surface.Fairway, Surface.Green, Surface.Tee, Surface.Water]);
+
+export function placeTrees(rng: Rng, lay: Layout, grid: Grid): TreeObstacle[] {
+  if (lay.plain) return [];
+  const trees: TreeObstacle[] = [];
+  const tee = lay.centerline[0];
+  const teeEnd = add(tee, scale(norm(sub(lay.centerline[1], tee)), T.TEE_LINE_LEN_YD));
+
+  const fits = (pos: Vec2, r: number): boolean => {
+    if (surfaceIn(grid, pos) !== Surface.Rough) return false;
+    for (let k = 0; k < T.TREE_CANOPY_SAMPLES; k++) {
+      const q = add(pos, scale(fromAngle((Math.PI * 2 * k) / T.TREE_CANOPY_SAMPLES), r * T.TREE_CANOPY_SAMPLE_FRAC));
+      if (BLOCKING.has(surfaceIn(grid, q))) return false;
+    }
+    if (nearestOnPolyline(pos, lay.centerline).d - r < T.TREE_LINE_CLEAR_YD) return false;
+    if (segmentDistance(pos, tee, teeEnd) - r < T.TEE_LINE_CLEAR_YD + T.TREE_TEE_MARGIN_YD) return false;
+    return trees.every((o) => dist(o.pos, pos) >= (o.radius + r) * T.TREE_SPACING);
+  };
+
+  const cluster = (centre: Vec2): void => {
+    const count = intRange(rng, T.TREES_PER_CLUSTER);
+    const spread = range(rng, T.TREE_CLUSTER_SPREAD_YD);
+    for (let i = 0; i < count; i++) {
+      const r = range(rng, T.TREE_RADIUS_YD);
+      const height = range(rng, T.TREE_HEIGHT_YD);
+      for (let tries = 0; tries < T.TREE_TRIES; tries++) {
+        const pos = add(centre, scale(fromAngle(rng.range(0, Math.PI * 2)), spread * Math.sqrt(rng.float())));
+        if (fits(pos, r)) {
+          trees.push({ pos, radius: r, height });
+          break;
+        }
+      }
+    }
+  };
+
+  // Dogleg corners: a cluster inside the bend guards the shortcut.
+  lay.lz.forEach((p, i) => {
+    const dirIn = norm(sub(p, lay.centerline[i]));
+    const dirOut = norm(sub(lay.centerline[i + 2], p));
+    const turn = Math.acos(Math.max(-1, Math.min(1, dot(dirIn, dirOut))));
+    if (turn < T.DOGLEG_TREE_MIN_TURN || rng.float() >= atDiff(T.DOGLEG_TREE_CHANCE, lay.diff)) return;
+    const inside = norm(sub(dirOut, dirIn));
+    const half = Math.max(...lay.halfAt(lay.lzS[i]));
+    const lateral = half + range(rng, T.DOGLEG_TREE_LATERAL_YD);
+    cluster(add(add(p, scale(inside, lateral)), scale(dirIn, -range(rng, T.DOGLEG_TREE_BACK_YD))));
+  });
+
+  // Rough clusters along the hole.
+  const clusters = intRange(rng, blend(T.TREE_CLUSTERS_EASY, T.TREE_CLUSTERS_HARD, lay.diff));
+  for (let c = 0; c < clusters; c++) {
+    const s = rng.range(T.TREE_START_YD, lay.path.length + T.TREE_PAST_GREEN_YD);
+    const { p, t } = pathAt(lay.path, s);
+    const sd = side(rng);
+    const [hl, hr] = lay.halfAt(s);
+    const lateral = Math.min(
+      (sd > 0 ? hl : hr) + range(rng, T.TREE_LATERAL_YD),
+      lay.padAt(s) - T.TREE_EDGE_MARGIN_YD,
+    );
+    cluster(add(p, scale(perp(t), sd * lateral)));
+  }
+  return trees;
+}
