@@ -92,6 +92,12 @@ export interface BallState {
   vz: number; // yards per second, vertical (up positive)
   spin: number; // revolutions per second, backspin positive
   phase: BallPhase;
+  // Bookkeeping owned by src/sim; all optional so hand-built states stay valid.
+  age?: number; // seconds since launch (drives the fade of shape)
+  shape?: number; // -1..1, sideways push still active in flight
+  bounces?: number; // ground impacts so far (0 = still on first flight)
+  rollFactor?: number; // multiplier on horizontal speed kept at landing
+  inTree?: number; // index into Hole.trees of the tree the ball is inside (no repeat hit), -1 none
 }
 
 export type BallEvent =

@@ -1,0 +1,224 @@
+// One fixed step of the ball: flight, bounce, roll, cup, trees, water and bounds.
+import { Surface } from '../core/types';
+import type { BallEvent, BallState, Hole, Vec2 } from '../core/types';
+import { stepFlight, windVector } from './flight';
+import { greenSlopeAt, surfaceAt } from './terrain';
+import {
+  CROSSING_MAX,
+  CROSSING_STEP,
+  CUP_CAPTURE_SPEED,
+  CUP_RADIUS_MUL,
+  GRAVITY,
+  GROUND,
+  MAX_KEEP_HORIZONTAL,
+  MIN_BOUNCE_VZ,
+  REST_SPEED,
+  SLOPE_GAIN,
+  STEEPNESS_LOSS,
+  TREE_DROP_VZ,
+  TREE_SPEED_KEEP,
+  TREE_TRUNK_FRAC,
+  TREE_TRUNK_KEEP,
+} from './tuning';
+
+/** Walk back from p against dir until the surface is no longer `bad`; returns that last good point. */
+function walkBack(hole: Hole, p: Vec2, dir: Vec2, bad: Surface): Vec2 {
+  const len = Math.hypot(dir.x, dir.y);
+  if (len < 1e-9) return { x: p.x, y: p.y };
+  const ux = dir.x / len;
+  const uy = dir.y / len;
+  const q = { x: p.x, y: p.y };
+  for (let d = 0; d < CROSSING_MAX; d += CROSSING_STEP) {
+    q.x = p.x - ux * d;
+    q.y = p.y - uy * d;
+    if (surfaceAt(hole, q) !== bad) return q;
+  }
+  return { x: p.x, y: p.y };
+}
+
+function copy(p: Vec2): Vec2 {
+  return { x: p.x, y: p.y };
+}
+
+/** Ball stops for good (water, bounds): freeze it. */
+function freeze(b: BallState): void {
+  b.vel.x = 0;
+  b.vel.y = 0;
+  b.vz = 0;
+  b.z = 0;
+  b.phase = 'rest';
+}
+
+/** Returns true if the ball ended up in water or out of bounds (and was frozen). heading: direction of travel. */
+function checkHazard(b: BallState, hole: Hole, surf: Surface, heading: Vec2, events: BallEvent[]): boolean {
+  if (surf === Surface.Water) {
+    const crossing = walkBack(hole, b.pos, heading, Surface.Water);
+    events.push({ type: 'enteredWater', pos: copy(b.pos), crossing });
+    freeze(b);
+    return true;
+  }
+  if (surf === Surface.OutOfBounds) {
+    const crossing = walkBack(hole, b.pos, heading, Surface.OutOfBounds);
+    events.push({ type: 'outOfBounds', pos: copy(b.pos), crossing });
+    freeze(b);
+    return true;
+  }
+  return false;
+}
+
+function landingBounce(b: BallState, hole: Hole, events: BallEvent[]): void {
+  const surf = surfaceAt(hole, b.pos);
+  const impact = Math.sqrt(b.vel.x ** 2 + b.vel.y ** 2 + b.vz ** 2);
+  const first = (b.bounces ?? 0) === 0;
+  if (first) events.push({ type: 'landed', pos: copy(b.pos), surface: surf, speed: impact });
+  b.shape = 0; // the sideways push ends at first contact
+  b.bounces = (b.bounces ?? 0) + 1;
+  if (checkHazard(b, hole, surf, b.vel, events)) return;
+
+  const g = GROUND[surf];
+  const hs = Math.hypot(b.vel.x, b.vel.y);
+  const vzIn = -b.vz;
+  const steep = hs > 1e-6 ? vzIn / hs : 10; // tan of the descent angle
+  const keep = Math.min(MAX_KEEP_HORIZONTAL, g.keepHorizontal * (b.rollFactor ?? 1)) / (1 + STEEPNESS_LOSS * steep);
+  b.vel.x *= keep;
+  b.vel.y *= keep;
+  const vzOut = vzIn * g.restitution;
+  b.z = 0;
+  if (vzOut < MIN_BOUNCE_VZ) {
+    b.vz = 0;
+    b.phase = 'roll';
+  } else {
+    b.vz = vzOut;
+    const speed = Math.sqrt(b.vel.x ** 2 + b.vel.y ** 2 + vzOut ** 2);
+    events.push({ type: 'bounced', pos: copy(b.pos), surface: surf, speed });
+  }
+}
+
+function treeHitInFlight(b: BallState, hole: Hole, launching: boolean, events: BallEvent[]): void {
+  const trees = hole.trees;
+  const cur = b.inTree ?? -1;
+  if (cur >= 0) {
+    const t = trees[cur];
+    if (!t || Math.hypot(b.pos.x - t.pos.x, b.pos.y - t.pos.y) >= t.radius || b.z >= t.height) b.inTree = -1;
+  }
+  // `launching`: trees around the lie do not block the first step out.
+  for (let i = 0; i < trees.length; i++) {
+    const t = trees[i];
+    if (b.z >= t.height) continue;
+    if (Math.hypot(b.pos.x - t.pos.x, b.pos.y - t.pos.y) >= t.radius) continue;
+    if (b.inTree === i) return;
+    if (launching) {
+      b.inTree = i;
+      return;
+    }
+    b.vel.x *= TREE_SPEED_KEEP;
+    b.vel.y *= TREE_SPEED_KEEP;
+    b.vz = -TREE_DROP_VZ;
+    b.inTree = i;
+    events.push({ type: 'hitTree', pos: copy(b.pos), tree: i });
+    return;
+  }
+}
+
+function stepAirborne(b: BallState, hole: Hole, dt: number, events: BallEvent[]): void {
+  const launching = (b.age ?? 0) === 0;
+  const grounded = stepFlight(b, windVector(hole), dt);
+  treeHitInFlight(b, hole, launching, events);
+  if (grounded) landingBounce(b, hole, events);
+}
+
+function segmentDistance(a: Vec2, b: Vec2, p: Vec2): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+  return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y);
+}
+
+function stepRolling(b: BallState, hole: Hole, dt: number, events: BallEvent[]): void {
+  const prev = copy(b.pos);
+  const surf = surfaceAt(hole, b.pos);
+  const decel = GROUND[surf].rollDecel;
+
+  let ax = 0;
+  let ay = 0;
+  if (surf === Surface.Green) {
+    const s = greenSlopeAt(hole, b.pos);
+    ax = GRAVITY * SLOPE_GAIN * s.x;
+    ay = GRAVITY * SLOPE_GAIN * s.y;
+  }
+  let vx = b.vel.x + ax * dt;
+  let vy = b.vel.y + ay * dt;
+  const speed = Math.hypot(vx, vy);
+  const dec = decel * dt;
+  if (speed <= dec) {
+    vx = 0;
+    vy = 0;
+  } else {
+    vx *= (speed - dec) / speed;
+    vy *= (speed - dec) / speed;
+  }
+  b.vel.x = vx;
+  b.vel.y = vy;
+  b.pos.x += vx * dt;
+  b.pos.y += vy * dt;
+  b.age = (b.age ?? 0) + dt;
+  const nowSpeed = Math.hypot(vx, vy);
+
+  // Cup: swept test so a fast ball cannot skip over it between steps.
+  const cupR = hole.cupRadius * CUP_RADIUS_MUL;
+  if (nowSpeed < CUP_CAPTURE_SPEED && segmentDistance(prev, b.pos, hole.cup) <= cupR) {
+    b.pos.x = hole.cup.x;
+    b.pos.y = hole.cup.y;
+    b.vel.x = 0;
+    b.vel.y = 0;
+    b.phase = 'holed';
+    events.push({ type: 'holed', pos: copy(b.pos) });
+    return;
+  }
+
+  const newSurf = surfaceAt(hole, b.pos);
+  if (checkHazard(b, hole, newSurf, { x: b.pos.x - prev.x, y: b.pos.y - prev.y }, events)) {
+    // Crossing is the last point we were still dry: the start of this step.
+    const last = events[events.length - 1];
+    if (last.type === 'enteredWater' || last.type === 'outOfBounds') last.crossing = prev;
+    return;
+  }
+
+  // Trunks.
+  const cur = b.inTree ?? -1;
+  for (let i = 0; i < hole.trees.length; i++) {
+    const t = hole.trees[i];
+    const d = Math.hypot(b.pos.x - t.pos.x, b.pos.y - t.pos.y);
+    const trunk = t.radius * TREE_TRUNK_FRAC;
+    if (cur === i) {
+      if (d >= t.radius) b.inTree = -1; // clear once out of the canopy
+      continue;
+    }
+    if (d < trunk) {
+      b.vel.x *= TREE_TRUNK_KEEP;
+      b.vel.y *= TREE_TRUNK_KEEP;
+      b.inTree = i;
+      events.push({ type: 'hitTree', pos: copy(b.pos), tree: i });
+      break;
+    }
+  }
+
+  const aSlope = Math.hypot(ax, ay);
+  const after = Math.hypot(b.vel.x, b.vel.y);
+  if (after === 0 || (after < REST_SPEED && aSlope < decel)) {
+    b.vel.x = 0;
+    b.vel.y = 0;
+    b.phase = 'rest';
+    events.push({ type: 'stopped', pos: copy(b.pos), surface: newSurf });
+  }
+}
+
+/** Advances the ball by dt seconds; mutates ball; returns events in order. */
+export function stepBall(ball: BallState, hole: Hole, dt: number): BallEvent[] {
+  const events: BallEvent[] = [];
+  if (ball.phase === 'flight') stepAirborne(ball, hole, dt, events);
+  else if (ball.phase === 'roll') stepRolling(ball, hole, dt, events);
+  return events;
+}
+
