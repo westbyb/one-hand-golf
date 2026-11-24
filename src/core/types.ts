@@ -98,6 +98,7 @@ export interface BallState {
   bounces?: number; // ground impacts so far (0 = still on first flight)
   rollFactor?: number; // multiplier on horizontal speed kept at landing
   inTree?: number; // index into Hole.trees of the tree the ball is inside (no repeat hit), -1 none
+  fringePutt?: boolean; // a putt that has not reached the green yet: fairway (the fringe) rolls like green
 }
 
 export type BallEvent =

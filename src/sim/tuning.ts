@@ -78,6 +78,9 @@ export const TREE_TRUNK_KEEP = 0.1; // fraction of speed kept when a rolling bal
 
 // ---- Putter ----
 export const PUTTER_ROLL_DECEL = GROUND[Surface.Green].rollDecel; // yd/s^2 assumed when turning power into putt speed
+// The fringe is fairway on the grid. A putt from off the green rolls over it at this rate until it
+// first reaches the green, so the aim line and the feet on the ring stay true. Raise for a slower fringe.
+export const PUTT_FRINGE_DECEL = PUTTER_ROLL_DECEL; // yd/s^2
 // Power curve: distance = PUTT_MAX_YD * power ^ k, with k set so a quarter pull rolls PUTT_QUARTER_YD.
 // Short putts get most of the pull; 55 yd covers a 40 yd uphill putt on the biggest, steepest greens.
 export const PUTT_MAX_YD = 55; // yd rolled on a flat green at a full pull (165 ft)

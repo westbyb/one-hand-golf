@@ -1,5 +1,6 @@
 // Turns a swing into the ball's starting state.
-import type { BallState, Club, Rng, SwingResult, Surface, Vec2 } from '../core/types';
+import { Surface } from '../core/types';
+import type { BallState, Club, Rng, SwingResult, Vec2 } from '../core/types';
 import { clamp } from '../core/vec';
 import { launchSpeedForCarry } from './flight';
 import { puttDistanceYd } from './putt';
@@ -63,6 +64,7 @@ export function launchBall(
     const speed = Math.sqrt(2 * PUTTER_ROLL_DECEL * dist);
     ball.vel = { x: dir.x * speed, y: dir.y * speed };
     ball.phase = 'roll';
+    ball.fringePutt = lie !== Surface.Green; // putting from the fringe: see PUTT_FRINGE_DECEL
     return ball;
   }
 

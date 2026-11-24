@@ -14,6 +14,7 @@ import {
   GROUND,
   MAX_KEEP_HORIZONTAL,
   MIN_BOUNCE_VZ,
+  PUTT_FRINGE_DECEL,
   REST_SPEED,
   SLOPE_GAIN,
   STEEPNESS_LOSS,
@@ -140,7 +141,8 @@ function segmentDistance(a: Vec2, b: Vec2, p: Vec2): number {
 function stepRolling(b: BallState, hole: Hole, dt: number, events: BallEvent[]): void {
   const prev = copy(b.pos);
   const surf = surfaceAt(hole, b.pos);
-  const decel = GROUND[surf].rollDecel;
+  if (surf === Surface.Green) b.fringePutt = false;
+  const decel = b.fringePutt && surf === Surface.Fairway ? PUTT_FRINGE_DECEL : GROUND[surf].rollDecel;
 
   let ax = 0;
   let ay = 0;
