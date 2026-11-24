@@ -33,7 +33,9 @@ export const PUSH_STRAIGHT_RAD = 0.0005; // putt push smaller than this reads as
 export const SOFT_TEMPO = 0.9; // tempo below this adds "soft flick" to the readout
 
 // ---- Aim and clubs ----
-export const PUTT_AIM_MIN_YD = 2; // the putter aim line is never shorter than this
+export const PUTT_AIM_MIN_YD = 2; // the putter aim line is never shorter than this (before a pull)
+export const PUTT_RING_LABELS = [0.25, 0.5, 0.75, 1]; // pulls labelled in feet around the ring when putting
+export const PUTT_LABEL_GAP_PX = 17; // feet labels sit this far outside the ring
 export const FEET_PER_YD = 3; // putts are shown in feet
 export const ON_LINE_DEG = 0.5; // aim within this of the suggested line reads "on line"
 export const SHORT_NAME_MAX = 8; // club names longer than this use the short id (PW, GW, ...)

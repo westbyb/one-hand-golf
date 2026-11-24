@@ -1,0 +1,5 @@
+/* Putting: feet labels around the swing pad's power ring (src/ui/putting.ts). */
+.ohg-putt-tick { fill: var(--ohg-text-dim); font-size: 12px; font-weight: 600; }
+.ohg-putt-tick.passed { fill: var(--ohg-text); }
+.ohg-putt-live { fill: var(--ohg-text); font-size: 15px; font-weight: 700; }
+.ohg-pad-gfx.full .ohg-putt-live { fill: var(--ohg-accent); }
