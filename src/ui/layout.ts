@@ -43,6 +43,12 @@ const SHEET_ROWS = 3; // buttons in the menu sheet
 const SHEET_TITLE = 48; // sheet title band, CSS px
 
 const Z = THUMB_ZONE_TOP;
+/** Width of one of n equal columns inside the gutters. */
+const colW = (n: number): Len => L(1 / n, (-2 * G - (n - 1) * GAP) / n);
+/** A button in column i of n at a sheet row. */
+const colAt = (i: number, n: number, top: Len): ControlSpec => ({
+  left: L(i / n, G + (i * (-2 * G - (n - 1) * GAP)) / n + i * GAP), top, width: colW(n), height: L(0, BTN), interactive: true,
+});
 const sheetRow = (i: number): Len => L(1, -(G + BTN) - (SHEET_ROWS - 1 - i) * (BTN + GAP));
 
 export const LAYOUT = {
@@ -61,14 +67,24 @@ export const LAYOUT = {
   // Tap anywhere in the thumb zone: skip the intro, dismiss a message or the score flash.
   tapCatcher: { left: L(0), top: L(Z), width: L(1), height: L(1 - Z), interactive: true },
 
-  // Menu bottom sheet.
-  sheet: {
-    left: L(0), top: L(1, -(G + SHEET_ROWS * BTN + (SHEET_ROWS - 1) * GAP + SHEET_TITLE)), width: L(1),
-    height: L(0, G + SHEET_ROWS * BTN + (SHEET_ROWS - 1) * GAP + SHEET_TITLE), interactive: false,
-  },
-  sheetHand: { left: L(0, G), top: sheetRow(0), width: L(1, -2 * G), height: L(0, BTN), interactive: true },
-  sheetNewRound: { left: L(0, G), top: sheetRow(1), width: L(1, -2 * G), height: L(0, BTN), interactive: true },
+  // Menu bottom sheet (menu.ts): fills the thumb zone; every page is built from these rows.
+  sheet: { left: L(0), top: L(Z), width: L(1), height: L(1 - Z), interactive: false },
   sheetClose: { left: L(0, G), top: sheetRow(2), width: L(1, -2 * G), height: L(0, BTN), interactive: true },
+  confirmNo: colAt(0, 2, sheetRow(2)),
+  confirmYes: colAt(1, 2, sheetRow(2)),
+  menuScore: colAt(0, 2, sheetRow(0)),
+  menuSettings: colAt(1, 2, sheetRow(0)),
+  menuNewRound: colAt(0, 2, sheetRow(1)),
+  menuSeed: colAt(1, 2, sheetRow(1)),
+  cardList: { left: L(0, G), top: L(Z, SHEET_TITLE), width: L(1, -2 * G), height: L(1 - Z, -(SHEET_TITLE + G + BTN + GAP)), interactive: true },
+  setHand: colAt(0, 3, sheetRow(1)),
+  setSound: colAt(1, 3, sheetRow(1)),
+  setHaptics: colAt(2, 3, sheetRow(1)),
+  seedInput: { left: L(0, G), top: sheetRow(0), width: L(2 / 3, (-2 * G - 2 * GAP) * 2 / 3 + GAP), height: L(0, BTN), interactive: true },
+  seedGo: colAt(2, 3, sheetRow(0)),
+  seedEndless: colAt(0, 3, sheetRow(1)),
+  seedDaily: colAt(1, 3, sheetRow(1)),
+  seedShare: colAt(2, 3, sheetRow(1)),
 } satisfies Record<string, ControlSpec>;
 
 export type ControlId = keyof typeof LAYOUT;

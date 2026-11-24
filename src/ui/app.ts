@@ -2,8 +2,8 @@
 // requestAnimationFrame render with interpolation (DESIGN 10.4), behind the one-thumb HUD.
 import { Surface, type BallEvent, type BallState, type Club, type SwingResult, type Vec2 } from '../core/types';
 import {
-  Round, clearRound, effectiveCarry, loadRound, loadSettings, newCard, parseSeedParam, saveRound, saveSettings,
-  type KeyValueStorage, type Settings, type ShotOutcome,
+  Round, clearRound, dailySeed, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseSeedParam, saveRound, saveSettings,
+  type KeyValueStorage, type Mode, type Settings, type ShotOutcome,
 } from '../game';
 import { attachAim } from '../input/dom';
 import { AimControl, wrapAngle } from '../input/aim';
@@ -15,6 +15,7 @@ import { Placer } from './dom';
 import { aimOffset, formatDistance, formatToPar, scoreName, shortClubName } from './format';
 import { Hud, type MessageText } from './hud';
 import { FixedStep } from './loop';
+import { Menu } from './menu';
 import { SwingPad } from './swingpad';
 import * as T from './tuning';
 import './styles.css';
@@ -79,6 +80,7 @@ export class Game {
   private readonly placer: Placer;
   private readonly hud: Hud;
   private readonly pad: SwingPad;
+  private readonly menu: Menu;
   private readonly aim = new AimControl();
   private readonly loop = new FixedStep(DT, T.MAX_FRAME_S, T.MAX_STEPS_PER_FRAME);
 
@@ -114,10 +116,7 @@ export class Game {
       clubShorter: () => this.stepClub(1),
       toggleMap: () => this.toggleMap(),
       openMenu: () => this.setMenu(true),
-      closeMenu: () => this.setMenu(false),
       tap: () => this.tap(),
-      toggleHand: () => this.toggleHand(),
-      newRound: () => this.newRound(),
     });
     this.pad = new SwingPad(this.hud.root, this.placer, this.hand, {
       canStart: () => this.round.phase === 'aiming' && !this.menuOpen,
@@ -125,6 +124,15 @@ export class Game {
       onFire: (r) => this.fire(r),
       onCancel: () => this.cancelSwing(),
       onFull: () => haptic(this.settings.haptics, T.HAPTIC_FULL_MS),
+    });
+    this.menu = new Menu(this.hud.root, this.placer, {
+      settings: () => this.settings,
+      setSettings: (s) => this.applySettings(s),
+      card: () => this.round.card,
+      course: () => ({ seed: this.round.seed, mode: this.round.mode, strokes: this.round.strokes, holeIndex: this.round.holeIndex }),
+      startCourse: (mode, seed) => this.startCourse(mode, seed),
+      dismissSummary: () => this.toNextHole(),
+      onClose: () => void (this.menuOpen = false),
     });
     this.hud.setLeftHanded(this.settings.leftHanded);
 
@@ -164,14 +172,17 @@ export class Game {
     return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests) });
   }
 
-  private newRound(): void {
+  /** Endless (fresh seed), daily (today's seed) or a given seed; the URL follows the course. */
+  private startCourse(mode: Mode, seed?: number): void {
     clearRound(this.storage);
-    const bests = this.round.card.bests;
-    this.round = Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(bests) });
+    const s = mode === 'daily' ? dailySeed(dateKey(new Date())) : mode === 'seeded' ? (seed ?? freshSeed()) : freshSeed();
+    this.round = Round.start({ mode, seed: s, card: newCard(this.round.card.bests) });
     const url = new URL(location.href);
-    url.searchParams.delete(SEED_PARAM);
+    if (mode === 'seeded') url.searchParams.set(SEED_PARAM, String(s));
+    else url.searchParams.delete(SEED_PARAM);
     history.replaceState(null, '', url.toString());
-    this.setMenu(false);
+    this.menuOpen = false;
+    this.message = null;
     this.enterRound();
   }
 
@@ -191,6 +202,7 @@ export class Game {
     if (r.phase === 'scoreCard') this.message = this.cardMessage();
     this.phaseTime = 0;
     this.save();
+    this.maybeSummary();
   }
 
   private ensureHole(): void {
@@ -288,17 +300,27 @@ export class Game {
   private setMenu(open: boolean): void {
     if (open && this.round.phase !== 'aiming') return;
     this.menuOpen = open;
-    if (open) this.pad.abort();
-    this.hud.setMenu(open, this.settings.leftHanded);
+    if (open) {
+      this.pad.abort();
+      this.menu.open();
+    } else this.menu.close();
   }
 
-  private toggleHand(): void {
-    this.settings = { ...this.settings, leftHanded: !this.settings.leftHanded };
-    saveSettings(this.storage, this.settings);
+  /** Settings take effect at once and are saved. */
+  private applySettings(s: Settings): void {
+    this.settings = s;
+    saveSettings(this.storage, s);
     this.placer.setHand(this.hand);
     this.pad.setHand(this.hand);
-    this.hud.setLeftHanded(this.settings.leftHanded);
-    this.hud.setMenu(this.menuOpen, this.settings.leftHanded);
+    this.hud.setLeftHanded(s.leftHanded);
+  }
+
+  /** After every ninth hole the summary card waits for one tap (the menu sheet shows it). */
+  private maybeSummary(): void {
+    const n = this.round.phase === 'scoreCard' ? this.round.summary : null;
+    if (!n) return;
+    this.menuOpen = true;
+    this.menu.showSummary(n);
   }
 
   private beginSwing(): void {
@@ -390,6 +412,7 @@ export class Game {
     this.message = this.cardMessage();
     this.phaseTime = 0;
     this.save();
+    this.maybeSummary();
   }
 
   private toNextHole(): void {
@@ -405,7 +428,7 @@ export class Game {
     const t = this.phaseTime;
     if (r.phase === 'penalty' && t >= T.PENALTY_MSG_S) this.endPenalty();
     else if (r.phase === 'holed' && t >= T.HOLED_BANNER_S) this.toCard();
-    else if (r.phase === 'scoreCard' && t >= (r.summary ? T.NINE_CARD_S : T.CARD_S)) this.toNextHole();
+    else if (r.phase === 'scoreCard' && !r.summary && t >= T.CARD_S) this.toNextHole();
   }
 
   // ---------------------------------------------------------------- messages

@@ -8,9 +8,6 @@ export interface HudActions {
   toggleMap(): void;
   openMenu(): void;
   tap(): void; // tap catcher: skip or dismiss
-  toggleHand(): void;
-  newRound(): void;
-  closeMenu(): void;
 }
 
 export interface InfoText {
@@ -45,8 +42,6 @@ export class Hud {
   private readonly msgLines: HTMLDivElement;
   private readonly catcher: HTMLDivElement;
   private readonly catcherHint: HTMLDivElement;
-  private readonly sheet: HTMLDivElement;
-  private readonly handBtn: HTMLButtonElement;
 
   constructor(parent: HTMLElement, placer: Placer, a: HudActions) {
     const root = (this.root = el('div', 'ohg-root', parent));
@@ -101,16 +96,7 @@ export class Hud {
     });
     show(this.catcher, false);
 
-    // Menu bottom sheet. The scrim only absorbs touches; the buttons are in the thumb zone.
-    this.sheet = el('div', 'ohg-sheet-wrap', root);
-    const scrim = el('div', 'ohg-scrim', this.sheet);
-    scrim.addEventListener('pointerdown', (e) => e.preventDefault());
-    const panel = placer.place(el('div', 'ohg-sheet ohg-panel', this.sheet), 'sheet');
-    el('div', 'ohg-sheet-title', panel, 'Menu');
-    this.handBtn = placer.place(button('ohg-sheet-btn', this.sheet, '', a.toggleHand), 'sheetHand');
-    placer.place(button('ohg-sheet-btn', this.sheet, 'New round', a.newRound), 'sheetNewRound');
-    placer.place(button('ohg-sheet-btn ohg-sheet-close', this.sheet, 'Close', a.closeMenu), 'sheetClose');
-    show(this.sheet, false);
+
   }
 
   setInfo(t: InfoText): void {
@@ -151,11 +137,6 @@ export class Hud {
   setCatcher(hint: string | null): void {
     show(this.catcher, hint !== null);
     if (hint !== null) setText(this.catcherHint, hint);
-  }
-
-  setMenu(open: boolean, leftHanded: boolean): void {
-    show(this.sheet, open);
-    setText(this.handBtn, `Hand: ${leftHanded ? 'Left' : 'Right'}`);
   }
 
   setLeftHanded(left: boolean): void {
