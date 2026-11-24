@@ -1,0 +1,67 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crew board</title>
+<!--
+  Read-only crew status page. Run tools\crew-board.ps1 -Html -Watch; this page reloads
+  crew-board-data.js (written by that script) every 3 s.
+-->
+<style>
+:root { --bg:#fff; --fg:#1d2420; --mut:#667; --card:#f3f5f2; --line:#d6dbd4; }
+@media (prefers-color-scheme: dark) { :root { --bg:#161a17; --fg:#e4e8e2; --mut:#9aa39a; --card:#202622; --line:#344036; } }
+body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui,sans-serif; }
+h1 { font-size:18px; margin:0 0 4px; } h2 { font-size:14px; margin:20px 0 6px; color:var(--mut); text-transform:uppercase; letter-spacing:.05em; }
+.sub { color:var(--mut); margin-bottom:12px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:8px; }
+.card { background:var(--card); border:1px solid var(--line); border-left:5px solid var(--c,#888); border-radius:6px; padding:8px 10px; }
+.card b { font-size:14px; } .tag { float:right; font-size:12px; color:var(--c); font-weight:600; }
+.mut { color:var(--mut); font-size:12px; }
+.working,.fixing { --c:#2b7a3d; } .ready { --c:#2a6fb0; } .testing { --c:#a86b00; }
+.blocked,.conflict { --c:#c0392b; } .merged { --c:#7a7f7a; } .stopped { --c:#999; }
+table { border-collapse:collapse; width:100%; } td { padding:2px 8px 2px 0; vertical-align:top; } td:first-child { white-space:nowrap; color:var(--mut); }
+pre { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:8px; overflow-x:auto; margin:0; }
+label { font-size:12px; color:var(--mut); }
+</style>
+</head>
+<body>
+<h1>Crew board</h1>
+<div class="sub" id="sub">waiting for data...</div>
+<label><input type="checkbox" id="hideMerged" checked> hide merged / stopped</label>
+<h2>Workers</h2><div class="grid" id="workers"></div>
+<h2>Events</h2><table id="events"></table>
+<h2>Rounds</h2><pre id="rounds"></pre>
+<h2>Board</h2><pre id="board"></pre>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const clock = t => t ? t.slice(11, 16) : "--:--";
+const mins = t => t ? Math.max(0, Math.floor((Date.now() - new Date(t).getTime()) / 60000)) : 0;
+function render() {
+  const d = window.CREW_DATA; if (!d) return;
+  const s = d.state;
+  if (!s) { $("sub").textContent = "no crew state yet"; return; }
+  $("sub").textContent = `${s.session}${s.ended ? " (ended)" : ""}${s.held ? " (held)" : ""} - round ${s.round || "none"}` +
+    `${(s.roundWorkers || []).length ? " [" + [].concat(s.roundWorkers).join(", ") + "]" : ""} - updated ${clock(s.updated)} - page ${clock(d.generated)}`;
+  const hide = $("hideMerged").checked;
+  const ws = [].concat(s.workers || []).filter(w => !hide || !["merged", "stopped"].includes(w.state));
+  $("workers").innerHTML = ws.map(w => `<div class="card ${esc(w.state)}"><span class="tag">${esc(w.state)}</span><b>${esc(w.name)}</b>` +
+    `<div>${esc(w.task || "")}</div><div class="mut">${esc(w.model || "")} - ${esc(w.note || "")} - ${mins(w.changed)} min ago</div></div>`).join("") || '<div class="mut">none</div>';
+  $("events").innerHTML = [].concat(s.events || []).slice(-40).reverse().map(e =>
+    `<tr><td>${clock(e.t)}</td><td>${esc(e.name || e.kind || "")}</td><td>${esc(e.state || "")} ${esc(e.note || "")}</td></tr>`).join("");
+  $("rounds").textContent = Object.keys(d.rounds || {}).sort((a, b) => a.localeCompare(b, undefined, {numeric: true}))
+    .map(k => `${k}: ${d.rounds[k]}`).join("\n");
+  $("board").textContent = d.board || "";
+}
+function load() {
+  const old = document.getElementById("data"); if (old) old.remove();
+  const el = document.createElement("script");
+  el.id = "data"; el.src = "crew-board-data.js?t=" + Date.now(); el.onload = render;
+  document.head.appendChild(el);
+}
+$("hideMerged").onchange = render;
+load(); setInterval(load, 3000);
+</script>
+</body>
+</html>
