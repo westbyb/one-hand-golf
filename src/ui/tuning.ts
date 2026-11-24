@@ -10,6 +10,7 @@ export const INTRO_SPEED_YDS = 170; // fly-over speed back along the centreline,
 export const INTRO_MAX_FLY_S = 3.2; // the fly-back never takes longer than this (speed rises to fit)
 export const INTRO_HOLD_END_S = 0.3; // pause over the tee before aiming starts
 export const INTRO_FIT_YD = 150; // intro camera frames this many yards ahead of its focus
+export const INTRO_MIN_LEG_YD = 20; // fly-over skips centreline points closer than this to the previous one
 
 // ---- Flow ----
 export const SETTLE_S = 0.7; // pause after the ball stops, before the rules are applied

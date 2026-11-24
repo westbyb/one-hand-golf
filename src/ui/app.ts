@@ -229,7 +229,13 @@ export class Game {
 
   private startIntro(): void {
     const h = this.round.hole;
-    const pts: Vec2[] = [h.cup, ...[...h.centerline].reverse()];
+    // Skip waypoints right by the cup (the green centre): a leg of a few yards points anywhere
+    // and would spin the opening view.
+    const pts: Vec2[] = [h.cup];
+    for (const p of [...h.centerline].reverse()) {
+      const q = pts[pts.length - 1];
+      if (Math.hypot(p.x - q.x, p.y - q.y) >= T.INTRO_MIN_LEG_YD) pts.push(p);
+    }
     const last = pts[pts.length - 1];
     if (last.x !== h.tee.x || last.y !== h.tee.y) pts.push(h.tee);
     const cum = [0];
