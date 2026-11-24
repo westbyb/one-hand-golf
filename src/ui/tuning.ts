@@ -21,6 +21,7 @@ export const CARD_S = 3.5; // score flash before the next hole, unless tapped aw
 
 // ---- Swing pad ----
 export const RING_RADIUS_PX = 42; // power ring radius
+export const PULL_MAX_PAD_FRAC = 0.75; // a full pull is never longer than this fraction of the swing pad's height (short phones)
 export const RING_LIFT_PX = 62; // ring centre sits this far above the touch point, so the pulling thumb never covers it
 export const RING_TICKS = [0.25, 0.5, 0.75]; // tick marks on the ring (DESIGN 4.3)
 export const RING_TICK_LEN_PX = 9; // tick length, across the ring

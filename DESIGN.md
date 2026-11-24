@@ -328,7 +328,8 @@ strength, roll distances, difficulty ramp, camera zoom and ball height on screen
   sat under the aim strip, inside the thumb zone. In flight the camera's follow point sits at 45%.
 - **Power ring**: drawn about 60 px above the touch point, over the club row, so the pulling thumb
   does not cover it. The swing hint sits at the top of the pad to invite a high start, because a
-  full 120 px pull needs room below the anchor (on short phones, start near the top of the pad).
+  full 120 px pull needs room below the anchor. On short phones the full pull shrinks to 75% of
+  the pad's height so 100% stays reachable.
 - **Timed messages**: the penalty message, holed banner and score flash advance on short timers
   (and any tap skips them). Nothing that needs input is timed. The nine-hole summary waits for a tap.
 - **During flight** the thumb zone takes no input at all, menu included (10.4: only aiming accepts input).

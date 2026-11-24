@@ -11,7 +11,8 @@ Paths are relative to `src/`.
 
 | Knob | File:line | What it does | Now | Complaint: move it |
 |---|---|---|---|---|
-| `pullFullPx` | input/tuning.ts:28 | How far down you pull for 100% power, CSS px | 120 | "Can't reach full power" / "pull is too long for my phone": lower (90-100). "Power is too twitchy": raise |
+| `pullFullPx` | input/tuning.ts:28 | How far down you pull for 100% power, CSS px (capped on short phones, next row) | 120 | "Can't reach full power" / "pull is too long for my phone": lower (90-100). "Power is too twitchy": raise |
+| `PULL_MAX_PAD_FRAC` | ui/tuning.ts:24 | A full pull is never longer than this fraction of the swing pad's height | 0.75 | "Can't reach full power on a small phone": lower (0.65) |
 | `minPullPx` | input/tuning.ts:29 | Shorter pulls cannot fire; lifting cancels | 12 | "Tiny taps fire shots": raise. "Short chips won't fire": lower |
 | `flickMinSpeed` | input/tuning.ts:35 | Upward thumb speed (px/s) that counts as a flick; tempo is worst here | 250 | "My flick doesn't fire": lower. "It fires when I'm just adjusting": raise |
 | `flickFullSpeed` | input/tuning.ts:36 | Flick speed that gives perfect tempo (no distance lost) | 900 | "Always says soft flick": lower. "Tempo never matters": raise |
@@ -29,7 +30,7 @@ Paths are relative to `src/`.
 | `degPerPx` | input/tuning.ts:61 | Aim strip: degrees per pixel at the start of a drag | 0.1 | "Aim is too twitchy": lower. "Aim is slow": raise |
 | `accelDegPerPx2` | input/tuning.ts:62 | Extra turn on long drags | 0.001 | "Long drags spin too far": lower |
 | `nudgeDeg` | input/tuning.ts:64 | Tap on a strip end turns this much | 1 | "Nudge too coarse": 0.5 |
-| `RING_LIFT_PX` | ui/tuning.ts:24 | Power ring centre sits this far above the touch point | 62 | "Ring is hidden by my thumb": raise. "Ring is too far from my thumb": lower |
+| `RING_LIFT_PX` | ui/tuning.ts:25 | Power ring centre sits this far above the touch point | 62 | "Ring is hidden by my thumb": raise. "Ring is too far from my thumb": lower |
 | `RING_RADIUS_PX` | ui/tuning.ts:23 | Power ring size | 42 | "Ring too small to read": raise |
 
 ## Ball flight, bounce and roll
@@ -112,7 +113,7 @@ the daily course change with it).
 | `SETTLE_S` | ui/tuning.ts:16 | Pause after the ball stops | 0.7 s | "Waiting after every shot": lower |
 | `PENALTY_MSG_S` | ui/tuning.ts:18 | Penalty message time (tap skips) | 2.4 s | |
 | `HOLED_BANNER_S` / `CARD_S` | ui/tuning.ts:19-20 | Holed banner, then score flash (tap skips) | 1.6 / 3.5 s | "Next hole comes too slowly": lower |
-| `READOUT_S` | ui/tuning.ts:30 | Power and shape readout after a shot | 1.8 s | |
+| `READOUT_S` | ui/tuning.ts:31 | Power and shape readout after a shot | 1.8 s | |
 
 ## Layout, look, sound
 

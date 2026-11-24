@@ -3,13 +3,13 @@
 import type { SwingResult } from '../core/types';
 import { attachSwing } from '../input/dom';
 import { SwingRecognizer, type SwingLive } from '../input/swing';
-import type { Hand } from '../input/tuning';
+import { SWING_TUNING, type Hand } from '../input/tuning';
 import { el, setText, type Placer } from './dom';
 import { swingReadout } from './format';
 import { PuttRingLabels, puttFeet } from './putting';
 import { getClub } from '../sim/clubs';
 import {
-  CANCEL_MSG_S, DEPTH_DOT_PX, READOUT_S, RING_LIFT_PX, RING_RADIUS_PX, RING_TICKS, RING_TICK_LEN_PX, TRACE_FADE_S, TRACE_MAX_POINTS,
+  CANCEL_MSG_S, DEPTH_DOT_PX, PULL_MAX_PAD_FRAC, READOUT_S, RING_LIFT_PX, RING_RADIUS_PX, RING_TICKS, RING_TICK_LEN_PX, TRACE_FADE_S, TRACE_MAX_POINTS,
 } from './tuning';
 
 export interface SwingPadHooks {
@@ -129,6 +129,8 @@ export class SwingPad {
         }
         const r = this.el.getBoundingClientRect();
         this.origin = { x: r.left, y: r.top };
+        // On short screens the pad is shorter than a full pull: shrink the pull so 100% stays reachable.
+        if (r.height > 0) this.recognizer.tuning.pullFullPx = Math.min(SWING_TUNING.pullFullPx, Math.round(r.height * PULL_MAX_PAD_FRAC));
         const p = this.local(e);
         this.points = [`${p.x},${p.y}`];
         this.recording = true;
