@@ -80,6 +80,7 @@ export interface SwingResult {
   power: number; // 0..1, fraction of full swing distance
   tempo: number; // 0.8..1, 1 is ideal tempo; lower costs distance and accuracy
   shape: number; // -1..1, negative hooks left, positive fades right
+  push?: number; // radians, putts only: start-line offset added to aim, positive right (clockwise); shape is 0
 }
 
 export type BallPhase = 'flight' | 'roll' | 'rest' | 'holed';
