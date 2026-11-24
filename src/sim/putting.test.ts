@@ -6,6 +6,8 @@ import { dist } from '../core/vec';
 import { getClub } from './clubs';
 import { greenSlopeAt } from './terrain';
 import { launchBall } from './launch';
+import { puttDistanceYd, puttPowerFor } from './putt';
+import { CUP_CAPTURE_SPEED, CUP_RADIUS_MUL, PUTT_MAX_YD, REAL_CUP_RADIUS_YD } from './tuning';
 import { simulateShot, takeShot } from './shot';
 import { flatGreenHole, makeHole, tiltedGreenHole } from './testing';
 
@@ -18,15 +20,17 @@ function putt(hole: Hole, power: number, aim: number, from = START, seed = 5) {
 }
 
 describe('putting on a flat green', () => {
-  it('distance is a smooth, near linear function of power', () => {
+  it('the putt rolls the distance the power curve promises', () => {
     const hole = bigGreen();
     const d: number[] = [];
-    for (let p = 0.1; p <= 1.0001; p += 0.05) d.push(dist(putt(hole, p, 0).ball.pos, START));
+    for (let p = 0.1; p <= 1.0001; p += 0.05) {
+      const rolled = dist(putt(hole, p, 0).ball.pos, START);
+      const want = puttDistanceYd(p);
+      expect(Math.abs(rolled - want)).toBeLessThan(Math.max(0.05, want * 0.02));
+      d.push(rolled);
+    }
     for (let i = 1; i < d.length; i++) expect(d[i]).toBeGreaterThan(d[i - 1]);
-    const steps = d.slice(1).map((v, i) => v - d[i]);
-    const avg = steps.reduce((a, b) => a + b, 0) / steps.length;
-    for (const s of steps) expect(Math.abs(s - avg)).toBeLessThan(avg * 0.1);
-    expect(Math.abs(d[d.length - 1] - 30) / 30).toBeLessThan(0.03);
+    expect(Math.abs(d[d.length - 1] - PUTT_MAX_YD) / PUTT_MAX_YD).toBeLessThan(0.02);
   });
 
   it('a putt launched at the ground starts rolling and ends at rest with a stopped event', () => {
@@ -80,11 +84,41 @@ describe('the cup', () => {
   it('a putt that would die just past the cup drops, one hit hard does not', () => {
     const from = { x: 60, y: 110 };
     const aimUp = -Math.PI / 2;
-    const drop = takeShot(hole, from, aimUp, putter, { power: 10.4 / 30, tempo: 1, shape: 0 }, Surface.Green, createRng(1));
+    const drop = takeShot(hole, from, aimUp, putter, { power: puttPowerFor(10.4), tempo: 1, shape: 0 }, Surface.Green, createRng(1));
     expect(drop.ball.phase).toBe('holed');
-    const hard = takeShot(hole, from, aimUp, putter, { power: 0.7, tempo: 1, shape: 0 }, Surface.Green, createRng(1));
+    const hard = takeShot(hole, from, aimUp, putter, { power: puttPowerFor(20), tempo: 1, shape: 0 }, Surface.Green, createRng(1));
     expect(hard.ball.phase).toBe('rest');
     expect(hard.ball.pos.y).toBeLessThan(hole.cup.y - 5);
+  });
+
+  it('a putt that dies at the hole drops, centred or on the lip', () => {
+    const genCup = flatGreenHole({ cupRadius: 0.09 }); // the generator's cup
+    const decel = 0.6; // green roll deceleration, yd/s^2
+    for (const side of [0, 0.05, 0.075]) {
+      for (const past of [-0.02, 0, 0.1, 0.3]) {
+        const ball = rolling(106, Math.sqrt(2 * decel * (6 + past))); // would stop `past` yards beyond the cup
+        ball.pos.x += side;
+        expect(simulateShot(genCup, ball).ball.phase, `side ${side} past ${past}`).toBe('holed');
+      }
+    }
+  });
+
+  it('a firm putt drops through the centre but lips out on the edge', () => {
+    const speed = CUP_CAPTURE_SPEED * 0.9;
+    const centre = rolling(100.5, Math.sqrt(speed * speed + 2 * 0.6 * 0.5));
+    expect(simulateShot(hole, centre).ball.phase).toBe('holed');
+    const edge = rolling(100.5, Math.sqrt(speed * speed + 2 * 0.6 * 0.5));
+    edge.pos.x += REAL_CUP_RADIUS_YD * CUP_RADIUS_MUL * 0.95;
+    expect(simulateShot(hole, edge).ball.phase).toBe('rest');
+  });
+
+  it('capture is about 1.5 times a real cup, never smaller than the drawn cup', () => {
+    const r = REAL_CUP_RADIUS_YD * CUP_RADIUS_MUL;
+    const slow = (x: number): BallState => ({ ...rolling(100.3, 0.7), pos: { x, y: 100.3 } });
+    expect(simulateShot(hole, slow(60 + r * 0.95)).ball.phase).toBe('holed');
+    expect(simulateShot(hole, slow(60 + r * 1.1)).ball.phase).toBe('rest');
+    const wide = flatGreenHole({ cupRadius: 0.2 });
+    expect(simulateShot(wide, slow(60 + 0.19)).ball.phase).toBe('holed');
   });
 });
 

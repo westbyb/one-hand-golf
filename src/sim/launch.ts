@@ -2,6 +2,7 @@
 import type { BallState, Club, Rng, SwingResult, Surface, Vec2 } from '../core/types';
 import { clamp } from '../core/vec';
 import { launchSpeedForCarry } from './flight';
+import { puttDistanceYd } from './putt';
 import {
   BACKSPIN_PER_LOFT,
   LIES,
@@ -19,7 +20,8 @@ export function targetDistance(club: Club, power: number, tempo: number, lie: Su
   const tempoMul = 1 - TEMPO_DISTANCE_LOSS * tempoT;
   const l = LIES[lie];
   const lieMul = club.isPutter ? 1 : WEDGE_IDS.includes(club.id) ? l.wedgeDistanceMul : l.distanceMul;
-  return club.maxPowerYd * clamp(power, 0, 1) * (1 + powerNoise) * tempoMul * lieMul;
+  const base = club.isPutter ? puttDistanceYd(power, club.maxPowerYd) : club.maxPowerYd * clamp(power, 0, 1);
+  return base * (1 + powerNoise) * tempoMul * lieMul;
 }
 
 /**
