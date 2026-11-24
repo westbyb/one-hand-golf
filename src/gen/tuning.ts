@@ -1,0 +1,341 @@
+// Hole generator tuning (DESIGN.md section 6). Yards and radians unless noted.
+// Pairs written [easy, hard] are blended by the hole's difficulty (0..1).
+// Pairs written [min, max] are random ranges.
+
+export type Range = readonly [number, number];
+
+// ---- Par and length (6.2.1) ----
+/** Draw weights for par 3/4/5. With the no-three-in-a-row rule the long-run mix becomes 25/50/25. */
+export const PAR_WEIGHTS: Readonly<Record<3 | 4 | 5, number>> = { 3: 0.2, 4: 0.6, 5: 0.2 };
+/** Longest allowed run of the same par. */
+export const MAX_SAME_PAR_RUN = 2;
+/** Tee-to-cup length range per par [min, max]. */
+export const PAR_LENGTH_YD: Readonly<Record<3 | 4 | 5, Range>> = {
+  3: [110, 220],
+  4: [290, 440],
+  5: [470, 570],
+};
+
+// ---- Difficulty (6.4) ----
+/** Holes over which difficulty rises from 0 to 1 (hole 1 is 0). */
+export const DIFFICULTY_RAMP_HOLES = 18;
+/** Band the difficulty wobbles in after the ramp [min, max]. */
+export const DIFFICULTY_WOBBLE: Range = [0.6, 1];
+/** Periods in holes of the two sine waves that make the wobble. */
+export const DIFFICULTY_WOBBLE_PERIODS: Range = [7, 3.3];
+/** Weight of the first wobble wave (the second gets the rest). */
+export const DIFFICULTY_WOBBLE_MIX = 0.6;
+
+// ---- Routing (6.2.2) ----
+/** Max random turn of the tee shot away from straight up the screen. */
+export const START_HEADING_JITTER = 0.3;
+/** Max total heading away from straight up, keeps holes portrait. */
+export const MAX_HEADING_DEV = 0.75;
+/** Distance from tee to the first landing zone [min, max]. */
+export const FIRST_LANDING_YD: Range = [220, 260];
+/** Distance between later landing zones [min, max]. */
+export const NEXT_LANDING_YD: Range = [200, 230];
+/** Shortest leg from the last landing zone to the cup; legs shrink to keep it. */
+export const MIN_APPROACH_YD = 60;
+/** Chance a par 4 has a dogleg [easy, hard]. */
+export const DOGLEG_CHANCE_PAR4: Range = [0.35, 0.7];
+/** Chance a par 5 has two doglegs instead of one [easy, hard]. */
+export const TWO_DOGLEG_CHANCE_PAR5: Range = [0.25, 0.6];
+/** Smallest dogleg bend. */
+export const DOGLEG_ANGLE_MIN = 0.2;
+/** Largest dogleg bend [easy, hard]. */
+export const DOGLEG_ANGLE_MAX: Range = [0.35, 0.6];
+/** Max bend at a landing zone without a dogleg. */
+export const STRAIGHT_WOBBLE = 0.06;
+
+// ---- Corridor and grid (6.2.3, 6.2.8) ----
+/** Out-of-bounds distance from the centerline [min, max]; varies slowly along the hole. */
+export const CORRIDOR_PAD_YD: Range = [60, 80];
+/** Wavelength of the corridor width variation [min, max]. */
+export const CORRIDOR_WAVE_YD: Range = [220, 380];
+/** Corridor edges follow the centerline with corners rounded this far (keeps dogleg insides smooth). */
+export const CORRIDOR_CORNER_CUT_YD = 90;
+/** Spacing of the smoothed corridor line. */
+export const CORRIDOR_STEP_YD = 10;
+/** Extra bounds beyond the widest corridor. */
+export const BOUNDS_MARGIN_YD = 2;
+/** Surface grid cell size. */
+export const GRID_CELL_YD = 1;
+
+// ---- Shared path and shape smoothing ----
+/** Spacing of resampled smooth paths. */
+export const PATH_STEP_YD = 3;
+/** How far before and after a dogleg the smooth path starts to curve. */
+export const CORNER_CUT_YD = 45;
+/** Corner cut never exceeds this fraction of the leg. */
+export const CORNER_CUT_MAX_FRAC = 0.4;
+/** Samples per rounded corner. */
+export const CORNER_SAMPLES = 12;
+/** Highest harmonic used to wobble blob outlines. */
+export const BLOB_MAX_HARMONIC = 6;
+/** Each harmonic's amplitude is irregularity * random in this range / (k - 1). */
+export const BLOB_HARMONIC_AMP: Range = [0.3, 1];
+/** Blob radius never drops below this fraction of its base radius. */
+export const BLOB_MIN_RADIUS_FRAC = 0.6;
+/** Ribbon end caps reach this fraction of the half width past the end. */
+export const RIBBON_CAP_FRAC = 0.8;
+/** Points per ribbon end cap. */
+export const RIBBON_CAP_POINTS = 8;
+
+// ---- Fairway (6.2.4) ----
+/** Fairway width limits [min, max]. */
+export const FAIRWAY_WIDTH_LIMITS_YD: Range = [25, 45];
+/** Fairway base width [easy, hard]. */
+export const FAIRWAY_BASE_WIDTH_YD: Range = [41, 30];
+/** Amplitude of the slow fairway width variation. */
+export const FAIRWAY_WIDTH_WOBBLE_YD = 6;
+/** Weight of the first width wave (the second gets the rest). */
+export const FAIRWAY_WAVE_MIX = 0.6;
+/** Wavelength of the width variation [min, max]. */
+export const FAIRWAY_WAVE_YD: Range = [90, 180];
+/** Amplitude of the fairway drifting sideways off the centerline. */
+export const FAIRWAY_SHIFT_YD = 3;
+/** Fairway starts this far from the tee [min, max]. */
+export const FAIRWAY_START_YD: Range = [60, 100];
+/** Fairway runs into the green by this fraction of the green radius. */
+export const FAIRWAY_INTO_GREEN_FRAC = 0.4;
+/** Chance a par 3 gets a short apron of fairway before the green. */
+export const PAR3_APRON_CHANCE = 0.6;
+/** Par 3 apron length before the green edge [min, max]. */
+export const PAR3_APRON_LEN_YD: Range = [20, 45];
+/** Par 3 apron width [min, max]. */
+export const PAR3_APRON_WIDTH_YD: Range = [22, 30];
+/** Par 3 aprons wobble this fraction as much as fairways. */
+export const PAR3_APRON_WOBBLE_FRAC = 0.3;
+
+// ---- Green (6.2.5) ----
+/** Green diameter range at easy difficulty [min, max]. */
+export const GREEN_DIAMETER_EASY_YD: Range = [31, 38];
+/** Green diameter range at hard difficulty [min, max]. */
+export const GREEN_DIAMETER_HARD_YD: Range = [22, 30];
+/** Green stretch (ellipse aspect) [min, max]. */
+export const GREEN_ASPECT: Range = [0.85, 1.2];
+/** Outline wobble of greens. */
+export const GREEN_IRREGULARITY = 0.12;
+/** Points on the green outline. */
+export const GREEN_POINTS = 48;
+/** Width of the fairway fringe around the green. */
+export const FRINGE_YD = 2.5;
+/** Max green slope, yards of fall per yard. */
+export const GREEN_MAX_SLOPE = 0.04;
+/** Fraction of the max slope the field is built to, for safety. */
+export const GREEN_SLOPE_SAFETY = 0.97;
+/** Green tilt range at easy difficulty, yards per 100 yards [min, max]. */
+export const GREEN_TILT_EASY_PCT: Range = [0.4, 1.2];
+/** Green tilt range at hard difficulty, yards per 100 yards [min, max]. */
+export const GREEN_TILT_HARD_PCT: Range = [1.2, 2.6];
+/** Tilt direction spread around back-to-front. */
+export const GREEN_TILT_DIR_SPREAD = 1.2;
+/** Number of bumps or dips on a green [min, max]. */
+export const GREEN_BUMPS: Range = [1, 2];
+/** Bump centre distance from green centre, fraction of green radius (max). */
+export const GREEN_BUMP_POS_FRAC = 0.5;
+/** Bump radius, fraction of green radius [min, max]. */
+export const GREEN_BUMP_RADIUS_FRAC: Range = [0.35, 0.65];
+/** Bump height as fraction of its slope budget at easy difficulty [min, max]. */
+export const GREEN_BUMP_HEIGHT_EASY: Range = [0.2, 0.5];
+/** Bump height as fraction of its slope budget at hard difficulty [min, max]. */
+export const GREEN_BUMP_HEIGHT_HARD: Range = [0.5, 1];
+/** Cup distance from the green edge: 4 y spec plus a cell of rasterisation margin. */
+export const CUP_EDGE_MIN_YD = 5;
+/** Valid cup spots compared when picking the flattest. */
+export const CUP_CANDIDATES = 12;
+/** Random cup spots tried to find the candidates. */
+export const CUP_SAMPLE_TRIES = 150;
+/** Random slope added to each cup candidate's score so cups vary. */
+export const CUP_SCORE_JITTER = 0.004;
+/** Cup capture radius (about 1.5x a real cup). */
+export const CUP_RADIUS_YD = 0.09;
+
+// ---- Bunkers (6.2.6) ----
+/** Chance of bunkers at each landing zone [easy, hard]. */
+export const LZ_BUNKER_CHANCE: Range = [0.2, 0.75];
+/** Chance of a second landing-zone bunker, scaled by difficulty. */
+export const LZ_TWO_BUNKER_CHANCE = 0.6;
+/** Single landing-zone bunker spread along the hole (+/-). */
+export const LZ_BUNKER_SPREAD_YD = 25;
+/** Paired bunkers sit this far before and after the landing zone [min, max]. */
+export const LZ_BUNKER_PAIR_OFFSET_YD: Range = [8, 28];
+/** Landing-zone bunker radius [min, max]. */
+export const LZ_BUNKER_RADIUS_YD: Range = [5, 9];
+/** Landing-zone bunker stretch along the hole [min, max]. */
+export const LZ_BUNKER_ASPECT: Range = [1.2, 1.9];
+/** Bunker centre sits this many of its own half-widths past the fairway edge. */
+export const BUNKER_EDGE_OFFSET = 0.85;
+/** Bunker outline wobble (kidney shapes). */
+export const BUNKER_IRREGULARITY = 0.2;
+/** Points on a bunker outline. */
+export const BUNKER_POINTS = 28;
+/** Green-side bunker count range at easy difficulty [min, max]. */
+export const GREEN_BUNKERS_EASY: Range = [0, 1];
+/** Green-side bunker count range at hard difficulty [min, max]. */
+export const GREEN_BUNKERS_HARD: Range = [1, 3];
+/** Green-side bunker radius [min, max]. */
+export const GREEN_BUNKER_RADIUS_YD: Range = [4, 7];
+/** Green-side bunker stretch around the green [min, max]. */
+export const GREEN_BUNKER_ASPECT: Range = [1.3, 1.9];
+/** Green-side bunker centre sits this many half-widths past the fringe. */
+export const GREEN_BUNKER_OFFSET = 1;
+/** Half-angle in front of the green kept free of green-side bunkers. */
+export const GREEN_FRONT_CLEAR = 0.7;
+/** Min angle between green-side bunkers. */
+export const GREEN_BUNKER_SEPARATION = 0.9;
+/** Tries to place each green-side bunker. */
+export const GREEN_BUNKER_TRIES = 6;
+
+// ---- Water (6.2.6) ----
+/** Chance a hole has water [easy, hard]; hole 1 (difficulty 0) has none. */
+export const WATER_CHANCE: Range = [0, 0.45];
+/** Share of par 4/5 water that is a creek across the hole. */
+export const CREEK_SHARE = 0.35;
+/** Share of par 3 water that is a pond in front of the green. */
+export const FRONT_POND_SHARE = 0.4;
+/** Tries to fit water before giving up on it. */
+export const WATER_TRIES = 4;
+/** Water keeps this far from landing zones. */
+export const WATER_LZ_CLEAR_YD = 18;
+/** Water outline wobble. */
+export const WATER_IRREGULARITY = 0.16;
+/** Points on a pond outline. */
+export const WATER_POINTS = 40;
+/** Side pond position along the hole, fraction of length [min, max]. */
+export const POND_POS_FRAC: Range = [0.2, 0.9];
+/** Side pond radius [min, max]. */
+export const POND_RADIUS_YD: Range = [10, 20];
+/** Side pond stretch along the hole [min, max]. */
+export const POND_ASPECT: Range = [1, 1.8];
+/** Side pond centre sits this many half-widths past the fairway edge. */
+export const POND_EDGE_OFFSET = 1.1;
+/** Extra gap between side pond and fairway [min, max]. */
+export const POND_GAP_YD: Range = [1, 8];
+/** Front pond radius [min, max]. */
+export const FRONT_POND_RADIUS_YD: Range = [12, 22];
+/** Front pond stretch across the line [min, max]. */
+export const FRONT_POND_ASPECT: Range = [1.3, 1.8];
+/** Gap between a front pond and the green fringe. */
+export const FRONT_POND_GAP_YD = 6;
+/** Front pond max sideways shift off the line. */
+export const FRONT_POND_SHIFT_YD = 8;
+/** Factor covering outline wobble when sizing a pond's reach. */
+export const WATER_REACH_FACTOR = 1.35;
+/** Creeks start at least this far from the tee. */
+export const CREEK_MIN_FROM_TEE_YD = 110;
+/** Creeks keep this far from landing zones along the hole. */
+export const CREEK_LZ_CLEAR_YD = 40;
+/** Creeks keep this far short of the green (plus its radius). */
+export const CREEK_GREEN_CLEAR_YD = 35;
+/** Max creek angle off square to the hole. */
+export const CREEK_TILT = 0.35;
+/** Creek width [min, max]. */
+export const CREEK_WIDTH_YD: Range = [6, 11];
+/** Creek width wobble amplitude. */
+export const CREEK_WIDTH_WOBBLE_YD = 1.5;
+/** Creek meander amplitude [min, max]. */
+export const CREEK_MEANDER_YD: Range = [3, 9];
+/** Creek meander wavelength [min, max]. */
+export const CREEK_MEANDER_WAVE_YD: Range = [50, 110];
+/** Creek reaches this far each side of the centerline (clipped by out of bounds). */
+export const CREEK_HALF_SPAN_YD = 140;
+/** Spacing of creek centre points before smoothing. */
+export const CREEK_STEP_YD = 4;
+
+// ---- Trees (6.2.6) ----
+/** Rough tree clusters per hole range at easy difficulty [min, max]. */
+export const TREE_CLUSTERS_EASY: Range = [1, 3];
+/** Rough tree clusters per hole range at hard difficulty [min, max]. */
+export const TREE_CLUSTERS_HARD: Range = [3, 6];
+/** Trees per cluster [min, max]. */
+export const TREES_PER_CLUSTER: Range = [2, 6];
+/** Cluster radius [min, max]. */
+export const TREE_CLUSTER_SPREAD_YD: Range = [6, 14];
+/** Canopy radius [min, max]. */
+export const TREE_RADIUS_YD: Range = [2.5, 5.5];
+/** Canopy top height [min, max]. */
+export const TREE_HEIGHT_YD: Range = [8, 18];
+/** Tries per tree to find a valid spot. */
+export const TREE_TRIES = 6;
+/** Trees closer than (r1 + r2) times this are rejected. */
+export const TREE_SPACING = 0.7;
+/** Canopy edge keeps this far from the centerline. */
+export const TREE_LINE_CLEAR_YD = 16;
+/** Canopy samples checked for fairway, green, tee or water underneath. */
+export const TREE_CANOPY_SAMPLES = 8;
+/** Canopy samples sit at this fraction of the canopy radius. */
+export const TREE_CANOPY_SAMPLE_FRAC = 0.9;
+/** Rough clusters sit this far outside the fairway edge [min, max]. */
+export const TREE_LATERAL_YD: Range = [10, 40];
+/** Rough clusters keep this far inside out of bounds. */
+export const TREE_EDGE_MARGIN_YD = 6;
+/** Rough clusters start this far from the tee. */
+export const TREE_START_YD = 30;
+/** Rough clusters may sit this far past the green centre. */
+export const TREE_PAST_GREEN_YD = 25;
+/** Chance of a cluster at each dogleg corner [easy, hard]. */
+export const DOGLEG_TREE_CHANCE: Range = [0.4, 0.9];
+/** Smallest bend that counts as a dogleg for corner trees. */
+export const DOGLEG_TREE_MIN_TURN = 0.18;
+/** Corner cluster distance past the fairway edge, inside the bend [min, max]. */
+export const DOGLEG_TREE_LATERAL_YD: Range = [14, 28];
+/** Corner cluster distance back from the landing zone [min, max]. */
+export const DOGLEG_TREE_BACK_YD: Range = [15, 60];
+/** Extra margin over the tee-line fairness rule when placing trees. */
+export const TREE_TEE_MARGIN_YD = 1;
+
+// ---- Tee box (6.2.6) ----
+/** Tee box half length along the hole [min, max]. */
+export const TEE_HALF_LEN_YD: Range = [3.5, 5];
+/** Tee box half width [min, max]. */
+export const TEE_HALF_WIDTH_YD: Range = [4, 5.5];
+/** Tee box corner rounding. */
+export const TEE_CORNER_YD = 1.2;
+/** Points per rounded tee corner. */
+export const TEE_CORNER_POINTS = 4;
+
+// ---- Wind (6.2.7) ----
+/** Max wind speed in mph [easy, hard]. */
+export const WIND_MAX_MPH: Range = [5, 15];
+
+// ---- Fairness (6.3) ----
+/** Generation attempts before the plain fallback. */
+export const MAX_ATTEMPTS = 20;
+/** Min fairway width across each landing zone. */
+export const LZ_MIN_FAIRWAY_YD = 22;
+/** Step when measuring fairway width. */
+export const WIDTH_PROBE_STEP_YD = 0.5;
+/** Max distance probed each side when measuring fairway width. */
+export const WIDTH_PROBE_MAX_YD = 40;
+/** Longest allowed carry over water or sand along the line. */
+export const MAX_FORCED_CARRY_YD = 170;
+/** Dry gaps shorter than this inside a hazard still count as carry. */
+export const CARRY_DRY_GAP_YD = 12;
+/** Sample spacing along the line for the carry check. */
+export const CARRY_SAMPLE_YD = 1;
+/** The ground ring around the green sits this far beyond the fringe. */
+export const GREEN_RING_OFFSET_YD = 2;
+/** Min open (rough or fairway) arc of that ring for a ground approach. */
+export const GREEN_OPENING_YD = 12;
+/** Tree canopies keep this far from the tee line of flight... */
+export const TEE_LINE_CLEAR_YD = 12;
+/** ...for this distance from the tee. */
+export const TEE_LINE_LEN_YD = 40;
+/** Cup must be at least this far from the green edge (spec). */
+export const CUP_EDGE_SPEC_YD = 4;
+/** Directions sampled on the grid around the cup. */
+export const CUP_RING_SAMPLES = 16;
+
+// ---- Plain fallback template (6.3) ----
+/** Fairway width of the fallback hole. */
+export const FALLBACK_FAIRWAY_WIDTH_YD = 40;
+/** Green diameter of the fallback hole. */
+export const FALLBACK_GREEN_DIAMETER_YD = 32;
+/** Green tilt of the fallback hole, yards per 100 yards. */
+export const FALLBACK_TILT_PCT = 0.8;
+/** Width and outline wobble scale of the fallback hole. */
+export const FALLBACK_WOBBLE_FRAC = 0.5;
+/** Max wind of the fallback hole in mph. */
+export const FALLBACK_WIND_MAX_MPH = 6;
