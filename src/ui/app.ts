@@ -1,0 +1,543 @@
+// The playable game: round state machine (src/game) driven by a fixed 120 Hz simulation and a
+// requestAnimationFrame render with interpolation (DESIGN 10.4), behind the one-thumb HUD.
+import { Surface, type BallEvent, type BallState, type Club, type SwingResult, type Vec2 } from '../core/types';
+import {
+  Round, clearRound, effectiveCarry, loadRound, loadSettings, newCard, parseSeedParam, saveRound, saveSettings,
+  type KeyValueStorage, type Settings, type ShotOutcome,
+} from '../game';
+import { attachAim } from '../input/dom';
+import { AimControl, wrapAngle } from '../input/aim';
+import type { Hand } from '../input/tuning';
+import { createRenderer, type CameraMode, type Renderer } from '../render';
+import { CLUBS, launchBall, stepBall } from '../sim';
+import { DT, MAX_SHOT_SECONDS } from '../sim/tuning';
+import { Placer } from './dom';
+import { aimOffset, formatDistance, formatToPar, scoreName, shortClubName } from './format';
+import { Hud, type MessageText } from './hud';
+import { FixedStep } from './loop';
+import { SwingPad } from './swingpad';
+import * as T from './tuning';
+import './styles.css';
+
+const SEED_PARAM = 'seed';
+
+/** localStorage, or a throwaway in-memory store when it is blocked (private mode, sandbox). */
+function safeStorage(): KeyValueStorage {
+  try {
+    const s = window.localStorage;
+    const probe = '__ohg_probe__';
+    s.setItem(probe, '1');
+    s.removeItem(probe);
+    return s;
+  } catch {
+    const m = new Map<string, string>();
+    return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+  }
+}
+
+function freshSeed(): number {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0] >>> 0;
+}
+
+const restBall = (p: Vec2, phase: BallState['phase'] = 'rest'): BallState => ({
+  pos: { x: p.x, y: p.y }, z: 0, vel: { x: 0, y: 0 }, vz: 0, spin: 0, phase,
+});
+
+const copyBall = (from: BallState, to: BallState): void => {
+  to.pos.x = from.pos.x;
+  to.pos.y = from.pos.y;
+  to.z = from.z;
+  to.vel.x = from.vel.x;
+  to.vel.y = from.vel.y;
+  to.phase = from.phase;
+};
+
+function haptic(on: boolean, pattern: number | number[]): void {
+  if (on && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+    try {
+      navigator.vibrate(pattern);
+    } catch {
+      /* not allowed yet */
+    }
+  }
+}
+
+interface IntroPath {
+  pts: Vec2[]; // cup first, tee last
+  cum: number[]; // yards along the path to each point
+  total: number;
+  speed: number; // yards per second
+}
+
+export class Game {
+  private readonly storage = safeStorage();
+  private settings: Settings;
+  private round: Round;
+  private readonly renderer: Renderer;
+  private readonly placer: Placer;
+  private readonly hud: Hud;
+  private readonly pad: SwingPad;
+  private readonly aim = new AimControl();
+  private readonly loop = new FixedStep(DT, T.MAX_FRAME_S, T.MAX_STEPS_PER_FRAME);
+
+  private shownHole = ''; // seed:index the renderer holds
+  private clubIndex = 0;
+  private suggestedAim = 0;
+  private mapOn = false;
+  private menuOpen = false;
+  private phaseTime = 0; // seconds in the current round phase (or sub-step)
+  private lastFrame = NaN;
+  private now = 0;
+
+  // Ball in motion: the latest fixed step, the one before it, and the blended copy drawn.
+  private ball: BallState = restBall({ x: 0, y: 0 });
+  private prevBall: BallState = restBall({ x: 0, y: 0 });
+  private drawBall: BallState = restBall({ x: 0, y: 0 });
+  private events: BallEvent[] = [];
+  private shotTime = 0;
+  private shotAim = 0;
+  private shotClub: Club = CLUBS[0];
+  private stoppedFor = -1; // seconds since the ball stopped, -1 while it moves
+
+  private intro: IntroPath | null = null;
+  private readonly introFocus: BallState = restBall({ x: 0, y: 0 });
+  private message: MessageText | null = null;
+
+  constructor(canvas: HTMLCanvasElement, hudParent: HTMLElement) {
+    this.settings = loadSettings(this.storage);
+    this.renderer = createRenderer(canvas);
+    this.placer = new Placer(this.hand);
+    this.hud = new Hud(hudParent, this.placer, {
+      clubLonger: () => this.stepClub(-1),
+      clubShorter: () => this.stepClub(1),
+      toggleMap: () => this.toggleMap(),
+      openMenu: () => this.setMenu(true),
+      closeMenu: () => this.setMenu(false),
+      tap: () => this.tap(),
+      toggleHand: () => this.toggleHand(),
+      newRound: () => this.newRound(),
+    });
+    this.pad = new SwingPad(this.hud.root, this.placer, this.hand, {
+      canStart: () => this.round.phase === 'aiming' && !this.menuOpen,
+      onBegin: () => this.beginSwing(),
+      onFire: (r) => this.fire(r),
+      onCancel: () => this.cancelSwing(),
+      onFull: () => haptic(this.settings.haptics, T.HAPTIC_FULL_MS),
+    });
+    this.hud.setLeftHanded(this.settings.leftHanded);
+
+    // Aim strip: only while aiming (a capture listener stops the press before the control sees it).
+    this.hud.aimStrip.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (this.round.phase !== 'aiming' || this.menuOpen) e.stopImmediatePropagation();
+      },
+      { capture: true },
+    );
+    attachAim(this.hud.aimStrip, this.aim, () => undefined); // the HUD reads the aim every frame
+
+    this.round = this.initialRound();
+    this.enterRound();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') this.save();
+    });
+    requestAnimationFrame((ms) => this.frame(ms));
+  }
+
+  private get hand(): Hand {
+    return this.settings.leftHanded ? 'left' : 'right';
+  }
+
+  private get club(): Club {
+    return CLUBS[this.clubIndex];
+  }
+
+  // ---------------------------------------------------------------- round setup
+
+  private initialRound(): Round {
+    const urlSeed = parseSeedParam(location.search);
+    const saved = loadRound(this.storage);
+    if (saved && (urlSeed === null || saved.seed === urlSeed)) return saved;
+    if (urlSeed !== null) return Round.start({ mode: 'seeded', seed: urlSeed, card: newCard(saved?.card.bests) });
+    return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests) });
+  }
+
+  private newRound(): void {
+    clearRound(this.storage);
+    const bests = this.round.card.bests;
+    this.round = Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(bests) });
+    const url = new URL(location.href);
+    url.searchParams.delete(SEED_PARAM);
+    history.replaceState(null, '', url.toString());
+    this.setMenu(false);
+    this.enterRound();
+  }
+
+  /** Sync everything to the round as it stands (start, restore, new round). */
+  private enterRound(): void {
+    this.pad.abort();
+    this.ensureHole();
+    this.mapOn = false;
+    const r = this.round;
+    this.shotAim = Math.atan2(r.hole.cup.y - r.hole.tee.y, r.hole.cup.x - r.hole.tee.x);
+    if (r.phase === 'swinging') r.cancelSwing(); // never restored, but be safe
+    if (r.phase === 'aiming' || r.phase === 'penalty') this.prepareShot();
+    if (r.phase === 'intro') this.startIntro();
+    if (r.phase === 'holed' || r.phase === 'scoreCard') this.ball = restBall(r.hole.cup, 'holed');
+    if (r.phase === 'penalty') this.message = this.penaltyMessage(r.penalty === 'water' ? 'water' : 'outOfBounds', 1);
+    if (r.phase === 'holed') this.message = this.holedMessage();
+    if (r.phase === 'scoreCard') this.message = this.cardMessage();
+    this.phaseTime = 0;
+    this.save();
+  }
+
+  private ensureHole(): void {
+    const key = `${this.round.seed}:${this.round.holeIndex}`;
+    if (key !== this.shownHole) {
+      this.shownHole = key;
+      this.renderer.setHole(this.round.hole);
+    }
+  }
+
+  private save(): void {
+    saveRound(this.storage, this.round);
+  }
+
+  /** Default aim and auto club for a new shot from the ball's spot (putter on the green). */
+  private prepareShot(): void {
+    const s = this.round.suggest();
+    this.aim.set(s.aimRad);
+    this.suggestedAim = s.aimRad;
+    this.shotAim = s.aimRad;
+    this.clubIndex = Math.max(0, CLUBS.indexOf(s.club));
+    this.ball = restBall(this.round.ball);
+    this.mapOn = false;
+    this.pad.setPutt(this.club.isPutter);
+  }
+
+  // ---------------------------------------------------------------- intro fly-over
+
+  private startIntro(): void {
+    const h = this.round.hole;
+    const pts: Vec2[] = [h.cup, ...[...h.centerline].reverse()];
+    const last = pts[pts.length - 1];
+    if (last.x !== h.tee.x || last.y !== h.tee.y) pts.push(h.tee);
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    const total = cum[cum.length - 1];
+    const speed = Math.max(T.INTRO_SPEED_YDS, total / T.INTRO_MAX_FLY_S);
+    this.intro = { pts, cum, total, speed };
+    this.ball = restBall(h.tee);
+    this.message = {
+      title: `Hole ${this.round.holeIndex + 1}`,
+      lines: [`Par ${h.par} · ${Math.round(h.lengthYd)} yards`],
+    };
+  }
+
+  /** Focus point and look direction of the fly-over at time t. Returns true when finished. */
+  private introAt(t: number, focus: Vec2): { aim: number; done: boolean } {
+    const p = this.intro!;
+    const s = Math.min(p.total, Math.max(0, t - T.INTRO_HOLD_START_S) * p.speed);
+    let i = 1;
+    while (i < p.pts.length - 1 && p.cum[i] < s) i++;
+    const a = p.pts[i - 1];
+    const b = p.pts[i];
+    const seg = p.cum[i] - p.cum[i - 1];
+    const k = seg > 0 ? (s - p.cum[i - 1]) / seg : 1;
+    focus.x = a.x + (b.x - a.x) * k;
+    focus.y = a.y + (b.y - a.y) * k;
+    const aim = seg > 0 ? Math.atan2(a.y - b.y, a.x - b.x) : Math.atan2(this.round.hole.cup.y - focus.y, this.round.hole.cup.x - focus.x);
+    const done = t >= T.INTRO_HOLD_START_S + p.total / p.speed + T.INTRO_HOLD_END_S;
+    return { aim, done };
+  }
+
+  private endIntro(): void {
+    if (this.round.phase !== 'intro') return;
+    this.round.skipIntro();
+    this.intro = null;
+    this.message = null;
+    this.prepareShot();
+    this.phaseTime = 0;
+    this.save();
+  }
+
+  // ---------------------------------------------------------------- input
+
+  private tap(): void {
+    const r = this.round;
+    if (this.menuOpen) return;
+    if (r.phase === 'intro') this.endIntro();
+    else if (r.phase === 'penalty') this.endPenalty();
+    else if (r.phase === 'holed') this.toCard();
+    else if (r.phase === 'scoreCard') this.toNextHole();
+  }
+
+  private stepClub(dir: number): void {
+    if (this.round.phase !== 'aiming' || this.menuOpen) return;
+    this.clubIndex = Math.min(CLUBS.length - 1, Math.max(0, this.clubIndex + dir));
+    this.pad.setPutt(this.club.isPutter);
+  }
+
+  private toggleMap(): void {
+    if (this.round.phase !== 'aiming' || this.menuOpen) return;
+    this.mapOn = !this.mapOn;
+  }
+
+  private setMenu(open: boolean): void {
+    if (open && this.round.phase !== 'aiming') return;
+    this.menuOpen = open;
+    if (open) this.pad.abort();
+    this.hud.setMenu(open, this.settings.leftHanded);
+  }
+
+  private toggleHand(): void {
+    this.settings = { ...this.settings, leftHanded: !this.settings.leftHanded };
+    saveSettings(this.storage, this.settings);
+    this.placer.setHand(this.hand);
+    this.pad.setHand(this.hand);
+    this.hud.setLeftHanded(this.settings.leftHanded);
+    this.hud.setMenu(this.menuOpen, this.settings.leftHanded);
+  }
+
+  private beginSwing(): void {
+    if (this.round.phase !== 'aiming') return;
+    this.round.beginSwing();
+    this.mapOn = false;
+  }
+
+  private cancelSwing(): void {
+    if (this.round.phase === 'swinging') this.round.cancelSwing();
+  }
+
+  private fire(result: SwingResult): void {
+    const r = this.round;
+    if (r.phase !== 'swinging') return;
+    const club = this.club;
+    const rng = r.shotRng(); // before launch(): keyed to the stroke about to be taken
+    this.shotAim = this.aim.aimRad;
+    this.shotClub = club;
+    this.ball = launchBall(r.ball, this.aim.aimRad + (result.push ?? 0), club, result, r.lie, rng);
+    this.prevBall = { ...this.ball, pos: { ...this.ball.pos }, vel: { ...this.ball.vel } };
+    this.drawBall = { ...this.ball, pos: { ...this.ball.pos }, vel: { ...this.ball.vel } };
+    this.events = [];
+    this.shotTime = 0;
+    this.stoppedFor = -1;
+    this.loop.reset();
+    r.launch();
+    this.save(); // saves the spot before this swing, so a reload replays it
+    haptic(this.settings.haptics, T.HAPTIC_IMPACT_MS);
+  }
+
+  // ---------------------------------------------------------------- flow
+
+  private simulate(frameS: number): void {
+    if (this.round.phase !== 'ballMoving') return;
+    const moving = (): boolean => this.ball.phase === 'flight' || this.ball.phase === 'roll';
+    const n = this.loop.advance(frameS);
+    for (let i = 0; i < n && moving(); i++) {
+      copyBall(this.ball, this.prevBall);
+      for (const e of stepBall(this.ball, this.round.hole, DT)) this.events.push(e);
+      this.shotTime += DT;
+      if (this.shotTime >= MAX_SHOT_SECONDS && moving()) {
+        // Safety net, same as simulateShot: never leave a ball moving.
+        this.ball.vel = { x: 0, y: 0 };
+        this.ball.vz = 0;
+        this.ball.z = 0;
+        this.ball.phase = 'rest';
+      }
+    }
+    if (moving()) return;
+    if (this.stoppedFor < 0) {
+      this.stoppedFor = 0;
+      copyBall(this.ball, this.prevBall);
+      return;
+    }
+    this.stoppedFor += frameS;
+    const wait = this.ball.phase === 'holed' ? T.HOLED_SETTLE_S : T.SETTLE_S;
+    if (this.stoppedFor >= wait) this.finishShot();
+  }
+
+  private finishShot(): void {
+    const o: ShotOutcome = this.round.finishShot(this.events, this.ball.pos);
+    this.phaseTime = 0;
+    if (o.kind === 'holed' || o.kind === 'pickedUp') {
+      this.ball = restBall(this.round.hole.cup, 'holed');
+      this.message = this.holedMessage();
+      haptic(this.settings.haptics, T.HAPTIC_HOLED_MS);
+    } else if (o.kind === 'water' || o.kind === 'outOfBounds') {
+      this.ball = restBall(this.round.ball);
+      this.message = this.penaltyMessage(o.kind, o.penalty);
+    } else {
+      this.prepareShot();
+    }
+    this.save();
+  }
+
+  private endPenalty(): void {
+    if (this.round.phase !== 'penalty') return;
+    this.round.continueAfterPenalty();
+    this.message = null;
+    this.prepareShot();
+    this.phaseTime = 0;
+    this.save();
+  }
+
+  private toCard(): void {
+    if (this.round.phase !== 'holed') return;
+    this.round.showCard();
+    this.message = this.cardMessage();
+    this.phaseTime = 0;
+    this.save();
+  }
+
+  private toNextHole(): void {
+    if (this.round.phase !== 'scoreCard') return;
+    this.round.nextHole();
+    this.message = null;
+    this.enterRound();
+  }
+
+  /** Timed steps of the flow; every one of them can also be tapped away. */
+  private advanceTimers(): void {
+    const r = this.round;
+    const t = this.phaseTime;
+    if (r.phase === 'penalty' && t >= T.PENALTY_MSG_S) this.endPenalty();
+    else if (r.phase === 'holed' && t >= T.HOLED_BANNER_S) this.toCard();
+    else if (r.phase === 'scoreCard' && t >= (r.summary ? T.NINE_CARD_S : T.CARD_S)) this.toNextHole();
+  }
+
+  // ---------------------------------------------------------------- messages
+
+  private penaltyMessage(kind: 'water' | 'outOfBounds', strokes: number): MessageText {
+    const s = strokes === 1 ? '1 penalty stroke' : `${strokes} penalty strokes`;
+    return kind === 'water'
+      ? { title: 'In the water', lines: [`${s}. Dropped near where it went in.`] }
+      : { title: 'Out of bounds', lines: [`${s}. Play again from the same spot.`] };
+  }
+
+  private holedMessage(): MessageText {
+    const res = this.round.result;
+    const par = this.round.hole.par;
+    if (!res) return { title: 'Holed', lines: [] };
+    return { title: scoreName(res.score, par, res.pickedUp), lines: [`${res.score} on a par ${par}`] };
+  }
+
+  private cardMessage(): MessageText {
+    const r = this.round;
+    const res = r.result;
+    const lines = [
+      res ? `Hole ${r.holeIndex + 1}: ${res.score} (${formatToPar(res.score - r.hole.par)})` : `Hole ${r.holeIndex + 1}`,
+      `Total ${formatToPar(r.toPar)} after ${r.card.played} ${r.card.played === 1 ? 'hole' : 'holes'}`,
+    ];
+    const nine = r.summary;
+    if (nine) {
+      lines.push(`Holes ${nine.fromHole + 1}-${nine.toHole + 1}: ${nine.strokes} (${formatToPar(nine.toPar)})${nine.isBestNine ? ', best nine!' : ''}`);
+    }
+    return { title: 'Score card', lines };
+  }
+
+  // ---------------------------------------------------------------- frame
+
+  private frame(ms: number): void {
+    requestAnimationFrame((m) => this.frame(m));
+    const t = ms / 1000;
+    const dt = Number.isFinite(this.lastFrame) ? Math.max(0, t - this.lastFrame) : 0;
+    this.lastFrame = t;
+    this.now = t;
+    this.phaseTime += Math.min(dt, T.MAX_FRAME_S);
+    this.ensureHole();
+
+    this.simulate(dt);
+    this.advanceTimers();
+    this.pad.update(t);
+    this.render();
+    this.refreshHud();
+  }
+
+  private aimLength(): number {
+    const c = this.club;
+    if (!c.isPutter) return effectiveCarry(c, this.round.lie);
+    const toCup = Math.hypot(this.round.hole.cup.x - this.round.ball.x, this.round.hole.cup.y - this.round.ball.y);
+    return Math.min(c.maxPowerYd, Math.max(T.PUTT_AIM_MIN_YD, toCup));
+  }
+
+  /** The aim the view is turned to right now (also orients the wind arrow). */
+  private viewAim = 0;
+
+  private render(): void {
+    const r = this.round;
+    let mode: CameraMode = 'aiming';
+    let ball = this.ball;
+    let aimRad = this.aim.aimRad;
+    let clubYd = this.aimLength();
+    let showAim = false;
+    let focus: BallState | undefined;
+
+    if (r.phase === 'intro' && this.intro) {
+      const { aim, done } = this.introAt(this.phaseTime, this.introFocus.pos);
+      focus = this.introFocus;
+      aimRad = aim;
+      clubYd = T.INTRO_FIT_YD;
+      if (done) this.endIntro();
+    } else if (r.phase === 'aiming' || r.phase === 'swinging') {
+      mode = this.mapOn ? 'overview' : this.club.isPutter ? 'putting' : 'aiming';
+      showAim = true;
+    } else if (r.phase === 'ballMoving') {
+      const a = this.stoppedFor >= 0 ? 1 : this.loop.alpha;
+      const p = this.prevBall;
+      const c = this.ball;
+      const d = this.drawBall;
+      d.pos.x = p.pos.x + (c.pos.x - p.pos.x) * a;
+      d.pos.y = p.pos.y + (c.pos.y - p.pos.y) * a;
+      d.z = p.z + (c.z - p.z) * a;
+      d.vel.x = c.vel.x;
+      d.vel.y = c.vel.y;
+      d.phase = c.phase;
+      ball = d;
+      aimRad = this.shotAim;
+      clubYd = this.shotClub.isPutter ? clubYd : effectiveCarry(this.shotClub, r.shotLie);
+      mode = this.shotClub.isPutter ? 'putting' : 'flight';
+    } else {
+      // Penalty, holed, score card: rest on the ball's spot, looking along the last aim.
+      aimRad = this.shotAim;
+    }
+    this.viewAim = aimRad;
+    this.renderer.draw({ ball, aimRad, clubYd, mode, time: this.now, showAim, focus });
+  }
+
+  private refreshHud(): void {
+    const r = this.round;
+    const h = r.hole;
+    const onGreen = r.lie === Surface.Green && r.phase !== 'holed' && r.phase !== 'scoreCard';
+    const toCup = Math.hypot(h.cup.x - r.ball.x, h.cup.y - r.ball.y);
+    const done = r.phase === 'holed' || r.phase === 'scoreCard';
+    this.hud.setInfo({
+      hole: `Hole ${r.holeIndex + 1}`,
+      par: `Par ${h.par}`,
+      yards: `${Math.round(h.lengthYd)} y`,
+      strokes: `Strokes ${done && r.result ? r.result.score : r.strokes}`,
+      toPar: formatToPar(r.toPar),
+      wind: `Wind ${Math.round(h.wind.speedMph)} mph`,
+      windArrowRad: wrapAngle(h.wind.dir - this.viewAim),
+      pin: done ? 'Holed' : `Pin ${formatDistance(toCup, onGreen)}`,
+    });
+    const c = this.club;
+    this.hud.setClub(shortClubName(c), c.isPutter ? `${formatDistance(c.maxPowerYd, true)} max` : formatDistance(effectiveCarry(c, r.lie), false));
+    this.hud.setAim(aimOffset(wrapAngle(this.aim.aimRad - this.suggestedAim)));
+    this.hud.setMap(this.mapOn);
+    const aiming = r.phase === 'aiming' || r.phase === 'swinging';
+    this.hud.setAimingEnabled(aiming && !this.menuOpen);
+    this.hud.setMessage(this.message);
+    const hint =
+      r.phase === 'intro' ? 'Tap to skip' :
+      r.phase === 'penalty' || r.phase === 'holed' || r.phase === 'scoreCard' ? 'Tap to continue' :
+      r.phase === 'ballMoving' ? '' : null;
+    this.hud.setCatcher(hint);
+  }
+}
+
+export function startGame(canvas: HTMLCanvasElement, hud: HTMLElement): Game {
+  return new Game(canvas, hud);
+}

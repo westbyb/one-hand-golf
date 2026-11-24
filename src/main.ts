@@ -1,4 +1,4 @@
 // Wiring only. New code goes in its own file with one import and one call here.
-import { startViewer } from './render/viewer';
+import { startGame } from './ui/app';
 
-startViewer(document.getElementById('game') as HTMLCanvasElement);
+startGame(document.getElementById('game') as HTMLCanvasElement, document.getElementById('hud') as HTMLElement);
