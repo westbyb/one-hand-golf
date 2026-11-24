@@ -5,3 +5,4 @@ dist/
 crew-notes.md
 crew-report.md
 .claude/settings.local.json
+tools/crew-board-data.js
