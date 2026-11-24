@@ -230,3 +230,18 @@
 .ohg-sheet-title { padding: 14px 16px 0; font-size: 17px; font-weight: 600; }
 .ohg-sheet-btn { font-size: 17px; background: rgba(241, 238, 230, 0.1); z-index: 11; }
 .ohg-sheet-close { color: var(--ohg-text-dim); }
+.ohg-sheet-body { padding: 8px 16px 0; white-space: pre-line; color: var(--ohg-text-dim); font-size: 15px; line-height: 1.45; }
+.ohg-sheet-btn { white-space: pre-line; line-height: 1.25; font-size: 16px; }
+.ohg-sheet-btn.on { background: var(--ohg-accent); color: #1c1a14; }
+.ohg-sheet-accent { background: var(--ohg-accent); color: #1c1a14; }
+.ohg-sheet-input {
+  border: 1px solid var(--ohg-line); border-radius: 14px; background: rgba(241, 238, 230, 0.1); color: var(--ohg-text);
+  font: inherit; font-size: 18px; padding: 0 14px; z-index: 11; touch-action: manipulation;
+}
+.ohg-sheet-list { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; z-index: 11; -webkit-overflow-scrolling: touch; }
+.ohg-sheet-row { display: flex; gap: 12px; align-items: center; min-height: 40px; padding: 0 4px; border-bottom: 1px solid var(--ohg-line); }
+.ohg-sheet-hole { flex: 0 0 70px; font-weight: 600; }
+.ohg-sheet-dim { color: var(--ohg-text-dim); }
+.ohg-sheet-name { flex: 1; }
+.ohg-sheet-topar { min-width: 3ch; text-align: right; color: var(--ohg-accent); margin-left: auto; }
+.ohg-sheet-empty { padding: 12px 4px; color: var(--ohg-text-dim); }
