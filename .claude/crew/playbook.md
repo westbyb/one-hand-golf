@@ -10,14 +10,15 @@ clubs. `src/input` swing gesture. `src/game` round rules, scoring, saving. `src/
 `src/render` canvas drawing. `src/ui` DOM controls and sheets. `src/audio`. `src/main.ts` wiring.
 
 ## How to run
-Git and Node exist only in WSL. From PowerShell, with WT as a /mnt/c/... path:
-- Check: `wsl -e bash -lc "cd '<WT>' && npm run -s check"` (type check, seconds)
-- One test file: `wsl -e bash -lc "cd '<WT>' && npx vitest run src/gen/hole.test.ts"`
-- Tests: `npm test` (type check + all tests; rounds run it, you don't)
-- Build: `wsl -e bash -lc "cd '<WT>' && npm run -s build"` (run it if you touched index.html, vite config or main.ts)
-- Git: `wsl -e git -C '<WT>' ...`
-- Before phase 1 merges there is no package.json; the commands above then do not apply.
-- New dependency: avoid. If truly needed (dev only), `npm install -D <pkg>` in WSL and commit the lockfile.
+Git and Node are installed on Windows (since 2026-11-24). Run everything natively in PowerShell
+from WT; do not use WSL here (its node_modules binaries differ and would break the install).
+- Check: `npm run -s check` (type check, seconds)
+- One test file: `npx vitest run src/gen/hole.test.ts`
+- Tests: `npm test` (type check + all tests, about 20 s; rounds run it, you don't)
+- Build: `npm run -s build` (run it if you touched index.html, vite config or main.ts)
+- Git: `git -C "<WT>" ...`
+- Line endings are LF (`.gitattributes`); don't commit CRLF files.
+- New dependency: avoid. If truly needed (dev only), `npm install -D <pkg>` and commit the lockfile.
 
 ## Rules
 - **One hand, always** (DESIGN.md pillar 1 and section 4.1): every interactive control in the

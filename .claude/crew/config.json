@@ -1,13 +1,13 @@
 {
   "mainBranch": "main",
-  "shell": "wsl",
-  "setup": "if [ -f package-lock.json ] && [ package-lock.json -nt node_modules/.package-lock.json ]; then npm ci --no-audit --no-fund; fi",
+  "shell": "powershell",
+  "setup": "if (-not (Test-Path node_modules/.package-lock.json) -or (Get-Item package-lock.json).LastWriteTime -gt (Get-Item node_modules/.package-lock.json).LastWriteTime) { npm ci --no-audit --no-fund }",
   "setupOnSync": true,
-  "check": "if [ -f package.json ]; then npm run -s check; fi",
-  "test": "if [ -f package.json ]; then npm test -s; fi",
+  "check": "npm run -s check",
+  "test": "npm test -s",
   "failPattern": "^\\s*FAIL\\s|error TS",
   "jobs": 2,
   "timeoutMin": 15,
   "push": false,
-  "afterMerge": "if [ -f package-lock.json ] && [ package-lock.json -nt node_modules/.package-lock.json ]; then npm ci --no-audit --no-fund; fi"
+  "afterMerge": "if (-not (Test-Path node_modules/.package-lock.json) -or (Get-Item package-lock.json).LastWriteTime -gt (Get-Item node_modules/.package-lock.json).LastWriteTime) { npm ci --no-audit --no-fund }"
 }
