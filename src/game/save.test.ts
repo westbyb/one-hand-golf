@@ -1,0 +1,57 @@
+﻿import { describe, expect, it } from 'vitest';
+import { DEFAULT_SETTINGS, clearRound, loadCard, loadRound, loadSettings, saveCard, saveRound, saveSettings } from './save';
+import { Round } from './round';
+import { newCard, recordHole } from './scoring';
+import { SAVE_KEY_CARD, SAVE_KEY_ROUND, SAVE_KEY_SETTINGS, SAVE_VERSION } from './tuning';
+import { fakeStorage } from './testing';
+
+describe('save and load', () => {
+  it('settings round trip and default merge', () => {
+    const st = fakeStorage();
+    expect(loadSettings(st)).toEqual(DEFAULT_SETTINGS);
+    saveSettings(st, { leftHanded: true, sound: false, haptics: true });
+    expect(loadSettings(st)).toEqual({ leftHanded: true, sound: false, haptics: true });
+    st.setItem(SAVE_KEY_SETTINGS, JSON.stringify({ v: SAVE_VERSION, data: { leftHanded: 'yes', sound: false } }));
+    expect(loadSettings(st)).toEqual({ ...DEFAULT_SETTINGS, sound: false });
+  });
+
+  it('score card round trip', () => {
+    const st = fakeStorage();
+    const c = recordHole(newCard(), { index: 0, par: 4, strokes: 3, pickedUp: false });
+    saveCard(st, c);
+    expect(loadCard(st)).toEqual(c);
+  });
+
+  it('ignores unknown versions, garbage and bad shapes safely', () => {
+    const st = fakeStorage();
+    st.setItem(SAVE_KEY_SETTINGS, JSON.stringify({ v: SAVE_VERSION + 1, data: { sound: false } }));
+    st.setItem(SAVE_KEY_ROUND, JSON.stringify({ v: SAVE_VERSION + 1, data: {} }));
+    st.setItem(SAVE_KEY_CARD, '{not json');
+    expect(loadSettings(st)).toEqual(DEFAULT_SETTINGS);
+    expect(loadRound(st)).toBeNull();
+    expect(loadCard(st)).toBeNull();
+    st.setItem(SAVE_KEY_ROUND, JSON.stringify({ v: SAVE_VERSION, data: { mode: 'endless' } }));
+    expect(loadRound(st)).toBeNull();
+    st.setItem(SAVE_KEY_ROUND, 'null');
+    expect(loadRound(st)).toBeNull();
+  });
+
+  it('survives a storage that throws', () => {
+    const bad = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('full'); }, removeItem: () => { throw new Error('no'); } };
+    expect(saveSettings(bad, DEFAULT_SETTINGS)).toBe(false);
+    expect(loadSettings(bad)).toEqual(DEFAULT_SETTINGS);
+    expect(loadRound(bad)).toBeNull();
+    expect(() => clearRound(bad)).not.toThrow();
+  });
+
+  it('clearRound keeps the card', () => {
+    const st = fakeStorage();
+    const r = Round.start({ mode: 'endless', seed: 1 }); // real generator
+    saveRound(st, r);
+    expect(loadRound(st)).not.toBeNull();
+    clearRound(st);
+    expect(loadRound(st)).toBeNull();
+    expect(loadCard(st)).not.toBeNull();
+  });
+});
+
