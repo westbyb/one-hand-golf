@@ -1,0 +1,232 @@
+/* HUD styles (DESIGN 8.1: dark translucent panels, off-white text, one amber accent, system font). */
+:root {
+  --ohg-panel: rgba(18, 22, 18, 0.5);
+  --ohg-panel-strong: rgba(18, 22, 18, 0.9);
+  --ohg-panel-press: rgba(60, 66, 56, 0.7);
+  --ohg-text: #f1eee6;
+  --ohg-text-dim: rgba(241, 238, 230, 0.72);
+  --ohg-line: rgba(241, 238, 230, 0.24);
+  --ohg-accent: #e5a83c;
+  --ohg-fade: 1.4s;
+}
+
+/* On wide screens (desktop testing) keep the game a portrait column. */
+@media (min-aspect-ratio: 3/4) {
+  html body #game,
+  html body #hud {
+    left: calc(50% - 28.125vh);
+    right: auto;
+    width: 56.25vh;
+  }
+}
+
+#hud > .ohg-root {
+  position: absolute;
+  top: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-right, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px);
+  pointer-events: none;
+  color: var(--ohg-text);
+  font-size: 15px;
+  line-height: 1.2;
+}
+.ohg-root > *,
+.ohg-sheet-wrap > * {
+  pointer-events: auto;
+  box-sizing: border-box;
+}
+.ohg-panel {
+  background: var(--ohg-panel);
+  border-radius: 14px;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+/* Info strip: display only. */
+.ohg-root > .ohg-info {
+  pointer-events: none;
+  padding: 9px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  z-index: 2;
+}
+.ohg-info-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  white-space: nowrap;
+}
+.ohg-sub { font-size: 13px; color: var(--ohg-text-dim); align-items: center; }
+.ohg-strong { font-weight: 600; }
+.ohg-spacer { flex: 1; }
+.ohg-topar { font-weight: 700; font-size: 18px; color: var(--ohg-accent); min-width: 2ch; text-align: right; }
+.ohg-arrow {
+  display: inline-block;
+  font-size: 16px;
+  color: var(--ohg-text);
+  transition: transform 0.3s ease-out;
+  margin-left: -6px;
+}
+
+/* Message card: display only, in the course view. */
+.ohg-root > .ohg-message {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+}
+.ohg-message-card {
+  padding: 14px 22px;
+  text-align: center;
+  background: var(--ohg-panel-strong);
+  max-width: 100%;
+}
+.ohg-message-title { font-size: 24px; font-weight: 600; margin-bottom: 6px; }
+.ohg-message-lines { white-space: pre-line; color: var(--ohg-text-dim); font-size: 15px; line-height: 1.45; }
+
+/* Buttons. */
+.ohg-btn {
+  border: none;
+  border-radius: 14px;
+  background: var(--ohg-panel);
+  color: var(--ohg-text);
+  font: inherit;
+  font-size: 22px;
+  padding: 0;
+  margin: 0;
+  z-index: 3;
+  touch-action: none;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.ohg-btn:active { background: var(--ohg-panel-press); }
+.ohg-map-btn { font-size: 15px; }
+.ohg-map-btn.on { background: var(--ohg-accent); color: #1c1a14; }
+.ohg-off { opacity: 0.4; pointer-events: none !important; }
+
+/* Aim strip. */
+.ohg-aim {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+  cursor: ew-resize;
+  background-image: repeating-linear-gradient(90deg, transparent 0 15px, var(--ohg-line) 15px 16px);
+  background-color: var(--ohg-panel);
+}
+.ohg-aim-end { width: 56px; text-align: center; font-size: 28px; color: var(--ohg-text-dim); }
+.ohg-aim-label {
+  font-size: 14px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--ohg-panel-strong);
+}
+
+/* Club stepper label. */
+.ohg-club {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none !important;
+  z-index: 2;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ohg-club-name { font-size: 15px; font-weight: 600; }
+.ohg-club-carry { font-size: 13px; color: var(--ohg-text-dim); }
+
+/* Swing pad. */
+.ohg-pad { z-index: 1; touch-action: none; cursor: grab; }
+.ohg-pad-face {
+  position: absolute;
+  inset: 4px 16px 16px 16px;
+  border-radius: 20px;
+  background: rgba(18, 22, 18, 0.22);
+  border: 1px solid var(--ohg-line);
+  pointer-events: none;
+}
+.ohg-pad-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 28px;
+  text-align: center;
+  color: var(--ohg-text-dim);
+  font-size: 14px;
+  pointer-events: none;
+}
+.ohg-pad-readout {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 12px;
+  background: var(--ohg-panel-strong);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+.ohg-pad-readout.on { opacity: 1; }
+.ohg-pad-readout.cancel { color: var(--ohg-text-dim); font-weight: 500; }
+.ohg-pad-gfx {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.ohg-pad-gfx.done,
+.ohg-pad-gfx.cancelled { opacity: 0; transition: opacity var(--ohg-fade) ease-in; }
+.ohg-guide { stroke: var(--ohg-line); stroke-width: 2; stroke-dasharray: 4 6; }
+.ohg-ring-bg { fill: rgba(18, 22, 18, 0.35); stroke: var(--ohg-line); stroke-width: 7; }
+.ohg-ring-fill { fill: none; stroke: var(--ohg-text); stroke-width: 7; stroke-linecap: round; }
+.ohg-pad-gfx.full .ohg-ring-fill { stroke: var(--ohg-accent); }
+.ohg-pad-gfx.cancelled .ohg-ring-fill { stroke: var(--ohg-text-dim); }
+.ohg-tick { stroke: var(--ohg-text-dim); stroke-width: 2; }
+.ohg-tick.passed { stroke: rgba(18, 22, 18, 0.8); }
+.ohg-depth { fill: var(--ohg-text); }
+.ohg-pad-gfx.full .ohg-depth { fill: var(--ohg-accent); }
+.ohg-trace { fill: none; stroke: var(--ohg-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
+.ohg-pad-gfx.cancelled .ohg-trace { stroke: var(--ohg-text-dim); }
+
+/* Tap catcher: the thumb zone while something can be skipped. */
+.ohg-catcher {
+  z-index: 5;
+  touch-action: none;
+  cursor: pointer;
+  background: linear-gradient(to bottom, transparent, rgba(18, 22, 18, 0.25));
+}
+.ohg-catcher-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 55%;
+  text-align: center;
+  font-size: 15px;
+  color: var(--ohg-text-dim);
+}
+
+/* Menu bottom sheet. */
+.ohg-root > .ohg-sheet-wrap { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+.ohg-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.35); touch-action: none; }
+.ohg-sheet {
+  border-radius: 18px 18px 0 0;
+  background: var(--ohg-panel-strong);
+  pointer-events: none !important;
+}
+.ohg-sheet-title { padding: 14px 16px 0; font-size: 17px; font-weight: 600; }
+.ohg-sheet-btn { font-size: 17px; background: rgba(241, 238, 230, 0.1); z-index: 11; }
+.ohg-sheet-close { color: var(--ohg-text-dim); }

@@ -20,6 +20,7 @@ export interface RenderView {
   time: number; // seconds, monotonic (drives easing, water, flag, slope marks)
   showAim?: boolean; // default: true when aiming or putting
   snap?: boolean; // jump the camera instead of easing this frame
+  focus?: BallState; // camera follows this instead of the ball (hole intro fly-over)
 }
 
 export interface Renderer {
@@ -79,7 +80,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (!hole || !baked || !scene) return;
 
-    camera.follow(view.mode, view.ball, view.aimRad, view.clubYd, hole.cup);
+    camera.follow(view.mode, view.focus ?? view.ball, view.aimRad, view.clubYd, hole.cup);
     if (needSnap || view.snap) {
       camera.snap();
       needSnap = false;
