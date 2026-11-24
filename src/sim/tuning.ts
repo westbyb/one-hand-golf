@@ -64,9 +64,11 @@ export const REST_SPEED = 0.02; // yd/s; below this, and not pushed by a slope, 
 export const SLOPE_GAIN = 1.5; // multiplier on gravity pull along the green slope (game feel knob)
 export const BUMP_SHARPNESS = 2; // exponent of the bump falloff (1 - (d/r)^2)^this
 
-// ---- Cup ----
-export const CUP_RADIUS_MUL = 1.5; // capture radius = hole.cupRadius * this (a thumb is not a putter)
-export const CUP_CAPTURE_SPEED = 0.9; // yd/s; faster than this runs over the cup
+// ---- Cup (DESIGN 5.2) ----
+export const REAL_CUP_RADIUS_YD = 0.059; // a real cup is 4.25 in across
+export const CUP_RADIUS_MUL = 1.5; // capture radius is at least this times a real cup (a thumb is not a putter)
+export const CUP_CAPTURE_SPEED = 1.1; // yd/s; a ball through the centre slower than this drops (about 3 ft past pace)
+export const CUP_EDGE_SPEED_FRAC = 0.55; // at the very lip only this fraction of the capture speed drops (dying putts still do)
 
 // ---- Trees (DESIGN 5.4) ----
 export const TREE_SPEED_KEEP = 0.15; // fraction of speed kept when the ball hits a canopy in flight
@@ -76,6 +78,10 @@ export const TREE_TRUNK_KEEP = 0.1; // fraction of speed kept when a rolling bal
 
 // ---- Putter ----
 export const PUTTER_ROLL_DECEL = GROUND[Surface.Green].rollDecel; // yd/s^2 assumed when turning power into putt speed
+// Power curve: distance = PUTT_MAX_YD * power ^ k, with k set so a quarter pull rolls PUTT_QUARTER_YD.
+// Short putts get most of the pull; 55 yd covers a 40 yd uphill putt on the biggest, steepest greens.
+export const PUTT_MAX_YD = 55; // yd rolled on a flat green at a full pull (165 ft)
+export const PUTT_QUARTER_YD = 2; // yd rolled at a quarter pull (6 ft: the tap-in range is 0..25%)
 
 // ---- Hazard backtracking ----
 export const CROSSING_STEP = 0.25; // yd; step used to walk back to the water or bounds edge

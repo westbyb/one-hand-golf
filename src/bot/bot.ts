@@ -11,6 +11,7 @@ import { suggestShot } from '../game/suggest';
 import type { ShotSuggestion } from '../game/suggest';
 import { CLUBS } from '../sim/clubs';
 import { targetDistance } from '../sim/launch';
+import { puttDistanceYd, puttPowerFor } from '../sim/putt';
 import { takeShot } from '../sim/shot';
 import type { ShotResult } from '../sim/shot';
 import { surfaceAt } from '../sim/terrain';
@@ -125,6 +126,7 @@ function pickSafe(hole: Hole, from: Vec2, lie: Surface, list: readonly Scored[],
 
 /** Power that makes the club go `distanceYd` from this lie (may exceed 1; callers clamp). */
 function powerFor(club: Club, lie: Surface, distanceYd: number): number {
+  if (club.isPutter) return puttPowerFor(distanceYd, club.maxPowerYd);
   const full = targetDistance(club, 1, 1, lie);
   return full > 1e-9 ? distanceYd / full : 0;
 }
@@ -143,7 +145,9 @@ function scan(
   const out: Scored[] = [];
   for (const m of mults) {
     for (const a of aimsDeg) {
-      const cand: Candidate = { club: base.club, aimRad: base.aimRad + deg(a), power: clamp(base.power * m, 0, 1) };
+      // Putter multipliers scale the roll distance (its power is a curve), others scale power.
+      const power = base.club.isPutter ? puttPowerFor(puttDistanceYd(base.power, base.club.maxPowerYd) * m, base.club.maxPowerYd) : clamp(base.power * m, 0, 1);
+      const cand: Candidate = { club: base.club, aimRad: base.aimRad + deg(a), power };
       out.push(score(hole, from, lie, cand, goal, dt));
     }
   }
@@ -183,7 +187,7 @@ export function planShot(hole: Hole, from: Vec2, lie: Surface): Plan {
     forcedPenalty: b.penalty,
     detoured,
   });
-  if (lie === Surface.Green) return plan(planPutt(hole, from, lie, s), false);
+  if (lie === Surface.Green || s.club.isPutter) return plan(planPutt(hole, from, lie, s), false);
   const atPin = s.target.x === hole.cup.x && s.target.y === hole.cup.y;
   const base: Candidate = { club: s.club, aimRad: s.aimRad, power: powerFor(s.club, lie, s.distanceYd) };
   const first = score(hole, from, lie, base, s.target);

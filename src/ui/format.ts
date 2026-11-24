@@ -28,9 +28,9 @@ export function scoreName(strokes: number, par: number, pickedUp: boolean): stri
   return names[d] ?? formatToPar(d);
 }
 
-/** Post-shot readout: power percent and straight / left / right. */
-export function swingReadout(r: SwingResult, putt: boolean): string {
-  const pct = `${Math.round(r.power * 100)}%`;
+/** Post-shot readout: power percent (or the putt's flat-green feet) and straight / left / right. */
+export function swingReadout(r: SwingResult, putt: boolean, puttFt?: number): string {
+  const pct = putt && puttFt !== undefined ? `${puttFt} ft` : `${Math.round(r.power * 100)}%`;
   let dir: string;
   if (putt) {
     const p = r.push ?? 0;

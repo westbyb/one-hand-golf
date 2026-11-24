@@ -12,7 +12,7 @@ type Ctx = CanvasRenderingContext2D;
 export interface SceneData {
   water: Path2D | null;
   waterBox: { x0: number; y0: number; x1: number; y1: number };
-  /** Slope marks: x, y, ux, uy (unit downhill), speed (yd/s), phase, 6 floats each. */
+  /** Slope marks: x, y, ux, uy (unit downhill), speed (yd/s), phase, strength (0..1), 7 floats each. */
   marks: Float32Array;
   markCount: number;
 }
@@ -56,14 +56,17 @@ function buildMarks(hole: Hole): { marks: Float32Array; count: number } {
         if (c < 0 || r < 0 || c >= g.cols || r >= g.rows || g.data[r * g.cols + c] !== Surface.Green) continue;
         const s = fieldSlope(hole.green, { x: px, y: py });
         const m = Math.hypot(s.x, s.y);
-        if (m < 1e-6) continue;
+        if (m < P.SLOPE_MARK_MIN_SLOPE) continue;
         const speed = Math.min(P.SLOPE_MARK_MAX_SPEED, Math.max(P.SLOPE_MARK_MIN_SPEED, m * P.SLOPE_MARK_SPEED));
-        out.push(px, py, s.x / m, s.y / m, speed, hash2(seed ^ 0x1234, i, j));
+        const strength = Math.min(1, (m - P.SLOPE_MARK_MIN_SLOPE) / (P.SLOPE_MARK_FULL_SLOPE - P.SLOPE_MARK_MIN_SLOPE));
+        out.push(px, py, s.x / m, s.y / m, speed, hash2(seed ^ 0x1234, i, j), strength);
       }
     }
   }
-  return { marks: Float32Array.from(out), count: out.length / 6 };
+  return { marks: Float32Array.from(out), count: out.length / MARK_STRIDE };
 }
+
+const MARK_STRIDE = 7; // floats per slope mark
 
 // ---- Water highlights ----
 
@@ -126,31 +129,42 @@ export function drawWaterHighlights(ctx: Ctx, data: SceneData, pattern: CanvasPa
 
 // ---- Slope marks ----
 
-/** Short dashes that drift downhill and fade in and out. Context is in world yards. */
-export function drawSlopeMarks(ctx: Ctx, data: SceneData, time: number): void {
+/**
+ * Short dashes that drift downhill and fade in and out; steeper ground gives longer, brighter,
+ * faster dashes. Context is in world yards; zoom (CSS px per yard) keeps dashes legible.
+ */
+export function drawSlopeMarks(ctx: Ctx, data: SceneData, time: number, zoom = 1): void {
   const m = data.marks;
-  const half = P.SLOPE_MARK_LEN_YD / 2;
+  const full = Math.max(P.SLOPE_MARK_LEN_YD, P.SLOPE_MARK_LEN_MIN_PX / zoom);
+  const L = P.SLOPE_MARK_LEVELS;
   ctx.save();
   ctx.strokeStyle = P.SLOPE_MARK;
-  ctx.lineWidth = P.SLOPE_MARK_WIDTH_YD;
+  ctx.lineWidth = Math.max(P.SLOPE_MARK_WIDTH_YD, P.SLOPE_MARK_WIDTH_MIN_PX / zoom);
   ctx.lineCap = 'round';
-  for (let band = 0; band < P.SLOPE_MARK_BANDS; band++) {
-    ctx.beginPath();
-    for (let i = 0; i < data.markCount; i++) {
-      const o = i * 6;
-      const t = time * m[o + 4] / P.SLOPE_MARK_TRAVEL_YD + m[o + 5];
-      const f = t - Math.floor(t);
-      if (Math.min(P.SLOPE_MARK_BANDS - 1, Math.floor(f * P.SLOPE_MARK_BANDS)) !== band) continue;
-      const along = (f - 0.5) * P.SLOPE_MARK_TRAVEL_YD;
-      const ux = m[o + 2];
-      const uy = m[o + 3];
-      const x = m[o] + ux * along;
-      const y = m[o + 1] + uy * along;
-      ctx.moveTo(x - ux * half, y - uy * half);
-      ctx.lineTo(x + ux * half, y + uy * half);
+  for (let level = 0; level < L; level++) {
+    const k = L > 1 ? level / (L - 1) : 1;
+    const peak = P.SLOPE_MARK_ALPHA_MIN + (P.SLOPE_MARK_ALPHA - P.SLOPE_MARK_ALPHA_MIN) * k;
+    for (let band = 0; band < P.SLOPE_MARK_BANDS; band++) {
+      ctx.beginPath();
+      for (let i = 0; i < data.markCount; i++) {
+        const o = i * MARK_STRIDE;
+        const s = m[o + 6];
+        if (Math.min(L - 1, Math.round(s * (L - 1))) !== level) continue;
+        const t = time * m[o + 4] / P.SLOPE_MARK_TRAVEL_YD + m[o + 5];
+        const f = t - Math.floor(t);
+        if (Math.min(P.SLOPE_MARK_BANDS - 1, Math.floor(f * P.SLOPE_MARK_BANDS)) !== band) continue;
+        const half = (full * (P.SLOPE_MARK_LEN_MIN_FRAC + (1 - P.SLOPE_MARK_LEN_MIN_FRAC) * s)) / 2;
+        const along = (f - 0.5) * P.SLOPE_MARK_TRAVEL_YD;
+        const ux = m[o + 2];
+        const uy = m[o + 3];
+        const x = m[o] + ux * along;
+        const y = m[o + 1] + uy * along;
+        ctx.moveTo(x - ux * half, y - uy * half);
+        ctx.lineTo(x + ux * half, y + uy * half);
+      }
+      ctx.globalAlpha = peak * Math.sin((Math.PI * (band + 0.5)) / P.SLOPE_MARK_BANDS);
+      ctx.stroke();
     }
-    ctx.globalAlpha = P.SLOPE_MARK_ALPHA * Math.sin((Math.PI * (band + 0.5)) / P.SLOPE_MARK_BANDS);
-    ctx.stroke();
   }
   ctx.restore();
 }

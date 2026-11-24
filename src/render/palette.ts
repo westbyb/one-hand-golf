@@ -105,15 +105,23 @@ export const AIM_CIRCLE_MAX_PX = 16; // nor larger (putting zoom)
 
 // ---- Slope marks on the green ----
 export const SLOPE_MARK = 'rgba(245,250,235,1)'; // mark colour (alpha via globalAlpha)
-export const SLOPE_MARK_ALPHA = 0.24; // peak alpha
-export const SLOPE_MARK_SPACING_YD = 2; // grid spacing of marks
-export const SLOPE_MARK_LEN_YD = 0.32; // dash length
-export const SLOPE_MARK_WIDTH_YD = 0.09; // dash width
-export const SLOPE_MARK_TRAVEL_YD = 1.2; // distance a mark drifts before it fades and restarts
-export const SLOPE_MARK_SPEED = 18; // drift speed, yards per second per unit slope
+// Tuned so a 2% slope reads at a glance (clear dashes, ~0.6 yd/s drift) and a flat spot stays quiet.
+export const SLOPE_MARK_ALPHA = 0.5; // peak alpha of a mark on a slope of SLOPE_MARK_FULL_SLOPE or more
+export const SLOPE_MARK_ALPHA_MIN = 0.16; // peak alpha of a mark on the faintest slope still marked
+export const SLOPE_MARK_FULL_SLOPE = 0.025; // slope (fall per yard) at which marks reach full alpha and length
+export const SLOPE_MARK_MIN_SLOPE = 0.003; // flatter than this, no mark (a flat spot reads flat, no clutter)
+export const SLOPE_MARK_SPACING_YD = 2.4; // grid spacing of marks
+export const SLOPE_MARK_LEN_YD = 0.55; // dash length at full slope
+export const SLOPE_MARK_LEN_MIN_FRAC = 0.55; // dash length on the faintest slope, fraction of the full length
+export const SLOPE_MARK_LEN_MIN_PX = 7; // full dash is never shorter than this on screen (zoomed-out putts)
+export const SLOPE_MARK_WIDTH_YD = 0.1; // dash width
+export const SLOPE_MARK_WIDTH_MIN_PX = 1.6; // dash is never thinner than this on screen
+export const SLOPE_MARK_TRAVEL_YD = 1.4; // distance a mark drifts before it fades and restarts
+export const SLOPE_MARK_SPEED = 30; // drift speed, yards per second per unit slope (2% = 0.6 yd/s)
 export const SLOPE_MARK_MIN_SPEED = 0.15; // slowest drift on a near-flat spot, yards per second
-export const SLOPE_MARK_MAX_SPEED = 1.1; // fastest drift, yards per second
-export const SLOPE_MARK_BANDS = 4; // alpha bands (one stroke each)
+export const SLOPE_MARK_MAX_SPEED = 1.4; // fastest drift, yards per second
+export const SLOPE_MARK_BANDS = 4; // fade bands along a mark's life (one stroke each)
+export const SLOPE_MARK_LEVELS = 3; // strength levels (alpha steps by slope), strokes = bands x levels
 
 // ---- UI (for later DOM work) ----
 export const UI_PANEL = 'rgba(18,22,18,0.62)'; // dark translucent panel
