@@ -10,6 +10,7 @@ import { AimControl, wrapAngle } from '../input/aim';
 import type { Hand } from '../input/tuning';
 import { createRenderer, type CameraMode, type Renderer } from '../render';
 import { CLUBS, launchBall, stepBall } from '../sim';
+import { createAudio } from '../audio';
 import { DT, MAX_SHOT_SECONDS } from '../sim/tuning';
 import { Placer } from './dom';
 import { aimOffset, formatDistance, formatToPar, scoreName, shortClubName } from './format';
@@ -54,16 +55,6 @@ const copyBall = (from: BallState, to: BallState): void => {
   to.phase = from.phase;
 };
 
-function haptic(on: boolean, pattern: number | number[]): void {
-  if (on && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-    try {
-      navigator.vibrate(pattern);
-    } catch {
-      /* not allowed yet */
-    }
-  }
-}
-
 interface IntroPath {
   pts: Vec2[]; // cup first, tee last
   cum: number[]; // yards along the path to each point
@@ -74,6 +65,7 @@ interface IntroPath {
 export class Game {
   private readonly storage = safeStorage();
   private settings: Settings;
+  private readonly audio = createAudio(() => this.settings);
   private round: Round;
   private readonly renderer: Renderer;
   private readonly placer: Placer;
@@ -124,7 +116,7 @@ export class Game {
       onBegin: () => this.beginSwing(),
       onFire: (r) => this.fire(r),
       onCancel: () => this.cancelSwing(),
-      onFull: () => haptic(this.settings.haptics, T.HAPTIC_FULL_MS),
+      onFull: () => this.audio.play('full'),
     });
     this.hud.setLeftHanded(this.settings.leftHanded);
 
@@ -278,6 +270,7 @@ export class Game {
     if (this.round.phase !== 'aiming' || this.menuOpen) return;
     this.clubIndex = Math.min(CLUBS.length - 1, Math.max(0, this.clubIndex + dir));
     this.pad.setPutt(this.club.isPutter);
+    this.audio.play('tick');
   }
 
   private toggleMap(): void {
@@ -327,7 +320,7 @@ export class Game {
     this.loop.reset();
     r.launch();
     this.save(); // saves the spot before this swing, so a reload replays it
-    haptic(this.settings.haptics, T.HAPTIC_IMPACT_MS);
+    this.audio.play('impact', { power: result.power, club });
   }
 
   // ---------------------------------------------------------------- flow
@@ -338,7 +331,10 @@ export class Game {
     const n = this.loop.advance(frameS);
     for (let i = 0; i < n && moving(); i++) {
       copyBall(this.ball, this.prevBall);
-      for (const e of stepBall(this.ball, this.round.hole, DT)) this.events.push(e);
+      for (const e of stepBall(this.ball, this.round.hole, DT)) {
+        this.events.push(e);
+        this.audio.play('ball', e);
+      }
       this.shotTime += DT;
       if (this.shotTime >= MAX_SHOT_SECONDS && moving()) {
         // Safety net, same as simulateShot: never leave a ball moving.
@@ -365,7 +361,6 @@ export class Game {
     if (o.kind === 'holed' || o.kind === 'pickedUp') {
       this.ball = restBall(this.round.hole.cup, 'holed');
       this.message = this.holedMessage();
-      haptic(this.settings.haptics, T.HAPTIC_HOLED_MS);
     } else if (o.kind === 'water' || o.kind === 'outOfBounds') {
       this.ball = restBall(this.round.ball);
       this.message = this.penaltyMessage(o.kind, o.penalty);
