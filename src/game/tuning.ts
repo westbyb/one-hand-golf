@@ -10,6 +10,14 @@ export const DROP_SEARCH_MAX_YD = 40; // yards, widest ring searched around the 
 export const DROP_SEARCH_ANGLES = 16; // points tried per ring
 export const DROP_NEARER_SLACK_YD = 0.001; // yards of float slack on the "no nearer the hole" test
 
+// ---- Putting pace ----
+export const GIMME_ENABLED = true; // a ball left right by the cup is tapped in for one stroke (keeps the pace up)
+export const GIMME_RADIUS_YD = 0.5; // yards, "within a foot and a half"
+export const GIMME_STROKES = 1; // strokes the tap-in costs
+export const FRINGE_PUTT_MAX_YD = 3; // yards of fringe on the line to the cup that still default to the putter
+export const FRINGE_PUTT_MAX_CUP_YD = 25; // yards; further from the cup than this, chip instead
+export const FRINGE_SAMPLE_YD = 0.25; // yards between samples along the putting line
+
 export const PIN_RANGE_YD = 250; // yards, aim at the pin when it is within the longest club's carry
 export const MIN_WAYPOINT_YD = 30; // yards, waypoints nearer than this are skipped as targets
 export const DEFAULT_LIE_FACTOR = 1; // fraction of carry kept from tee and fairway

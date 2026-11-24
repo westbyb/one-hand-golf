@@ -2,6 +2,7 @@
 import { Surface } from '../core/types';
 import type { Club, Hole, Vec2 } from '../core/types';
 import { CLUBS } from '../sim/clubs';
+import { putterFromFringe } from './putting';
 import {
   DEFAULT_LIE_FACTOR,
   LIE_FACTOR,
@@ -75,7 +76,7 @@ export function suggestShot(hole: Hole, ballPos: Vec2, lie: Surface): ShotSugges
   const distanceYd = dist(ballPos, target);
   return {
     aimRad: Math.atan2(target.y - ballPos.y, target.x - ballPos.x),
-    club: pickClub(distanceYd, lie),
+    club: putterFromFringe(hole, ballPos, lie) ? pickClub(distanceYd, Surface.Green) : pickClub(distanceYd, lie),
     target: { ...target },
     distanceYd,
   };

@@ -2,11 +2,14 @@
 import { Surface } from '../core/types';
 import type { BallEvent, Hole, Vec2 } from '../core/types';
 import { surfaceAt } from '../sim/terrain';
+import { isGimme } from './putting';
 import {
   DROP_NEARER_SLACK_YD,
   DROP_SEARCH_ANGLES,
   DROP_SEARCH_MAX_YD,
   DROP_SEARCH_STEP_YD,
+  GIMME_ENABLED,
+  GIMME_STROKES,
   OOB_PENALTY,
   STROKE_CAP_OVER_PAR,
   WATER_PENALTY,
@@ -21,6 +24,7 @@ export interface ShotOutcome {
   strokes: number; // strokes taken on the hole so far, penalties included
   penalty: number; // penalty strokes added by this shot
   scoreStrokes: number; // strokes the hole counts for; only meaningful for holed and pickedUp
+  gimme?: boolean; // holed by the automatic tap-in (strokes include it)
 }
 
 export const strokeCap = (hole: Hole): number => hole.par + STROKE_CAP_OVER_PAR;
@@ -53,6 +57,7 @@ export function applyShot(
   strokesBefore: number,
   events: readonly BallEvent[],
   finalPos: Vec2,
+  gimmes = GIMME_ENABLED,
 ): ShotOutcome {
   const taken = strokesBefore + 1;
   const cap = strokeCap(hole);
@@ -78,5 +83,12 @@ export function applyShot(
   const end = surfaceAt(hole, finalPos);
   if (end === Surface.Water) return make('water', findDropSpot(hole, from) ?? from, WATER_PENALTY);
   if (end === Surface.OutOfBounds) return make('outOfBounds', from, OOB_PENALTY);
+  if (taken < cap && isGimme(hole, finalPos, gimmes)) return { ...make('holed', hole.cup, 0), ...tapIn(taken, cap) };
   return make('rest', finalPos, 0);
+}
+
+/** Counts of a gimme: the tap-in stroke on top of the shot just taken. */
+function tapIn(taken: number, cap: number): Pick<ShotOutcome, 'strokes' | 'scoreStrokes' | 'gimme'> {
+  const strokes = taken + GIMME_STROKES;
+  return { strokes, scoreStrokes: Math.min(strokes, cap), gimme: true };
 }
