@@ -1,0 +1,376 @@
+// Bake (DESIGN 8.3): draw a hole's static ground once into offscreen canvases. Ground and tree
+// canopies at ~4 px per yard over the whole hole, plus a sharper ground bake of the green area.
+// All texture noise is hashed from the hole seed and world position, so it never flickers.
+import { Surface, type Hole, type Vec2 } from '../core/types';
+import { fieldSlope } from '../gen/green';
+import * as P from './palette';
+import * as T from './tuning';
+import { hash2, holeSeed } from './noise';
+
+/** One baked image and the world rectangle (yards) it covers. */
+export interface BakedLayer {
+  canvas: HTMLCanvasElement;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface BakedHole {
+  ground: BakedLayer;
+  canopy: BakedLayer;
+  green: BakedLayer;
+}
+
+type Ctx = CanvasRenderingContext2D;
+
+const SUN_LEN = Math.hypot(P.SUN_SHADOW_DIR.x, P.SUN_SHADOW_DIR.y);
+export const SUN_X = P.SUN_SHADOW_DIR.x / SUN_LEN; // unit shadow direction
+export const SUN_Y = P.SUN_SHADOW_DIR.y / SUN_LEN;
+
+export function makeCanvas(w: number, h: number, reuse?: HTMLCanvasElement): HTMLCanvasElement {
+  const c = reuse ?? document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
+  return c;
+}
+
+export function tracePoly(path: Ctx | Path2D, pts: readonly Vec2[]): void {
+  if (pts.length < 3) return;
+  path.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) path.lineTo(pts[i].x, pts[i].y);
+  path.closePath();
+}
+
+function polyPath(ctx: Ctx, polys: readonly (readonly Vec2[])[]): void {
+  ctx.beginPath();
+  for (const p of polys) tracePoly(ctx, p);
+}
+
+function bounds(pts: readonly Vec2[]): { x0: number; y0: number; x1: number; y1: number } {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) {
+    if (p.x < x0) x0 = p.x;
+    if (p.y < y0) y0 = p.y;
+    if (p.x > x1) x1 = p.x;
+    if (p.y > y1) y1 = p.y;
+  }
+  return { x0, y0, x1, y1 };
+}
+
+/** Bake a hole. Pass the previous bake to reuse its canvases. */
+export function bakeHole(hole: Hole, reuse?: BakedHole): BakedHole {
+  const seed = holeSeed(hole.courseSeed, hole.index);
+  const ppy = Math.min(T.BAKE_PX_PER_YD, T.BAKE_MAX_PX / Math.max(hole.width, hole.height));
+  const ground = bakeGround(hole, seed, 0, 0, hole.width, hole.height, ppy, reuse?.ground.canvas);
+  const canopy = bakeCanopy(hole, seed, ppy, reuse?.canopy.canvas);
+
+  const gb = bounds(hole.shapes.green.length ? hole.shapes.green : [hole.cup]);
+  const m = T.GREEN_BAKE_MARGIN_YD;
+  const gx = Math.max(0, gb.x0 - m);
+  const gy = Math.max(0, gb.y0 - m);
+  const gw = Math.min(hole.width, gb.x1 + m) - gx;
+  const gh = Math.min(hole.height, gb.y1 + m) - gy;
+  const gppy = Math.min(T.GREEN_BAKE_PX_PER_YD, T.GREEN_BAKE_MAX_PX / Math.max(gw, gh, 1));
+  const green = bakeGround(hole, seed, gx, gy, gw, gh, gppy, reuse?.green.canvas);
+  return { ground, canopy, green };
+}
+
+function bakeGround(
+  hole: Hole, seed: number, x0: number, y0: number, w: number, h: number, ppy: number,
+  reuse?: HTMLCanvasElement,
+): BakedLayer {
+  const canvas = makeCanvas(w * ppy, h * ppy, reuse);
+  const ctx = canvas.getContext('2d')!;
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, -x0 * (canvas.width / w), -y0 * (canvas.height / h));
+  ctx.lineJoin = 'round';
+  drawGround(ctx, hole);
+  texture(ctx, canvas, hole, seed, x0, y0, w, h, false);
+  return { canvas, x: x0, y: y0, w, h };
+}
+
+function drawGround(ctx: Ctx, hole: Hole): void {
+  const s = hole.shapes;
+  ctx.fillStyle = P.ROUGH;
+  ctx.fillRect(-1, -1, hole.width + 2, hole.height + 2);
+  drawOutOfBounds(ctx, hole);
+
+  // Fairways: a darker first cut stroke softens the edge, then the fill and mow stripes.
+  const playDir = Math.atan2(hole.cup.y - hole.tee.y, hole.cup.x - hole.tee.x);
+  for (const f of s.fairway) {
+    polyPath(ctx, [f]);
+    ctx.strokeStyle = P.FAIRWAY_CUT;
+    ctx.lineWidth = P.FAIRWAY_CUT_YD;
+    ctx.stroke();
+  }
+  polyPath(ctx, s.fairway);
+  ctx.fillStyle = P.FAIRWAY;
+  ctx.fill();
+  mowStripes(ctx, hole, playDir);
+
+  // Tee box.
+  polyPath(ctx, [s.tee]);
+  ctx.strokeStyle = P.FAIRWAY_CUT;
+  ctx.lineWidth = P.TEE_EDGE_YD;
+  ctx.stroke();
+  ctx.fillStyle = P.TEE;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  stripeBands(ctx, hole, playDir);
+  ctx.restore();
+
+  // Green with its lighter fringe.
+  polyPath(ctx, [s.green]);
+  ctx.strokeStyle = P.FRINGE;
+  ctx.lineWidth = P.FRINGE_YD;
+  ctx.stroke();
+  ctx.fillStyle = P.GREEN;
+  ctx.fill();
+
+  for (const b of s.bunkers) drawBunker(ctx, b);
+  for (const w of s.water) drawWater(ctx, w);
+  drawTreeShadows(ctx, hole);
+}
+
+/** Out-of-bounds cells as a soft darker overlay (grid upscaled with smoothing). */
+function drawOutOfBounds(ctx: Ctx, hole: Hole): void {
+  const g = hole.grid;
+  if (!g.cols || !g.rows) return;
+  const tmp = makeCanvas(g.cols, g.rows);
+  const tctx = tmp.getContext('2d')!;
+  const img = tctx.createImageData(g.cols, g.rows);
+  const r = parseInt(P.OOB.slice(1, 3), 16);
+  const gg = parseInt(P.OOB.slice(3, 5), 16);
+  const b = parseInt(P.OOB.slice(5, 7), 16);
+  for (let i = 0; i < g.data.length; i++) {
+    if (g.data[i] !== Surface.OutOfBounds) continue;
+    img.data[i * 4] = r;
+    img.data[i * 4 + 1] = gg;
+    img.data[i * 4 + 2] = b;
+    img.data[i * 4 + 3] = 255;
+  }
+  tctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(tmp, 0, 0, g.cols * g.cell, g.rows * g.cell);
+}
+
+function mowStripes(ctx: Ctx, hole: Hole, dir: number): void {
+  ctx.save();
+  polyPath(ctx, hole.shapes.fairway);
+  ctx.clip();
+  stripeBands(ctx, hole, dir);
+  ctx.restore();
+}
+
+/** Alternating light/dark bands across the line of play (caller sets the clip). */
+function stripeBands(ctx: Ctx, hole: Hole, dir: number): void {
+  const reach = Math.hypot(hole.width, hole.height) + P.MOW_STRIPE_YD;
+  ctx.save();
+  ctx.translate(hole.tee.x, hole.tee.y);
+  ctx.rotate(dir);
+  const n = Math.ceil(reach / P.MOW_STRIPE_YD);
+  for (let i = -n; i <= n; i++) {
+    ctx.fillStyle = i & 1 ? P.MOW_STRIPE_DARK : P.MOW_STRIPE_LIGHT;
+    ctx.fillRect(i * P.MOW_STRIPE_YD, -reach, P.MOW_STRIPE_YD, 2 * reach);
+  }
+  ctx.restore();
+}
+
+function drawBunker(ctx: Ctx, poly: readonly Vec2[]): void {
+  polyPath(ctx, [poly]);
+  ctx.strokeStyle = P.SAND_BANK;
+  ctx.lineWidth = P.SAND_BANK_YD;
+  ctx.stroke();
+  ctx.fillStyle = P.SAND;
+  ctx.fill();
+  // Soft inner shadow under the sun-side lip: stacked strokes shifted along the shadow direction.
+  ctx.save();
+  ctx.clip();
+  ctx.translate(SUN_X * P.SAND_LIP_SHIFT_YD, SUN_Y * P.SAND_LIP_SHIFT_YD);
+  polyPath(ctx, [poly]);
+  ctx.strokeStyle = P.SAND_LIP_SHADOW;
+  for (let i = P.SAND_LIP_PASSES; i >= 1; i--) {
+    ctx.lineWidth = i * P.SAND_LIP_YD;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawWater(ctx: Ctx, poly: readonly Vec2[]): void {
+  if (poly.length < 3) return;
+  const b = bounds(poly);
+  polyPath(ctx, [poly]);
+  ctx.strokeStyle = P.WATER_BANK;
+  ctx.lineWidth = P.WATER_BANK_YD;
+  ctx.stroke();
+  const cx = (b.x0 + b.x1) / 2;
+  const cy = (b.y0 + b.y1) / 2;
+  const r = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2;
+  const grad = ctx.createLinearGradient(cx - SUN_X * r, cy - SUN_Y * r, cx + SUN_X * r, cy + SUN_Y * r);
+  grad.addColorStop(0, P.WATER_NEAR);
+  grad.addColorStop(1, P.WATER_FAR);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = P.WATER_EDGE_DEPTH;
+  ctx.lineWidth = P.WATER_EDGE_YD;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTreeShadows(ctx: Ctx, hole: Hole): void {
+  for (const t of hole.trees) {
+    const x = t.pos.x + SUN_X * t.height * P.TREE_SHADOW_LEN;
+    const y = t.pos.y + SUN_Y * t.height * P.TREE_SHADOW_LEN;
+    const r = t.radius * 1.1;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, P.TREE_SHADOW);
+    g.addColorStop(0.55, P.TREE_SHADOW);
+    g.addColorStop(1, P.TREE_SHADOW_EDGE);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** Canopy layer: transparent canvas with layered blobs per tree. */
+function bakeCanopy(hole: Hole, seed: number, ppy: number, reuse?: HTMLCanvasElement): BakedLayer {
+  const w = hole.width;
+  const h = hole.height;
+  const canvas = makeCanvas(w * ppy, h * ppy, reuse);
+  const ctx = canvas.getContext('2d')!;
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  hole.trees.forEach((t, i) => {
+    const r = t.radius;
+    blob(ctx, t.pos.x, t.pos.y, r);
+    for (let k = 1; k < P.CANOPY_BLOBS; k++) {
+      const a = hash2(seed, i, k * 3) * Math.PI * 2;
+      const d = r * (0.25 + 0.3 * hash2(seed, i, k * 3 + 1));
+      const br = r * (0.42 + 0.22 * hash2(seed, i, k * 3 + 2));
+      // Later blobs sit higher, nudged toward the sun.
+      const lift = (k / P.CANOPY_BLOBS) * 0.25 * r;
+      blob(ctx, t.pos.x + Math.cos(a) * d - SUN_X * lift, t.pos.y + Math.sin(a) * d - SUN_Y * lift, br);
+    }
+    const hx = t.pos.x - SUN_X * r * 0.35;
+    const hy = t.pos.y - SUN_Y * r * 0.35;
+    const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r * 0.55);
+    g.addColorStop(0, P.CANOPY_HILITE);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(hx, hy, r * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  texture(ctx, canvas, hole, seed ^ 0x5bd1e995, 0, 0, w, h, true);
+  return { canvas, x: 0, y: 0, w, h };
+}
+
+/** One canopy blob: lit on the sun side, darker toward the shadow side. */
+function blob(ctx: Ctx, x: number, y: number, r: number): void {
+  const lx = x - SUN_X * r * 0.35;
+  const ly = y - SUN_Y * r * 0.35;
+  const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, r * 1.35);
+  g.addColorStop(0, P.CANOPY_LIGHT);
+  g.addColorStop(0.75, P.CANOPY_DARK);
+  g.addColorStop(1, P.CANOPY_DARK);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ---- Texture pass ----
+
+/** Precomputed value-noise lattice over a world rect; cheap bilinear smooth sampling. */
+class Lattice {
+  private v: Float32Array;
+  private cols: number;
+  constructor(seed: number, private x0: number, private y0: number, w: number, h: number, private cell: number) {
+    this.cols = Math.ceil(w / cell) + 2;
+    const rows = Math.ceil(h / cell) + 2;
+    this.v = new Float32Array(this.cols * rows);
+    const ox = Math.floor(x0 / cell);
+    const oy = Math.floor(y0 / cell);
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < this.cols; c++) this.v[r * this.cols + c] = hash2(seed, ox + c, oy + r) * 2 - 1;
+    this.x0 = ox * cell;
+    this.y0 = oy * cell;
+  }
+  sample(x: number, y: number): number {
+    const fx = (x - this.x0) / this.cell;
+    const fy = (y - this.y0) / this.cell;
+    const c = fx | 0;
+    const r = fy | 0;
+    let u = fx - c;
+    let v = fy - r;
+    u = u * u * (3 - 2 * u);
+    v = v * v * (3 - 2 * v);
+    const i = r * this.cols + c;
+    const a = this.v[i], b = this.v[i + 1], cc = this.v[i + this.cols], d = this.v[i + this.cols + 1];
+    return a + (b - a) * u + (cc - a) * v + (a - b - cc + d) * u * v;
+  }
+}
+
+// Noise amplitudes by Surface value: [fine, coarse].
+const AMP: Record<number, [number, number]> = {
+  [Surface.Rough]: [P.ROUGH_NOISE_FINE, P.ROUGH_NOISE_COARSE],
+  [Surface.Fairway]: [P.FAIRWAY_NOISE_FINE, P.FAIRWAY_NOISE_COARSE],
+  [Surface.Tee]: [P.FAIRWAY_NOISE_FINE, P.FAIRWAY_NOISE_COARSE],
+  [Surface.Green]: [P.GREEN_NOISE_FINE, P.GREEN_NOISE_COARSE],
+  [Surface.Sand]: [P.SAND_NOISE_FINE, P.GREEN_NOISE_COARSE],
+  [Surface.Water]: [P.WATER_NOISE_FINE, P.WATER_NOISE_FINE],
+  [Surface.OutOfBounds]: [P.OOB_NOISE_FINE, P.ROUGH_NOISE_COARSE],
+};
+
+/** Brightness noise (and green contour shading) over every pixel; seeded, world-anchored. */
+function texture(
+  ctx: Ctx, canvas: HTMLCanvasElement, hole: Hole, seed: number,
+  x0: number, y0: number, w: number, h: number, canopy: boolean,
+): void {
+  const W = canvas.width;
+  const H = canvas.height;
+  const img = ctx.getImageData(0, 0, W, H);
+  const d = img.data;
+  const sx = w / W;
+  const sy = h / H;
+  const coarse = new Lattice(seed + 1, x0, y0, w, h, canopy ? 1.5 : T.NOISE_COARSE_YD);
+  const coarse2 = new Lattice(seed + 2, x0, y0, w, h, (canopy ? 1.5 : T.NOISE_COARSE_YD) / 2.7);
+  const g = hole.grid;
+  const fineSeed = seed + Math.round(1 / sx); // separate speckle per resolution
+  for (let py = 0; py < H; py++) {
+    const wy = y0 + (py + 0.5) * sy;
+    const row = Math.min(g.rows - 1, Math.max(0, Math.floor(wy / g.cell))) * g.cols;
+    for (let px = 0; px < W; px++) {
+      const i = (py * W + px) * 4;
+      if (canopy && d[i + 3] === 0) continue;
+      const wx = x0 + (px + 0.5) * sx;
+      let fine: number, crs: number;
+      let shade = 1;
+      if (canopy) {
+        fine = P.CANOPY_NOISE_FINE;
+        crs = P.CANOPY_NOISE_FINE;
+      } else {
+        const col = Math.min(g.cols - 1, Math.max(0, Math.floor(wx / g.cell)));
+        const surf = g.data[row + col];
+        const amp = AMP[surf] ?? AMP[Surface.Rough];
+        fine = amp[0];
+        crs = amp[1];
+        if (surf === Surface.Green) {
+          const sl = fieldSlope(hole.green, { x: wx, y: wy });
+          shade = 1 - (sl.x * SUN_X + sl.y * SUN_Y) * P.GREEN_SLOPE_SHADE;
+        }
+      }
+      const n = (hash2(fineSeed, px, py) * 2 - 1) * fine
+        + (coarse.sample(wx, wy) * 0.65 + coarse2.sample(wx, wy) * 0.35) * crs;
+      const f = shade * (1 + n);
+      d[i] = d[i] * f;
+      d[i + 1] = d[i + 1] * f;
+      d[i + 2] = d[i + 2] * f;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}

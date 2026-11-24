@@ -1,0 +1,114 @@
+// Renderer API for the game: createRenderer(canvas), setHole(hole), draw(view).
+import type { BallState, Hole, Vec2 } from '../core/types';
+import { bakeHole, type BakedHole, type BakedLayer } from './bake';
+import { Camera, type CameraMode } from './camera';
+import * as P from './palette';
+import {
+  buildSceneData, drawAim, drawBall, drawBallShadow, drawPin, drawSlopeMarks,
+  drawWaterHighlights, makeWaterPattern, type SceneData,
+} from './scene';
+import { GREEN_BAKE_MIN_ZOOM, MAX_DPR } from './tuning';
+
+export { Camera, fitZoom, rotationForAim } from './camera';
+export type { CameraMode, CameraPose } from './camera';
+
+export interface RenderView {
+  ball: BallState;
+  aimRad: number; // radians, 0 = +x, clockwise on screen
+  clubYd: number; // yards, current club's full distance (sets aiming zoom and the aim line)
+  mode: CameraMode;
+  time: number; // seconds, monotonic (drives easing, water, flag, slope marks)
+  showAim?: boolean; // default: true when aiming or putting
+  snap?: boolean; // jump the camera instead of easing this frame
+}
+
+export interface Renderer {
+  setHole(hole: Hole): void;
+  draw(view: RenderView): void;
+  readonly camera: Camera;
+}
+
+export function createRenderer(canvas: HTMLCanvasElement): Renderer {
+  const ctx = canvas.getContext('2d')!;
+  const camera = new Camera();
+  const pattern = makeWaterPattern(ctx);
+  const m: number[] = [1, 0, 0, 1, 0, 0];
+  let hole: Hole | null = null;
+  let baked: BakedHole | undefined;
+  let scene: SceneData | null = null;
+  let needSnap = true;
+  let lastTime = NaN;
+  let cssW = 0, cssH = 0, dpr = 1;
+
+  function fitCanvas(): void {
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
+    const d = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+    if (w === cssW && h === cssH && d === dpr) return;
+    cssW = w;
+    cssH = h;
+    dpr = d;
+    canvas.width = Math.round(w * d);
+    canvas.height = Math.round(h * d);
+    camera.setViewport(w, h);
+  }
+
+  function setHole(h: Hole): void {
+    hole = h;
+    baked = bakeHole(h, baked);
+    scene = buildSceneData(h);
+    const pts: Vec2[] = [...h.centerline, ...h.shapes.tee, ...h.shapes.green, h.tee, h.cup];
+    for (const f of h.shapes.fairway) pts.push(...f);
+    for (const b of h.shapes.bunkers) pts.push(...b);
+    for (const w of h.shapes.water) pts.push(...w);
+    camera.setOverview(pts, Math.atan2(h.cup.y - h.tee.y, h.cup.x - h.tee.x));
+    needSnap = true;
+  }
+
+  function layer(l: BakedLayer): void {
+    ctx.drawImage(l.canvas, l.x, l.y, l.w, l.h);
+  }
+
+  function draw(view: RenderView): void {
+    fitCanvas();
+    const dt = Number.isFinite(lastTime) ? Math.min(0.1, Math.max(0, view.time - lastTime)) : 0;
+    lastTime = view.time;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = P.BACKDROP;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!hole || !baked || !scene) return;
+
+    camera.follow(view.mode, view.ball, view.aimRad, view.clubYd, hole.cup);
+    if (needSnap || view.snap) {
+      camera.snap();
+      needSnap = false;
+    } else {
+      camera.update(dt);
+    }
+
+    // World layers (yards).
+    camera.matrix(dpr, m);
+    ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    ctx.imageSmoothingEnabled = true;
+    layer(baked.ground);
+    if (camera.pose.zoom >= GREEN_BAKE_MIN_ZOOM) layer(baked.green);
+    drawWaterHighlights(ctx, scene, pattern, view.time);
+    if (view.mode === 'putting') drawSlopeMarks(ctx, scene, view.time);
+
+    // Screen layers (CSS px).
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const high = view.ball.z > P.BALL_HIGH_YD;
+    drawBallShadow(ctx, camera, view.ball);
+    if (!high) drawBall(ctx, camera, view.ball);
+    ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    layer(baked.canopy);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawPin(ctx, camera, hole, view.time);
+    if (high) drawBall(ctx, camera, view.ball);
+    const showAim = view.showAim ?? (view.mode === 'aiming' || view.mode === 'putting');
+    if (showAim && view.ball.phase !== 'holed') drawAim(ctx, camera, view.ball, view.aimRad, view.clubYd);
+  }
+
+  return { setHole, draw, camera };
+}
