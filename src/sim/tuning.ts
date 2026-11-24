@@ -62,7 +62,7 @@ export const REST_SPEED = 0.02; // yd/s; below this, and not pushed by a slope, 
 
 // ---- Green (DESIGN 5.2) ----
 export const SLOPE_GAIN = 1.5; // multiplier on gravity pull along the green slope (game feel knob)
-export const BUMP_SHARPNESS = 2; // exponent of the bump falloff (1 - (d/r)^2)^this
+// The green's shape (tilt and bumps) comes from src/gen; its slope formula lives in gen/green.ts.
 
 // ---- Cup (DESIGN 5.2) ----
 export const REAL_CUP_RADIUS_YD = 0.059; // a real cup is 4.25 in across
