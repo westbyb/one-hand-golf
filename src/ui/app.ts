@@ -145,7 +145,11 @@ export class Game {
     this.round = this.initialRound();
     this.enterRound();
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') this.save();
+      if (document.visibilityState !== 'hidden') return;
+      // A backswing held while the page hides may never get its pointerup: drop it, no stroke.
+      this.pad.abort();
+      this.cancelSwing();
+      this.save();
     });
     requestAnimationFrame((ms) => this.frame(ms));
   }

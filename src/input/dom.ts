@@ -29,7 +29,17 @@ export function attachSwing(el: HTMLElement, swing: SwingRecognizer, h: SwingHan
   const cancel = (e: PointerEvent): void => {
     emit(swing.cancel(e.pointerId));
   };
-  return listen(el, down, move, up, cancel);
+  // Capture lost without a pointerup (the browser took the touch): cancel, so the pad never stays
+  // stuck in a backswing that ignores new touches. After a normal pointerup this is a no-op.
+  const lost = (e: PointerEvent): void => {
+    if (swing.live.phase === 'backswing') cancel(e);
+  };
+  el.addEventListener('lostpointercapture', lost);
+  const detach = listen(el, down, move, up, cancel);
+  return () => {
+    el.removeEventListener('lostpointercapture', lost);
+    detach();
+  };
 }
 
 export function attachAim(el: HTMLElement, aim: AimControl, onAim: (aimRad: number) => void): () => void {
