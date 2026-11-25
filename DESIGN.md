@@ -58,7 +58,7 @@ There is no timer and nothing happens until you swing: the game always waits for
 |                          |
 |            o  <- ball at ~58% of screen height
 |..........................|  thumb zone starts (45%)
-| [<   aim strip    >]     |  drag to rotate aim; tap an end = 1 degree
+|  <- swipe the course ->  |  drag sideways to aim; tap a side edge = 1 deg
 | [- 7 iron 160y +] [map]  |  club stepper, overview toggle
 |                          |
 |        SWING PAD         |  pull down, flick up
@@ -112,9 +112,9 @@ dot in the middle of the pad shows the spin. How much bites depends on the surfa
 
 ### 4.4 Everything else
 
-- **Aim strip**: drag sideways to rotate the aim (the world turns; the ball stays put). Tap the
-  left or right end to nudge 1 degree. Aim starts pointed at the smart target (next fairway
-  waypoint, or the pin when in range).
+- **Aim by swiping the course**: drag sideways anywhere on the course to rotate the aim (the world
+  turns; the ball stays put). Tap near the left or right edge to nudge 1 degree. There is no aim
+  box. Aim starts pointed at the smart target (next fairway waypoint, or the pin when in range).
 - **Club stepper**: minus and plus around the club name and its full carry. Auto-selected each
   shot from the distance to target and the lie.
 - **Map**: tap to toggle a whole-hole overview. Tap again to return.
@@ -355,7 +355,7 @@ strength, roll distances, difficulty ramp, camera zoom and ball height on screen
 ## 12. As built (first playable, where the build knowingly differs)
 
 - **Ball height on screen**: the ball sits at 50% of screen height when aiming, not 58%. At 58% it
-  sat under the aim strip, inside the thumb zone. In flight the camera's follow point sits at 45%.
+  sat in the thumb zone, under the controls. In flight the camera's follow point sits at 45%.
 - **Power ring**: drawn about 60 px above the touch point, over the club row, so the pulling thumb
   does not cover it. The swing hint sits at the top of the pad to invite a high start, because a
   full 120 px pull needs room below the anchor. On short phones the full pull shrinks to 75% of
@@ -375,8 +375,7 @@ strength, roll distances, difficulty ramp, camera zoom and ball height on screen
   (10, 20, 40, 80, 165 ft) so the cup mark on the ring sits at about 40-75% of the pull; the ring
   labels and club label show that range in feet. Flick speed never changes a putt (no tempo), and
   the flick angle pushes a putt at most 0.6 degrees past a 10 degree dead zone. The putter's aim
-  nudge and drag scale with the distance to the cup, and the aim strip reads "At the cup" or the
-  miss at the cup ("6 in left").
+  nudge and drag scale with the distance to the cup.
 - **Putt read (5.2, 8.2)**: in the putting view the aim line is the roll the sim predicts at
   perfect execution (the cup mark's pace before the pull, the pull so far during it), ending at a
   stop marker. When the slopes change a putt by more than 5%, a readout under the feet figure says
@@ -399,5 +398,4 @@ strength, roll distances, difficulty ramp, camera zoom and ball height on screen
 
 - How should it reach the phone for play-testing: a static host (GitHub Pages, Netlify,
   Cloudflare Pages) or the dev server over the local network? The build supports both.
-- Does the aim strip feel better as a drag strip (current choice) or as hold-to-turn buttons?
 - Should the aim aid hint at wind drift for beginners, with a setting to turn it off?

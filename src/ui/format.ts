@@ -1,8 +1,6 @@
 // Text shown in the HUD. Pure, so it can be tested without a browser.
 import type { Club, SwingResult } from '../core/types';
-import { FEET_PER_YD, ON_LINE_DEG, PUSH_STRAIGHT_RAD, SHORT_NAME_MAX, SLIGHT_SHAPE, SOFT_TEMPO } from './tuning';
-
-const DEG = 180 / Math.PI;
+import { FEET_PER_YD, PUSH_STRAIGHT_RAD, SHORT_NAME_MAX, SLIGHT_SHAPE, SOFT_TEMPO } from './tuning';
 
 /** Score to par: E, +2, -1. */
 export function formatToPar(n: number): string {
@@ -50,11 +48,4 @@ function shotShapeWords(shape: number, push: number): string {
   if (shape === 0) return push > 0 ? 'Pushed right' : 'Pulled left';
   if (start !== side) return start === 'left' ? 'Left to right' : 'Right to left';
   return push > 0 ? 'Pushed, curves right' : 'Pulled, curves left';
-}
-
-/** Aim offset from the suggested line: "On line", "3° R". offsetRad positive is clockwise (right). */
-export function aimOffset(offsetRad: number): string {
-  const d = offsetRad * DEG;
-  if (Math.abs(d) < ON_LINE_DEG) return 'On line';
-  return `${Math.round(Math.abs(d))}° ${d > 0 ? 'R' : 'L'}`;
 }

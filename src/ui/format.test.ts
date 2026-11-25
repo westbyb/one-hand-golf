@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getClub } from '../sim/clubs';
-import { aimOffset, formatDistance, formatToPar, scoreName, shortClubName, swingReadout } from './format';
+import { formatDistance, formatToPar, scoreName, shortClubName, swingReadout } from './format';
 
 describe('HUD text', () => {
   it('formats score to par and distances', () => {
@@ -34,11 +34,8 @@ describe('HUD text', () => {
     expect(swingReadout({ power: 1, tempo: 1, shape: -0.2, push: 0 }, false)).toBe('100% · Slight left');
   });
 
-  it('shortens long club names and shows the aim offset', () => {
+  it('shortens long club names', () => {
     expect(shortClubName(getClub('pw'))).toBe('PW');
     expect(shortClubName(getClub('7i'))).toBe('7 Iron');
-    expect(aimOffset(0)).toBe('On line');
-    expect(aimOffset((3 * Math.PI) / 180)).toBe('3° R');
-    expect(aimOffset((-2 * Math.PI) / 180)).toBe('2° L');
   });
 });
