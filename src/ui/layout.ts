@@ -34,11 +34,12 @@ const G = 16; // side gutter, CSS px
 const GAP = 8; // gap between targets, CSS px
 const BTN = 56; // preferred touch target side, CSS px
 const ROW1 = GAP; // open course band below the thumb zone line: swipe here to aim (courseaim.ts)
-const ROW2 = ROW1 + BTN + GAP; // club stepper and map
+const ROW2 = ROW1 + BTN + GAP; // club icon and map
 const ROW3 = ROW2 + BTN + GAP; // swing pad starts here
 const MAP_FROM_RIGHT = G + BTN; // map button's left edge, px from the right
-const PLUS_FROM_RIGHT = MAP_FROM_RIGHT + GAP + BTN; // club plus button's left edge, px from the right
-const LABEL_X = G + BTN + GAP; // club label's left edge, px from the left
+const CLUB_ICON_W = 2 * BTN + GAP; // club icon button: picture plus name and carry
+const CLUB_ICON_FROM_RIGHT = MAP_FROM_RIGHT + GAP + CLUB_ICON_W; // club icon's left edge, px from the right
+const CLUB_COLS = 5; // columns in the club picker grid (3 rows hold 14 clubs and Close)
 const SHEET_ROWS = 3; // buttons in the menu sheet
 const SHEET_TITLE = 48; // sheet title band, CSS px
 
@@ -57,9 +58,8 @@ export const LAYOUT = {
   message: { left: L(0, G), top: L(0.26), width: L(1, -2 * G), height: L(0.22), interactive: false },
 
   // Thumb zone.
-  clubMinus: { left: L(0, G), top: L(Z, ROW2), width: L(0, BTN), height: L(0, BTN), interactive: true },
-  clubLabel: { left: L(0, LABEL_X), top: L(Z, ROW2), width: L(1, -LABEL_X - (PLUS_FROM_RIGHT + GAP)), height: L(0, BTN), interactive: false },
-  clubPlus: { left: L(1, -PLUS_FROM_RIGHT), top: L(Z, ROW2), width: L(0, BTN), height: L(0, BTN), interactive: true },
+  // Club icon: tap to open the club picker (clubpicker.ts).
+  clubIcon: { left: L(1, -CLUB_ICON_FROM_RIGHT), top: L(Z, ROW2), width: L(0, CLUB_ICON_W), height: L(0, BTN), interactive: true },
   mapButton: { left: L(1, -MAP_FROM_RIGHT), top: L(Z, ROW2), width: L(0, BTN), height: L(0, BTN), interactive: true },
   swingPad: { left: L(0), top: L(Z, ROW3), width: L(1), height: L(1 - Z, -ROW3), interactive: true },
   menuButton: { left: L(1, -(G + BTN)), top: L(1, -(G + BTN)), width: L(0, BTN), height: L(0, BTN), interactive: true },
@@ -86,12 +86,29 @@ export const LAYOUT = {
   seedEndless: colAt(0, 3, sheetRow(1)),
   seedDaily: colAt(1, 3, sheetRow(1)),
   seedShare: colAt(2, 3, sheetRow(1)),
+
+  // Club picker sheet (clubpicker.ts): longest club first, row by row; Close in the last cell.
+  clubPick0: colAt(0, CLUB_COLS, sheetRow(0)),
+  clubPick1: colAt(1, CLUB_COLS, sheetRow(0)),
+  clubPick2: colAt(2, CLUB_COLS, sheetRow(0)),
+  clubPick3: colAt(3, CLUB_COLS, sheetRow(0)),
+  clubPick4: colAt(4, CLUB_COLS, sheetRow(0)),
+  clubPick5: colAt(0, CLUB_COLS, sheetRow(1)),
+  clubPick6: colAt(1, CLUB_COLS, sheetRow(1)),
+  clubPick7: colAt(2, CLUB_COLS, sheetRow(1)),
+  clubPick8: colAt(3, CLUB_COLS, sheetRow(1)),
+  clubPick9: colAt(4, CLUB_COLS, sheetRow(1)),
+  clubPick10: colAt(0, CLUB_COLS, sheetRow(2)),
+  clubPick11: colAt(1, CLUB_COLS, sheetRow(2)),
+  clubPick12: colAt(2, CLUB_COLS, sheetRow(2)),
+  clubPick13: colAt(3, CLUB_COLS, sheetRow(2)),
+  clubPickClose: colAt(4, CLUB_COLS, sheetRow(2)),
 } satisfies Record<string, ControlSpec>;
 
 export type ControlId = keyof typeof LAYOUT;
 
-/** Pairs that swap places when mirrored, so minus stays left of plus for either hand. */
-const SWAP_ON_MIRROR: Partial<Record<ControlId, ControlId>> = { clubMinus: 'clubPlus', clubPlus: 'clubMinus' };
+/** Pairs that swap places when mirrored (none at the moment). */
+const SWAP_ON_MIRROR: Partial<Record<ControlId, ControlId>> = {};
 
 /** The spec a control uses for a hand, and whether it is mirrored. */
 export function specFor(id: ControlId, hand: Hand): { spec: ControlSpec; mirrored: boolean } {

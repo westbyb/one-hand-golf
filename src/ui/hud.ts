@@ -1,9 +1,8 @@
-// HUD over the canvas (DESIGN 4.2): display-only info strip and messages up top; club stepper, map toggle, menu button and the tap catcher in the thumb zone; the menu sheet.
+// HUD over the canvas (DESIGN 4.2): display-only info strip and messages up top; map toggle
+// (the club icon is in clubpicker.ts), menu button and the tap catcher in the thumb zone; the menu sheet.
 import { el, button, setText, show, type Placer } from './dom';
 
 export interface HudActions {
-  clubLonger(): void;
-  clubShorter(): void;
   toggleMap(): void;
   toggleView(): void; // bird's eye or player-level camera
   openMenu(): void;
@@ -31,8 +30,6 @@ export class Hud {
   private readonly info: Record<keyof Omit<InfoText, 'windArrowRad'>, HTMLSpanElement>;
   private readonly arrow: HTMLSpanElement;
   private lastArrow = NaN;
-  private readonly clubName: HTMLDivElement;
-  private readonly clubCarry: HTMLDivElement;
   private readonly mapBtn: HTMLButtonElement;
   private readonly viewBtn: HTMLButtonElement;
   private readonly aimingOnly: HTMLElement[];
@@ -70,19 +67,12 @@ export class Hud {
     show(this.message, false);
 
     // Thumb zone controls.
-    const minus = placer.place(button('ohg-club-btn', root, '−', a.clubShorter), 'clubMinus');
-    minus.setAttribute('aria-label', 'Shorter club');
-    const label = placer.place(el('div', 'ohg-club ohg-panel', root), 'clubLabel');
-    this.clubName = el('div', 'ohg-club-name', label);
-    this.clubCarry = el('div', 'ohg-club-carry', label);
-    const plus = placer.place(button('ohg-club-btn', root, '+', a.clubLonger), 'clubPlus');
-    plus.setAttribute('aria-label', 'Longer club');
     this.mapBtn = placer.place(button('ohg-map-btn', root, 'Map', a.toggleMap), 'mapButton');
     const menu = placer.place(button('ohg-menu-btn', root, '☰', a.openMenu), 'menuButton');
     menu.setAttribute('aria-label', 'Menu');
     this.viewBtn = placer.place(button('ohg-view-btn', root, 'Low', a.toggleView), 'viewButton');
     this.viewBtn.setAttribute('aria-label', 'Player level camera');
-    this.aimingOnly = [minus, label, plus, this.mapBtn, menu, this.viewBtn];
+    this.aimingOnly = [this.mapBtn, menu, this.viewBtn];
 
     // Tap catcher: the whole thumb zone while something can be skipped or dismissed.
     this.catcher = placer.place(el('div', 'ohg-catcher', root), 'tapCatcher');
@@ -102,11 +92,6 @@ export class Hud {
       this.lastArrow = t.windArrowRad;
       this.arrow.style.transform = `rotate(${t.windArrowRad}rad)`;
     }
-  }
-
-  setClub(name: string, carry: string): void {
-    setText(this.clubName, name);
-    setText(this.clubCarry, carry);
   }
 
   setMap(on: boolean): void {
