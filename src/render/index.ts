@@ -4,7 +4,7 @@ import { bakeHole, type BakedHole, type BakedLayer } from './bake';
 import { Camera, type CameraMode } from './camera';
 import * as P from './palette';
 import {
-  buildSceneData, drawAim, drawBall, drawBallShadow, drawPin, drawSlopeMarks,
+  buildSceneData, drawAim, drawBall, drawBallShadow, drawCup, drawPin, drawSlopeMarks,
   drawWaterHighlights, makeWaterPattern, type SceneData,
 } from './scene';
 import { GREEN_BAKE_MIN_ZOOM, MAX_DPR } from './tuning';
@@ -100,6 +100,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     // Screen layers (CSS px).
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const high = view.ball.z > P.BALL_HIGH_YD;
+    drawCup(ctx, camera, hole, view.ball, view.mode === 'putting', view.time);
     drawBallShadow(ctx, camera, view.ball);
     if (!high) drawBall(ctx, camera, view.ball);
     ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
