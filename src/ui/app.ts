@@ -14,8 +14,9 @@ import { CLUBS, launchBall, stepBall } from '../sim';
 import { createAudio } from '../audio';
 import { DT, MAX_SHOT_SECONDS } from '../sim/tuning';
 import { Placer } from './dom';
-import { aimOffset, formatDistance, formatToPar, scoreName, shortClubName } from './format';
+import { aimOffset, formatDistance, formatToPar, scoreName } from './format';
 import { Hud, type MessageText } from './hud';
+import { ClubPicker } from './clubpicker';
 import { FixedStep } from './loop';
 import { Menu } from './menu';
 import { GIMME_NOTE, padPutt, puttAimYd, PuttLine } from './putting';
@@ -74,6 +75,7 @@ export class Game {
   private readonly renderer: Renderer;
   private readonly placer: Placer;
   private readonly hud: Hud;
+  private readonly clubs: ClubPicker;
   private readonly pad: SwingPad;
   private readonly menu: Menu;
   private readonly aim = new AimControl();
@@ -107,8 +109,6 @@ export class Game {
     this.renderer = createRenderer(canvas);
     this.placer = new Placer(this.hand);
     this.hud = new Hud(hudParent, this.placer, {
-      clubLonger: () => this.stepClub(-1),
-      clubShorter: () => this.stepClub(1),
       toggleMap: () => this.toggleMap(),
       toggleView: () => this.toggleView(),
       openMenu: () => this.setMenu(true),
@@ -134,6 +134,7 @@ export class Game {
       },
       onClose: () => void (this.menuOpen = false),
     });
+    this.clubs = new ClubPicker(this.hud.root, this.placer, { open: () => this.setClubPicker(true), pick: (i) => this.pickClub(i), close: () => this.setClubPicker(false) });
     this.hud.setLeftHanded(this.settings.leftHanded);
 
     // Aim strip: only while aiming (a capture listener stops the press before the control sees it).
@@ -296,11 +297,29 @@ export class Game {
     else if (r.phase === 'scoreCard') this.toNextHole();
   }
 
-  private stepClub(dir: number): void {
-    if (this.round.phase !== 'aiming' || this.menuOpen) return;
-    this.clubIndex = Math.min(CLUBS.length - 1, Math.max(0, this.clubIndex + dir));
+  /** Opens or closes the club picker; it holds the swing like the menu does. */
+  private setClubPicker(open: boolean): void {
+    if (open && (this.round.phase !== 'aiming' || this.menuOpen)) return;
+    this.menuOpen = open;
+    if (open) {
+      this.pad.abort();
+      this.clubs.show(this.clubIndex, (c) => this.carryText(c));
+    } else this.clubs.hide();
+  }
+
+  private pickClub(index: number): void {
+    this.setClubPicker(false);
+    if (this.round.phase !== 'aiming') return;
+    this.clubIndex = Math.min(CLUBS.length - 1, Math.max(0, index));
     this.pad.setPutt(padPutt(this.club, this.round.hole, this.round.ball));
     this.audio.play('tick');
+  }
+
+  /** Carry shown for a club from the ball's lie (a putter shows its longest putt here). */
+  private carryText(c: Club): string {
+    if (!c.isPutter) return formatDistance(effectiveCarry(c, this.round.lie), false);
+    const range = c === this.club ? this.pad.putt?.rangeYd : undefined;
+    return `${formatDistance(range ?? c.maxPowerYd, true)} max`;
   }
 
   private toggleMap(): void {
@@ -577,7 +596,6 @@ export class Game {
       pin: done ? 'Holed' : `Pin ${formatDistance(toCup, onGreen)}`,
     });
     const c = this.club;
-    this.hud.setClub(shortClubName(c), c.isPutter ? `${formatDistance(this.pad.putt?.rangeYd ?? c.maxPowerYd, true)} max` : formatDistance(effectiveCarry(c, r.lie), false));
     const cupW = h.cupRadius * 2;
     this.aim.setPutt(c.isPutter ? toCup : null, cupW); // putter aim steps scale with the distance to the cup
     const aimOff = wrapAngle(this.aim.aimRad - this.suggestedAim);
@@ -586,6 +604,7 @@ export class Game {
     this.hud.setView(this.settings.playerView);
     const aiming = r.phase === 'aiming' || r.phase === 'swinging';
     this.hud.setAimingEnabled(aiming && !this.menuOpen);
+    this.clubs.update(c, this.carryText(c), aiming && !this.menuOpen);
     this.hud.setMessage(this.message);
     const hint =
       r.phase === 'intro' ? 'Tap to skip' :

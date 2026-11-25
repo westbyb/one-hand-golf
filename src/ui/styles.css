@@ -129,20 +129,37 @@
   background: var(--ohg-panel-strong);
 }
 
-/* Club stepper label. */
-.ohg-club {
+/* Club icon (clubpicker.ts): picture of the club in hand, its name and carry; tap to choose. */
+.ohg-clubicon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: left;
+}
+.ohg-clubicon-art { flex: 0 0 40px; height: 40px; color: var(--ohg-text); }
+.ohg-clubicon-svg { display: block; width: 100%; height: 100%; }
+.ohg-clubicon-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ohg-club-name { font-size: 15px; font-weight: 600; }
+.ohg-club-carry { font-size: 13px; color: var(--ohg-text-dim); }
+
+/* Club picker cells: small picture, short name, carry from this lie. */
+.ohg-clubpick {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  pointer-events: none !important;
-  z-index: 2;
+  gap: 0;
   white-space: nowrap;
   overflow: hidden;
+  line-height: 1.1;
 }
-.ohg-club-name { font-size: 15px; font-weight: 600; }
-.ohg-club-carry { font-size: 13px; color: var(--ohg-text-dim); }
+.ohg-clubpick-art { width: 20px; height: 20px; }
+.ohg-clubpick-name { font-size: 13px; font-weight: 600; }
+.ohg-clubpick-carry { font-size: 11px; opacity: 0.75; }
+.ohg-sheet-btn.ohg-clubpick-close { font-size: 14px; }
 
 /* Swing pad. */
 /* Above the aim strip and club row so the lifted power ring draws over them (it takes no touches);

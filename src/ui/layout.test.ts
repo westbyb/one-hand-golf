@@ -48,9 +48,9 @@ describe('layout thumb zone', () => {
     }
   });
 
-  it('the stepper and map row do not overlap, for either hand', () => {
+  it('the club icon and map row do not overlap, for either hand', () => {
     for (const hand of HANDS) {
-      const row = (['clubMinus', 'clubLabel', 'clubPlus', 'mapButton'] as ControlId[])
+      const row = (['clubIcon', 'mapButton'] as ControlId[])
         .map((id) => resolveRect(id, 320, 568, hand))
         .sort((a, b) => a.x - b.x);
       for (let i = 1; i < row.length; i++) expect(row[i].x).toBeGreaterThanOrEqual(row[i - 1].x + row[i - 1].w - EPS);
@@ -82,9 +82,10 @@ describe('layout thumb zone', () => {
     const l = resolveRect('menuButton', 375, 667, 'left');
     expect(r.x + r.w / 2).toBeGreaterThan(375 / 2);
     expect(l.x + l.w / 2).toBeLessThan(375 / 2);
-    const minus = resolveRect('clubMinus', 375, 667, 'left');
-    const plus = resolveRect('clubPlus', 375, 667, 'left');
-    expect(minus.x).toBeLessThan(plus.x);
+    const clubR = resolveRect('clubIcon', 375, 667, 'right');
+    const clubL = resolveRect('clubIcon', 375, 667, 'left');
+    expect(clubR.x + clubR.w / 2).toBeGreaterThan(375 / 2); // the club icon sits on the thumb's side
+    expect(clubL.x + clubL.w / 2).toBeLessThan(375 / 2);
     expect(cssFor('menuButton', 'left').left).toBe('auto');
   });
 });

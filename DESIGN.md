@@ -59,7 +59,7 @@ There is no timer and nothing happens until you swing: the game always waits for
 |            o  <- ball at ~58% of screen height
 |..........................|  thumb zone starts (45%)
 | [<   aim strip    >]     |  drag to rotate aim; tap an end = 1 degree
-| [- 7 iron 160y +] [map]  |  club stepper, overview toggle
+|      [/ 7 Iron 160y][map]|  club icon (tap to choose), overview toggle
 |                          |
 |        SWING PAD         |  pull down, flick up
 |                    [menu]|
@@ -114,8 +114,11 @@ dot in the middle of the pad shows the spin. How much bites depends on the surfa
 - **Aim strip**: drag sideways to rotate the aim (the world turns; the ball stays put). Tap the
   left or right end to nudge 1 degree. Aim starts pointed at the smart target (next fairway
   waypoint, or the pin when in range).
-- **Club stepper**: minus and plus around the club name and its full carry. Auto-selected each
-  shot from the distance to target and the lie.
+- **Club icon**: a picture of the club in hand (wood, iron, wedge or putter head) with its name
+  and full carry, on the thumb's side next to the map button. Tap it to open a sheet of every club
+  (5 x 3 grid, each with its carry from this lie, the club in hand lit); tap one to take it, or
+  Close or the dimmed course to keep the current one. Auto-selected each shot from the distance
+  to target and the lie. Code: `ui/clubpicker.ts`.
 - **Map**: tap to toggle a whole-hole overview. Tap again to return.
 - **Menu**: bottom sheet with score card, settings (handedness, sound, haptics), new round, seed.
 
