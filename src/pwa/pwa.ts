@@ -25,7 +25,17 @@ function watchVisibility(): void {
   });
 }
 
+/** Block every zoom path: iOS pinch gestures, double-tap zoom, ctrl+wheel and ctrl +/- zoom. */
+function blockZoom(): void {
+  const stop = (e: Event): void => e.preventDefault();
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(t, stop, { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) e.preventDefault(); });
+}
+
 export function setupPwa(): void {
+  blockZoom();
   addRotateOverlay();
   watchVisibility();
   registerWorker();
