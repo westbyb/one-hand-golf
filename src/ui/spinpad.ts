@@ -1,10 +1,11 @@
 // Spin after the strike: while the ball is in the air, a swipe on the swing pad adds spin in the
 // swipe's direction (up topspin, down backspin, sideways side spin); swiping back takes it off.
+// Each swipe adds at most a share of full spin, so more spin takes more swipes.
 // Shows a small ball with a dot for the spin and a one-line readout in the middle of the pad.
 // It listens on the window in the capture phase because during a shot the swing pad refuses
 // touches and the tap catcher lies over it; it never stops those listeners from running.
 import type { BallState, Vec2 } from '../core/types';
-import { swipeSpin } from '../input/spin';
+import { strokeSpin, swipeSpin } from '../input/spin';
 import { addSpin, canAddSpin } from '../sim/spin';
 import { el, setText } from './dom';
 import './spin.css';
@@ -30,6 +31,7 @@ export function attachSpinPad(pad: HTMLElement, liveBall: () => BallState | null
 
   let pointer = -1;
   let last = { x: 0, y: 0 };
+  let stroke: Vec2 = { x: 0, y: 0 }; // net spin this swipe has added (capped per swipe)
   let shot: BallState | null = null; // the ball the spin below belongs to
   let spin: Vec2 = { x: 0, y: 0 }; // spin swiped on this shot, kept for the readout after landing
   let shown = '';
@@ -46,6 +48,7 @@ export function attachSpinPad(pad: HTMLElement, liveBall: () => BallState | null
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       pointer = e.pointerId;
       last = { x: e.clientX, y: e.clientY };
+      stroke = { x: 0, y: 0 };
     },
     { capture: true },
   );
@@ -54,7 +57,13 @@ export function attachSpinPad(pad: HTMLElement, liveBall: () => BallState | null
     (e) => {
       if (e.pointerId !== pointer) return;
       const b = liveBall();
-      if (b) addSpin(b, swipeSpin(e.clientX - last.x, e.clientY - last.y));
+      if (b && canAddSpin(b)) {
+        const d = strokeSpin(stroke, swipeSpin(e.clientX - last.x, e.clientY - last.y));
+        const was = b.addedSpin ?? { x: 0, y: 0 };
+        addSpin(b, d);
+        const now = b.addedSpin ?? was; // count only what landed (full spin clamps)
+        stroke = { x: stroke.x + now.x - was.x, y: stroke.y + now.y - was.y };
+      }
       last = { x: e.clientX, y: e.clientY };
     },
     { capture: true },
