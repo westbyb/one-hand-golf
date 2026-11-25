@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AimControl, dragToRadians } from './aim';
-import { puttAimText, puttDragScale, puttNudgeDeg } from './puttaim';
+import { puttDragScale, puttNudgeDeg } from './puttaim';
 import { suggestShot } from '../game/suggest';
 import { Surface } from '../core/types';
 import { generateHoleInfo } from '../gen/hole';
@@ -54,24 +54,6 @@ describe('putter nudge and drag scale with distance', () => {
     a.pointerDown(150, 1);
     a.pointerUp(250, 1);
     expect(a.aimRad - DEG).toBeCloseTo(20 * DEG, 9);
-  });
-});
-
-describe('putt aim readout', () => {
-  const d = ft(15);
-  it('says At the cup for no or tiny offset', () => {
-    expect(puttAimText(0, d, CUP_W)).toBe('At the cup');
-    expect(puttAimText(1e-6, d, CUP_W)).toBe('At the cup');
-  });
-  it('gives inches on each side', () => {
-    const six = Math.atan2(6 / 36, d); // 6 in in yards
-    expect(puttAimText(-six, d, CUP_W)).toBe('6 in left');
-    expect(puttAimText(six, d, CUP_W)).toBe('6 in right');
-    expect(puttAimText(Math.atan2(20 / 36, d), d, CUP_W)).toBe('20 in right');
-  });
-  it('uses cups past two feet', () => {
-    expect(puttAimText(Math.atan2(1, d), d, CUP_W)).toBe('5.5 cups right'); // 3 ft is 5.56 cups
-    expect(puttAimText(-Math.atan2(2, d), d, CUP_W)).toBe('11 cups left');
   });
 });
 

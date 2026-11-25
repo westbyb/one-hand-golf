@@ -33,9 +33,9 @@ Paths are relative to `src/`.
 | `SHAPE_ACCEL` | sim/tuning.ts:17 | How hard full shape bends the ball, yd/s^2 | 1.6 | "Curves are too wild": lower. "Shape barely shows": raise |
 | `SHAPE_FADE_SEC` | sim/tuning.ts:18 | Seconds over which the curve push fades | 7 | "Curve keeps going too long": lower |
 | `puttDeadZoneDeg` / `puttFullPushDeg` / `puttPushMaxDeg` | input/tuning.ts:70-72 | Putt push: flick angles (after hand bias) inside the dead zone start the putt dead on line; from there to the full angle the push grows to the max, degrees off the aim line | 10 / 40 / 0.6 | "Putts go offline too easily": raise the dead zone or lower the max. "Crooked flicks never matter": lower the dead zone or raise the max (1) |
-| `degPerPx` | input/tuning.ts:92 | Aim strip: degrees per pixel at the start of a drag | 0.1 | "Aim is too twitchy": lower. "Aim is slow": raise |
+| `degPerPx` | input/tuning.ts:92 | Course swipe aim: degrees per pixel at the start of a drag | 0.1 | "Aim is too twitchy": lower. "Aim is slow": raise |
 | `accelDegPerPx2` | input/tuning.ts:93 | Extra turn on long drags | 0.001 | "Long drags spin too far": lower |
-| `nudgeDeg` | input/tuning.ts:95 | Tap on a strip end turns this much (full swings; the putter has its own, see Putting) | 1 | "Nudge too coarse": 0.5 |
+| `nudgeDeg` | input/tuning.ts:95 | Tap near a side edge of the course turns this much (full swings; the putter has its own, see Putting) | 1 | "Nudge too coarse": 0.5 |
 | `RING_LIFT_PX` | ui/tuning.ts:25 | Power ring centre sits this far above the touch point | 62 | "Ring is hidden by my thumb": raise. "Ring is too far from my thumb": lower |
 | `RING_RADIUS_PX` | ui/tuning.ts:23 | Power ring size | 42 | "Ring too small to read": raise |
 
@@ -86,7 +86,6 @@ Paths are relative to `src/`.
 | `PUTT_FRINGE_DECEL` | sim/tuning.ts:83 | Friction on the fringe for a putt that has not reached the green yet | same as green | "Putts from the fringe run too far": raise (the predicted line and cup mark follow, the ring's flat feet do not) |
 | `puttNudgeCups` / `puttNudgeMinDeg` / `puttNudgeMaxDeg` | input/tuning.ts:99-101 | Putter tap nudge: this many cup widths at the cup's distance, kept between the two limits in degrees | 0.5 / 0.2 / 2 | "Takes too many taps to aim a putt": raise the cups (0.75). "One tap jumps over the cup": lower it (0.35) |
 | `puttDragRefNudgeDeg` | input/tuning.ts:102 | Putter drag sensitivity = nudge / this, as a fraction of a full swing's `degPerPx` | 4 | "Dragging the putt aim is twitchy": raise (6). "Dragging the putt aim is slow": lower (3) |
-| `puttAtCupCups` / `puttInchesMaxFt` / `puttCupsWholeFrom` | input/tuning.ts:103-105 | Putt aim readout: "At the cup" under this many cup widths; misses in inches up to this many feet, then in cups (halves, whole from the third number) | 0.1 / 2 / 10 | "Says At the cup when it isn't": lower the first. "Readout numbers jump around": raise it |
 | `PUTT_CUP_MARK_PX` / `PUTT_PLAYS_DY_PX` | ui/tuning.ts:41-42 | Size of the cup mark on the power ring; gap from the live feet figure down to the "18 ft, plays 21" line, CSS px | 6 / 17 | "Can't see the cup mark on the ring": raise the first. "Plays-like line collides with the feet figure": raise the second |
 | `CUP_MIN_PX` | render/palette.ts:96 | Smallest drawn cup radius, CSS px; the true capture size takes over above it (about 56 px/yd) | 5 | "Cup is a speck from far away": raise (6-7). "Far cup looks too big": lower |
 | `CUP_LOCATOR_ALPHA` / `CUP_LOCATOR_PERIOD_S` | render/palette.ts:108, 111 | The soft pale ring that breathes around a far cup in the putting view | 0.32 / 2.6 s | "Can't find the cup on long putts": raise the alpha (0.45). "The ring is distracting": lower it or slow the period |
@@ -129,7 +128,7 @@ the daily course change with it).
 
 | Knob | File:line | What it does | Now | Complaint: move it |
 |---|---|---|---|---|
-| `BALL_ANCHOR_Y` | render/tuning.ts:14 | Ball height on screen when aiming (fraction from the top) | 0.5 | "Ball is too high, little to see ahead": raise, but keep it under 0.52 or the aim strip covers it (a test checks) |
+| `BALL_ANCHOR_Y` | render/tuning.ts:14 | Ball height on screen when aiming (fraction from the top) | 0.5 | "Ball is too high, little to see ahead": raise, but keep it under 0.52 so it stays above the thumb zone (a test checks) |
 | `AIM_TOP_MARGIN` | render/tuning.ts:15 | Where the club's full distance lands below the top | 0.12 | "Too zoomed out": raise. "Landing circle hidden under the info strip": raise |
 | `AIM_MIN_FIT_YD` | render/tuning.ts:16 | Closest zoom when aiming short shots | 25 | "Chips are too zoomed in": raise |
 | `FLIGHT_ANCHOR_Y` | render/tuning.ts:17 | Where the camera holds the ball's follow point in flight | 0.45 | "Ball disappears behind the controls in flight": lower |
