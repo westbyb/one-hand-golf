@@ -20,16 +20,22 @@ Paths are relative to `src/`.
 | `TEMPO_DISTANCE_LOSS` | sim/tuning.ts:40 | Distance lost at the laziest flick (DESIGN: up to 20%) | 0.2 | "Soft flicks fall way short": lower (0.1) |
 | `TEMPO_SPREAD_MUL` | sim/tuning.ts:41 | Extra random spread at the laziest flick | 2 | "Soft flicks spray too much": lower toward 1 |
 | `puttFlickMinSpeed` | input/tuning.ts:38 | Upward speed that fires a putt (gentler). Putts have no tempo: any faster flick rolls the same, the pull alone sets the length | 150 | "Putt won't fire": lower. "Putts fire while I'm still adjusting": raise |
-| `deadZoneDeg` | input/tuning.ts:41 | Flick angle (after hand bias) that still counts as dead straight | 5 | "Every shot curves": raise (7-8). "Can't shape on purpose": lower |
-| `fullShapeDeg` | input/tuning.ts:42 | Flick angle that gives full curve | 35 | "Small angle errors curve too much": raise. "Hard to hit a big hook": lower |
-| `handBiasDeg.right` | input/tuning.ts:45 | Natural leftward arc of a right thumb, subtracted first | -4 | "My straight flicks draw (curve left)": make more negative (-6). "They fade (right)": move toward 0 |
-| `handBiasDeg.left` | input/tuning.ts:46 | Mirror for left-handed play | 4 | Mirror of the above |
+| `startDeadZoneDeg` | input/tuning.ts:50 | Drawn start line (after hand bias) that still flies dead on the aim line | 5 | "Straight flicks fly off line": raise (7-8). "Can't start it left on purpose": lower |
+| `startFullDeg` | input/tuning.ts:51 | Drawn start line that gives the full start offset | 35 | "Small angle errors push too much": raise |
+| `startPushMaxDeg` | input/tuning.ts:52 | How far off the aim line the ball can start, degrees | 2.5 | "Pushes and pulls are too wild": lower. "Start line barely shows": raise (4) |
+| `curveDeadZoneDeg` | input/tuning.ts:53 | Bend of the drawn stroke (start to end direction) that still flies with no curve | 12 | "Every shot curves": raise (15-18). "My drawn curves don't curve": lower |
+| `curveFullDeg` | input/tuning.ts:54 | Bend of the drawn stroke that gives full curve | 60 | "Hard to hit a big hook": lower (45). "A little bend curves too much": raise |
+| `curveMinTravelPx` | input/tuning.ts:55 | Up-strokes shorter than this cannot curve (too short to read a bend) | 30 | "Chips curve by accident": raise. "Short shots can't be shaped": lower |
+| `handBiasDeg.right` | input/tuning.ts:60 | Natural leftward drift of a right thumb, taken off the start line first | -4 | "My straight flicks start left": make more negative (-6). "They start right": move toward 0 |
+| `handBiasDeg.left` | input/tuning.ts:61 | Mirror for left-handed play | 4 | Mirror of the above |
+| `curveBiasDeg.right` | input/tuning.ts:64 | Natural leftward bend of a right thumb's stroke, taken off the curve first | -4 | "My straight flicks draw (curve left)": make more negative (-8). "They fade (right)": move toward 0 |
+| `curveBiasDeg.left` | input/tuning.ts:65 | Mirror for left-handed play | 4 | Mirror of the above |
 | `SHAPE_ACCEL` | sim/tuning.ts:17 | How hard full shape bends the ball, yd/s^2 | 1.6 | "Curves are too wild": lower. "Shape barely shows": raise |
 | `SHAPE_FADE_SEC` | sim/tuning.ts:18 | Seconds over which the curve push fades | 7 | "Curve keeps going too long": lower |
-| `puttDeadZoneDeg` / `puttFullPushDeg` / `puttPushMaxDeg` | input/tuning.ts:51-53 | Putt push: flick angles (after hand bias) inside the dead zone start the putt dead on line; from there to the full angle the push grows to the max, degrees off the aim line | 10 / 40 / 0.6 | "Putts go offline too easily": raise the dead zone or lower the max. "Crooked flicks never matter": lower the dead zone or raise the max (1) |
-| `degPerPx` | input/tuning.ts:73 | Aim strip: degrees per pixel at the start of a drag | 0.1 | "Aim is too twitchy": lower. "Aim is slow": raise |
-| `accelDegPerPx2` | input/tuning.ts:74 | Extra turn on long drags | 0.001 | "Long drags spin too far": lower |
-| `nudgeDeg` | input/tuning.ts:76 | Tap on a strip end turns this much (full swings; the putter has its own, see Putting) | 1 | "Nudge too coarse": 0.5 |
+| `puttDeadZoneDeg` / `puttFullPushDeg` / `puttPushMaxDeg` | input/tuning.ts:70-72 | Putt push: flick angles (after hand bias) inside the dead zone start the putt dead on line; from there to the full angle the push grows to the max, degrees off the aim line | 10 / 40 / 0.6 | "Putts go offline too easily": raise the dead zone or lower the max. "Crooked flicks never matter": lower the dead zone or raise the max (1) |
+| `degPerPx` | input/tuning.ts:92 | Aim strip: degrees per pixel at the start of a drag | 0.1 | "Aim is too twitchy": lower. "Aim is slow": raise |
+| `accelDegPerPx2` | input/tuning.ts:93 | Extra turn on long drags | 0.001 | "Long drags spin too far": lower |
+| `nudgeDeg` | input/tuning.ts:95 | Tap on a strip end turns this much (full swings; the putter has its own, see Putting) | 1 | "Nudge too coarse": 0.5 |
 | `RING_LIFT_PX` | ui/tuning.ts:25 | Power ring centre sits this far above the touch point | 62 | "Ring is hidden by my thumb": raise. "Ring is too far from my thumb": lower |
 | `RING_RADIUS_PX` | ui/tuning.ts:23 | Power ring size | 42 | "Ring too small to read": raise |
 
@@ -73,9 +79,9 @@ Paths are relative to `src/`.
 | `PREDICT_MAX_STEPS` | sim/tuning.ts:102 | Longest predicted roll the putting line and plays-like search simulate (sim steps, 20 s). Generated greens stop well inside it (longest seen about 15 s) | 20 x 120 | "Putt line ends short of where the ball stops on a long downhill": raise (30 x 120). "Phone stutters while pulling a long putt": lower |
 | `PUTT_PATH_FULL_FRAC` | render/tuning.ts:28 | Fraction of the predicted roll drawn at full strength before it fades out; the stop marker shows only at 1 | 1 | "The line reads the putt for me, no skill left": lower (0.5 keeps the first half). "Can't read the break": back to 1 |
 | `PUTT_FRINGE_DECEL` | sim/tuning.ts:83 | Friction on the fringe for a putt that has not reached the green yet | same as green | "Putts from the fringe run too far": raise (the predicted line and cup mark follow, the ring's flat feet do not) |
-| `puttNudgeCups` / `puttNudgeMinDeg` / `puttNudgeMaxDeg` | input/tuning.ts:80-82 | Putter tap nudge: this many cup widths at the cup's distance, kept between the two limits in degrees | 0.5 / 0.2 / 2 | "Takes too many taps to aim a putt": raise the cups (0.75). "One tap jumps over the cup": lower it (0.35) |
-| `puttDragRefNudgeDeg` | input/tuning.ts:83 | Putter drag sensitivity = nudge / this, as a fraction of a full swing's `degPerPx` | 4 | "Dragging the putt aim is twitchy": raise (6). "Dragging the putt aim is slow": lower (3) |
-| `puttAtCupCups` / `puttInchesMaxFt` / `puttCupsWholeFrom` | input/tuning.ts:84-86 | Putt aim readout: "At the cup" under this many cup widths; misses in inches up to this many feet, then in cups (halves, whole from the third number) | 0.1 / 2 / 10 | "Says At the cup when it isn't": lower the first. "Readout numbers jump around": raise it |
+| `puttNudgeCups` / `puttNudgeMinDeg` / `puttNudgeMaxDeg` | input/tuning.ts:99-101 | Putter tap nudge: this many cup widths at the cup's distance, kept between the two limits in degrees | 0.5 / 0.2 / 2 | "Takes too many taps to aim a putt": raise the cups (0.75). "One tap jumps over the cup": lower it (0.35) |
+| `puttDragRefNudgeDeg` | input/tuning.ts:102 | Putter drag sensitivity = nudge / this, as a fraction of a full swing's `degPerPx` | 4 | "Dragging the putt aim is twitchy": raise (6). "Dragging the putt aim is slow": lower (3) |
+| `puttAtCupCups` / `puttInchesMaxFt` / `puttCupsWholeFrom` | input/tuning.ts:103-105 | Putt aim readout: "At the cup" under this many cup widths; misses in inches up to this many feet, then in cups (halves, whole from the third number) | 0.1 / 2 / 10 | "Says At the cup when it isn't": lower the first. "Readout numbers jump around": raise it |
 | `PUTT_CUP_MARK_PX` / `PUTT_PLAYS_DY_PX` | ui/tuning.ts:41-42 | Size of the cup mark on the power ring; gap from the live feet figure down to the "18 ft, plays 21" line, CSS px | 6 / 17 | "Can't see the cup mark on the ring": raise the first. "Plays-like line collides with the feet figure": raise the second |
 | `CUP_MIN_PX` | render/palette.ts:96 | Smallest drawn cup radius, CSS px; the true capture size takes over above it (about 56 px/yd) | 5 | "Cup is a speck from far away": raise (6-7). "Far cup looks too big": lower |
 | `CUP_LOCATOR_ALPHA` / `CUP_LOCATOR_PERIOD_S` | render/palette.ts:108, 111 | The soft pale ring that breathes around a far cup in the putting view | 0.32 / 2.6 s | "Can't find the cup on long putts": raise the alpha (0.45). "The ring is distracting": lower it or slow the period |
