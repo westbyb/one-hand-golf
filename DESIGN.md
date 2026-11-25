@@ -341,6 +341,20 @@ strength, roll distances, difficulty ramp, camera zoom and ball height on screen
   green speed until it reaches the green, so the aim line and the feet on the ring stay true; the
   putter is picked by default when only a short strip of fringe lies between ball and green.
 - **Cup capture radius** comes from the generator (`CUP_RADIUS_YD`, 0.09 y, about 1.5x a real cup).
+- **Putting power (4.3)**: a full pull is not a fixed length. Each putt picks a range from a ladder
+  (10, 20, 40, 80, 165 ft) so the cup mark on the ring sits at about 40-75% of the pull; the ring
+  labels and club label show that range in feet. Flick speed never changes a putt (no tempo), and
+  the flick angle pushes a putt at most 0.6 degrees past a 10 degree dead zone. The putter's aim
+  nudge and drag scale with the distance to the cup, and the aim strip reads "At the cup" or the
+  miss at the cup ("6 in left").
+- **Putt read (5.2, 8.2)**: in the putting view the aim line is the roll the sim predicts at
+  perfect execution (the cup mark's pace before the pull, the pull so far during it), ending at a
+  stop marker. When the slopes change a putt by more than 5%, a readout under the feet figure says
+  what it plays like ("18 ft, plays 21") and the cup mark moves to the pull the sim says gets there.
+- **Putting camera (8.2)**: frames the putt instead of the green: ball at 50% of the height, cup
+  about 20% down, from 3 to 45 yards of putt, steady while the aim turns. It closes in as the ball
+  rolls and holds the finish for a second. The cup is drawn at its capture size (never under 5 px)
+  with a faint breathing ring when far, the pin is tended inside about 10 ft, and the ball drops in.
 - **Haptics** do nothing on iOS Safari (no `navigator.vibrate`), as expected.
 - Tuning knobs and where they live: see `TUNING.md`.
 
