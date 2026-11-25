@@ -1,5 +1,5 @@
-// HUD over the canvas (DESIGN 4.2): display-only info strip and messages up top; aim strip,
-// map toggle (the club icon is in clubpicker.ts), menu button and the tap catcher in the thumb zone; the menu sheet.
+// HUD over the canvas (DESIGN 4.2): display-only info strip and messages up top; map toggle
+// (the club icon is in clubpicker.ts), menu button and the tap catcher in the thumb zone; the menu sheet.
 import { el, button, setText, show, type Placer } from './dom';
 
 export interface HudActions {
@@ -27,11 +27,9 @@ export interface MessageText {
 
 export class Hud {
   readonly root: HTMLDivElement;
-  readonly aimStrip: HTMLDivElement;
   private readonly info: Record<keyof Omit<InfoText, 'windArrowRad'>, HTMLSpanElement>;
   private readonly arrow: HTMLSpanElement;
   private lastArrow = NaN;
-  private readonly aimLabel: HTMLSpanElement;
   private readonly mapBtn: HTMLButtonElement;
   private readonly viewBtn: HTMLButtonElement;
   private readonly aimingOnly: HTMLElement[];
@@ -69,16 +67,12 @@ export class Hud {
     show(this.message, false);
 
     // Thumb zone controls.
-    this.aimStrip = placer.place(el('div', 'ohg-aim ohg-panel', root), 'aimStrip');
-    el('span', 'ohg-aim-end', this.aimStrip, '‹');
-    this.aimLabel = el('span', 'ohg-aim-label', this.aimStrip);
-    el('span', 'ohg-aim-end', this.aimStrip, '›');
     this.mapBtn = placer.place(button('ohg-map-btn', root, 'Map', a.toggleMap), 'mapButton');
     const menu = placer.place(button('ohg-menu-btn', root, '☰', a.openMenu), 'menuButton');
     menu.setAttribute('aria-label', 'Menu');
     this.viewBtn = placer.place(button('ohg-view-btn', root, 'Low', a.toggleView), 'viewButton');
     this.viewBtn.setAttribute('aria-label', 'Player level camera');
-    this.aimingOnly = [this.aimStrip, this.mapBtn, menu, this.viewBtn];
+    this.aimingOnly = [this.mapBtn, menu, this.viewBtn];
 
     // Tap catcher: the whole thumb zone while something can be skipped or dismissed.
     this.catcher = placer.place(el('div', 'ohg-catcher', root), 'tapCatcher');
@@ -98,10 +92,6 @@ export class Hud {
       this.lastArrow = t.windArrowRad;
       this.arrow.style.transform = `rotate(${t.windArrowRad}rad)`;
     }
-  }
-
-  setAim(label: string): void {
-    setText(this.aimLabel, label);
   }
 
   setMap(on: boolean): void {

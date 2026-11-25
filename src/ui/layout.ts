@@ -33,7 +33,7 @@ const L = (f: number, px = 0): Len => ({ f, px });
 const G = 16; // side gutter, CSS px
 const GAP = 8; // gap between targets, CSS px
 const BTN = 56; // preferred touch target side, CSS px
-const ROW1 = GAP; // aim strip, below the thumb zone line
+const ROW1 = GAP; // open course band below the thumb zone line: swipe here to aim (courseaim.ts)
 const ROW2 = ROW1 + BTN + GAP; // club icon and map
 const ROW3 = ROW2 + BTN + GAP; // swing pad starts here
 const MAP_FROM_RIGHT = G + BTN; // map button's left edge, px from the right
@@ -58,7 +58,6 @@ export const LAYOUT = {
   message: { left: L(0, G), top: L(0.26), width: L(1, -2 * G), height: L(0.22), interactive: false },
 
   // Thumb zone.
-  aimStrip: { left: L(0, G), top: L(Z, ROW1), width: L(1, -2 * G), height: L(0, BTN), interactive: true },
   // Club icon: tap to open the club picker (clubpicker.ts).
   clubIcon: { left: L(1, -CLUB_ICON_FROM_RIGHT), top: L(Z, ROW2), width: L(0, CLUB_ICON_W), height: L(0, BTN), interactive: true },
   mapButton: { left: L(1, -MAP_FROM_RIGHT), top: L(Z, ROW2), width: L(0, BTN), height: L(0, BTN), interactive: true },

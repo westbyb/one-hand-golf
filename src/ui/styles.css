@@ -111,24 +111,6 @@
 .ohg-view-btn.on { background: var(--ohg-accent); color: #1c1a14; }
 .ohg-off { opacity: 0.4; pointer-events: none !important; }
 
-/* Aim strip. */
-.ohg-aim {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  z-index: 2;
-  cursor: ew-resize;
-  background-image: repeating-linear-gradient(90deg, transparent 0 15px, var(--ohg-line) 15px 16px);
-  background-color: var(--ohg-panel);
-}
-.ohg-aim-end { width: 56px; text-align: center; font-size: 28px; color: var(--ohg-text-dim); }
-.ohg-aim-label {
-  font-size: 14px;
-  padding: 4px 10px;
-  border-radius: 10px;
-  background: var(--ohg-panel-strong);
-}
-
 /* Club icon (clubpicker.ts): picture of the club in hand, its name and carry; tap to choose. */
 .ohg-clubicon {
   display: flex;

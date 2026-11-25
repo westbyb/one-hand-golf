@@ -83,27 +83,22 @@ export interface AimTuning {
   puttNudgeMinDeg: number;
   puttNudgeMaxDeg: number;
   puttDragRefNudgeDeg: number;
-  puttAtCupCups: number;
-  puttInchesMaxFt: number;
-  puttCupsWholeFrom: number;
 }
 
 export const AIM_TUNING: AimTuning = {
   degPerPx: 0.1, // aim sensitivity near the start of a drag: degrees per pixel (fine control)
   accelDegPerPx2: 0.001, // extra degrees per pixel squared, so long drags turn quickly
   dragSign: 1, // +1: dragging right turns the aim clockwise (to the right)
-  nudgeDeg: 1, // a tap on either end of the strip nudges the aim this much
+  nudgeDeg: 1, // a tap near either side edge of the course nudges the aim this much
   tapSlopPx: 8, // a press that moves less than this is a tap, not a drag
-  endZonePx: 56, // width of the tappable nudge zone at each end of the strip
+  endZonePx: 56, // width of the tappable nudge zone at each side edge of the course
   // Putter only (other clubs keep degPerPx, accelDegPerPx2 and nudgeDeg above). Distances are to the cup.
   puttNudgeCups: 0.5, // putter tap nudge is this many cup widths at the cup's distance (cup width = 2 x hole.cupRadius)
   puttNudgeMinDeg: 0.2, // putter nudge never goes below this (very long putts)
   puttNudgeMaxDeg: 2, // putter nudge never goes above this (tap-ins)
   puttDragRefNudgeDeg: 4, // putter drag scale = nudge degrees / this, so a 1 degree nudge drags 4x finer than a full shot
-  puttAtCupCups: 0.1, // readout says "At the cup" when the miss at the cup is under this many cup widths
-  puttInchesMaxFt: 2, // readout gives the miss in inches up to this many feet, then in cups
-  puttCupsWholeFrom: 10, // readout cups round to halves below this many cups, whole numbers from it
 };
 
 // Spin swiped on after the strike (input/spin.ts).
-export const SPIN_SWIPE_FULL_PX = 140; // CSS px of swipe for full spin on one axis (up topspin, down backspin, sideways side spin)
+export const SPIN_SWIPE_FULL_PX = 480; // CSS px of swiping for full spin on one axis (up topspin, down backspin, sideways side spin)
+export const SPIN_PER_SWIPE_MAX = 0.25; // most spin one swipe can add or take off per axis; more takes more swipes

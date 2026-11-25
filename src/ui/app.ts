@@ -5,16 +5,15 @@ import {
   Round, clearRound, dailySeed, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseSeedParam, saveRound, saveSettings,
   type KeyValueStorage, type Mode, type Settings, type ShotOutcome,
 } from '../game';
-import { attachAim } from '../input/dom';
 import { AimControl, wrapAngle } from '../input/aim';
-import { puttAimText } from '../input/puttaim';
 import type { Hand } from '../input/tuning';
 import { createRenderer, type CameraMode, type PuttPathView, type Renderer } from '../render';
 import { CLUBS, launchBall, stepBall } from '../sim';
 import { createAudio } from '../audio';
 import { DT, MAX_SHOT_SECONDS } from '../sim/tuning';
 import { Placer } from './dom';
-import { aimOffset, formatDistance, formatToPar, scoreName } from './format';
+import { attachCourseAim } from './courseaim';
+import { formatDistance, formatToPar, scoreName, shortClubName } from './format';
 import { Hud, type MessageText } from './hud';
 import { ClubPicker } from './clubpicker';
 import { FixedStep } from './loop';
@@ -83,7 +82,6 @@ export class Game {
 
   private shownHole = ''; // seed:index the renderer holds
   private clubIndex = 0;
-  private suggestedAim = 0;
   private mapOn = false;
   private menuOpen = false;
   private phaseTime = 0; // seconds in the current round phase (or sub-step)
@@ -137,15 +135,7 @@ export class Game {
     this.clubs = new ClubPicker(this.hud.root, this.placer, { open: () => this.setClubPicker(true), pick: (i) => this.pickClub(i), close: () => this.setClubPicker(false) });
     this.hud.setLeftHanded(this.settings.leftHanded);
 
-    // Aim strip: only while aiming (a capture listener stops the press before the control sees it).
-    this.hud.aimStrip.addEventListener(
-      'pointerdown',
-      (e) => {
-        if (this.round.phase !== 'aiming' || this.menuOpen) e.stopImmediatePropagation();
-      },
-      { capture: true },
-    );
-    attachAim(this.hud.aimStrip, this.aim, () => undefined); // the HUD reads the aim every frame
+    attachCourseAim(canvas, this.aim, () => this.round.phase === 'aiming' && !this.menuOpen); // swipe the course to aim
 
     this.round = this.initialRound();
     this.enterRound();
@@ -226,7 +216,6 @@ export class Game {
   private prepareShot(): void {
     const s = this.round.suggest();
     this.aim.set(s.aimRad);
-    this.suggestedAim = s.aimRad;
     this.shotAim = s.aimRad;
     this.clubIndex = Math.max(0, CLUBS.indexOf(s.club));
     this.ball = restBall(this.round.ball);
@@ -596,10 +585,7 @@ export class Game {
       pin: done ? 'Holed' : `Pin ${formatDistance(toCup, onGreen)}`,
     });
     const c = this.club;
-    const cupW = h.cupRadius * 2;
-    this.aim.setPutt(c.isPutter ? toCup : null, cupW); // putter aim steps scale with the distance to the cup
-    const aimOff = wrapAngle(this.aim.aimRad - this.suggestedAim);
-    this.hud.setAim(c.isPutter ? puttAimText(aimOff, toCup, cupW) : aimOffset(aimOff));
+    this.aim.setPutt(c.isPutter ? toCup : null, h.cupRadius * 2); // putter aim steps scale with the distance to the cup
     this.hud.setMap(this.mapOn);
     this.hud.setView(this.settings.playerView);
     const aiming = r.phase === 'aiming' || r.phase === 'swinging';
