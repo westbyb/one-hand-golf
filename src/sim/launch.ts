@@ -15,13 +15,20 @@ import {
   WEDGE_IDS,
 } from './tuning';
 
-/** Distance the club is aiming for in yards (carry for full swings, roll for the putter). */
-export function targetDistance(club: Club, power: number, tempo: number, lie: Surface, powerNoise = 0): number {
-  const tempoT = (1 - clamp(tempo, TEMPO_MIN, 1)) / (1 - TEMPO_MIN); // 0 ideal .. 1 worst
-  const tempoMul = 1 - TEMPO_DISTANCE_LOSS * tempoT;
+/** 0 for an ideal tempo .. 1 for the worst; always 0 for the putter (flick speed never changes a putt). */
+function tempoLoss(club: Club, tempo: number): number {
+  return club.isPutter ? 0 : (1 - clamp(tempo, TEMPO_MIN, 1)) / (1 - TEMPO_MIN);
+}
+
+/**
+ * Distance the club is aiming for in yards (carry for full swings, roll for the putter). A putt
+ * rolls puttDistanceYd of its range (puttRangeYd, default the longest) and ignores tempo.
+ */
+export function targetDistance(club: Club, power: number, tempo: number, lie: Surface, powerNoise = 0, puttRangeYd = club.maxPowerYd): number {
+  const tempoMul = 1 - TEMPO_DISTANCE_LOSS * tempoLoss(club, tempo);
   const l = LIES[lie];
   const lieMul = club.isPutter ? 1 : WEDGE_IDS.includes(club.id) ? l.wedgeDistanceMul : l.distanceMul;
-  const base = club.isPutter ? puttDistanceYd(power, club.maxPowerYd) : club.maxPowerYd * clamp(power, 0, 1);
+  const base = club.isPutter ? puttDistanceYd(power, puttRangeYd) : club.maxPowerYd * clamp(power, 0, 1);
   return base * (1 + powerNoise) * tempoMul * lieMul;
 }
 
@@ -38,12 +45,11 @@ export function launchBall(
   rng: Rng,
 ): BallState {
   const l = LIES[lie];
-  const tempoT = (1 - clamp(swing.tempo, TEMPO_MIN, 1)) / (1 - TEMPO_MIN);
-  const spreadMul = (1 + (TEMPO_SPREAD_MUL - 1) * tempoT) * (club.isPutter ? PUTTER_SPREAD_MUL : 1);
+  const spreadMul = (1 + (TEMPO_SPREAD_MUL - 1) * tempoLoss(club, swing.tempo)) * (club.isPutter ? PUTTER_SPREAD_MUL : 1);
   const powerNoise = rng.range(-1, 1) * l.powerSpread * spreadMul;
   const angle = aimRad + rng.range(-1, 1) * l.angleSpread * spreadMul;
 
-  const dist = targetDistance(club, swing.power, swing.tempo, lie, powerNoise);
+  const dist = targetDistance(club, swing.power, swing.tempo, lie, powerNoise, swing.puttRangeYd);
   const dir = { x: Math.cos(angle), y: Math.sin(angle) };
   const ball: BallState = {
     pos: { x: from.x, y: from.y },

@@ -11,7 +11,7 @@ import { suggestShot } from '../game/suggest';
 import type { ShotSuggestion } from '../game/suggest';
 import { CLUBS } from '../sim/clubs';
 import { targetDistance } from '../sim/launch';
-import { puttDistanceYd, puttPowerFor } from '../sim/putt';
+import { puttDistanceYd, puttPowerFor, puttRangeYd as puttRangeYdAt } from '../sim/putt';
 import { takeShot } from '../sim/shot';
 import type { ShotResult } from '../sim/shot';
 import { surfaceAt } from '../sim/terrain';
@@ -44,6 +44,7 @@ interface Candidate {
   aimRad: number;
   club: Club;
   power: number;
+  puttRangeYd?: number; // putts: the range the power is a pull of (suggestShot's, fixed for the putt)
 }
 
 interface Scored {
@@ -57,11 +58,15 @@ interface Scored {
 /** The shot meets water, bounds or a tree, or only just misses them. */
 const isTrouble = (s: Scored): boolean => s.penalty || s.risky || s.tree;
 
-const swingOf = (power: number): SwingResult => ({ power: clamp(power, 0, 1), tempo: 1, shape: 0 });
+const swingOf = (c: Candidate): SwingResult => {
+  const s: SwingResult = { power: clamp(c.power, 0, 1), tempo: 1, shape: 0 };
+  if (c.puttRangeYd !== undefined) s.puttRangeYd = c.puttRangeYd;
+  return s;
+};
 
 /** Plays a candidate with no random spread. */
 const playExact = (hole: Hole, from: Vec2, lie: Surface, c: Candidate, dt?: number): ShotResult =>
-  takeShot(hole, from, c.aimRad, c.club, swingOf(c.power), lie, NO_NOISE, { dt, sampleDt: T.SEARCH_SAMPLE_DT });
+  takeShot(hole, from, c.aimRad, c.club, swingOf(c), lie, NO_NOISE, { dt, sampleDt: T.SEARCH_SAMPLE_DT });
 
 function hitsPenalty(hole: Hole, r: ShotResult): boolean {
   const end = surfaceAt(hole, r.ball.pos);
@@ -124,9 +129,8 @@ function pickSafe(hole: Hole, from: Vec2, lie: Surface, list: readonly Scored[],
   return fallback ?? sorted[0];
 }
 
-/** Power that makes the club go `distanceYd` from this lie (may exceed 1; callers clamp). */
+/** Power that makes a full-swing club go `distanceYd` from this lie (may exceed 1; callers clamp). */
 function powerFor(club: Club, lie: Surface, distanceYd: number): number {
-  if (club.isPutter) return puttPowerFor(distanceYd, club.maxPowerYd);
   const full = targetDistance(club, 1, 1, lie);
   return full > 1e-9 ? distanceYd / full : 0;
 }
@@ -145,9 +149,10 @@ function scan(
   const out: Scored[] = [];
   for (const m of mults) {
     for (const a of aimsDeg) {
-      // Putter multipliers scale the roll distance (its power is a curve), others scale power.
-      const power = base.club.isPutter ? puttPowerFor(puttDistanceYd(base.power, base.club.maxPowerYd) * m, base.club.maxPowerYd) : clamp(base.power * m, 0, 1);
-      const cand: Candidate = { club: base.club, aimRad: base.aimRad + deg(a), power };
+      // Putter multipliers scale the roll distance inside the putt's range, others scale power.
+      const range = base.puttRangeYd;
+      const power = range !== undefined ? puttPowerFor(puttDistanceYd(base.power, range) * m, range) : clamp(base.power * m, 0, 1);
+      const cand: Candidate = { ...base, aimRad: base.aimRad + deg(a), power };
       out.push(score(hole, from, lie, cand, goal, dt));
     }
   }
@@ -156,7 +161,8 @@ function scan(
 
 /** Coarse then fine search for a putt: aim offsets stand in for reading the break. */
 function planPutt(hole: Hole, from: Vec2, lie: Surface, s: ShotSuggestion): Scored {
-  const base: Candidate = { club: s.club, aimRad: s.aimRad, power: powerFor(s.club, lie, s.distanceYd) };
+  const puttRangeYd = s.puttRangeYd ?? puttRangeYdAt(hole, from);
+  const base: Candidate = { club: s.club, aimRad: s.aimRad, power: puttPowerFor(s.distanceYd, puttRangeYd), puttRangeYd };
   const coarse = pickSafe(hole, from, lie, scan(hole, from, lie, base, T.PUTT_AIM_DEG, T.PUTT_POWER_MUL, hole.cup, T.COARSE_DT));
   return pickSafe(hole, from, lie, scan(hole, from, lie, coarse.cand, T.PUTT_REFINE_AIM_DEG, T.PUTT_REFINE_POWER_MUL, hole.cup, undefined));
 }
@@ -183,7 +189,7 @@ export function planShot(hole: Hole, from: Vec2, lie: Surface): Plan {
   const plan = (b: Scored, detoured: boolean): Plan => ({
     aimRad: b.cand.aimRad,
     club: b.cand.club,
-    swing: swingOf(b.cand.power),
+    swing: swingOf(b.cand),
     forcedPenalty: b.penalty,
     detoured,
   });

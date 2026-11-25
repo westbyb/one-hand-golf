@@ -2,6 +2,7 @@
 import { Surface } from '../core/types';
 import type { Club, Hole, Vec2 } from '../core/types';
 import { CLUBS } from '../sim/clubs';
+import { puttRangeYd } from '../sim/putt';
 import { putterFromFringe } from './putting';
 import {
   DEFAULT_LIE_FACTOR,
@@ -17,6 +18,7 @@ export interface ShotSuggestion {
   club: Club;
   target: Vec2; // yards, what the aim points at
   distanceYd: number; // yards to the target
+  puttRangeYd?: number; // putter only: flat-green roll at a full pull for this putt (sim/putt puttRangeYd)
 }
 
 const dist = (a: Vec2, b: Vec2): number => Math.hypot(b.x - a.x, b.y - a.y);
@@ -74,10 +76,13 @@ export function suggestShot(hole: Hole, ballPos: Vec2, lie: Surface): ShotSugges
   const toCup = dist(ballPos, hole.cup);
   const target = lie === Surface.Green || toCup <= PIN_RANGE_YD ? hole.cup : nextWaypoint(hole, ballPos);
   const distanceYd = dist(ballPos, target);
-  return {
+  const club = putterFromFringe(hole, ballPos, lie) ? pickClub(distanceYd, Surface.Green) : pickClub(distanceYd, lie);
+  const s: ShotSuggestion = {
     aimRad: Math.atan2(target.y - ballPos.y, target.x - ballPos.x),
-    club: putterFromFringe(hole, ballPos, lie) ? pickClub(distanceYd, Surface.Green) : pickClub(distanceYd, lie),
+    club,
     target: { ...target },
     distanceYd,
   };
+  if (club.isPutter) s.puttRangeYd = puttRangeYd(hole, ballPos);
+  return s;
 }

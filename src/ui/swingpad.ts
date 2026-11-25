@@ -7,7 +7,7 @@ import { SWING_TUNING, type Hand } from '../input/tuning';
 import { el, setText, type Placer } from './dom';
 import { swingReadout } from './format';
 import { PuttRingLabels, puttFeet } from './putting';
-import { getClub } from '../sim/clubs';
+import type { PuttSetup } from '../sim/putt';
 import {
   CANCEL_MSG_S, DEPTH_DOT_PX, PULL_MAX_PAD_FRAC, READOUT_S, RING_LIFT_PX, RING_RADIUS_PX, RING_TICKS, RING_TICK_LEN_PX, TRACE_FADE_S, TRACE_MAX_POINTS,
 } from './tuning';
@@ -43,6 +43,7 @@ export class SwingPad {
   private readonly depth: SVGCircleElement;
   private readonly trace: SVGPolylineElement;
   private readonly puttLabels: PuttRingLabels;
+  private setup: PuttSetup | null = null;
   private origin = { x: 0, y: 0 }; // pad's client position at touch-down
   private points: string[] = [];
   private recording = false;
@@ -72,7 +73,7 @@ export class SwingPad {
     this.ringFill.setAttribute('r', String(RING_RADIUS_PX));
     this.depth.setAttribute('r', String(DEPTH_DOT_PX));
     this.gfx.style.setProperty('--ohg-fade', `${TRACE_FADE_S}s`);
-    this.setPutt(false);
+    this.setPutt(null);
     this.gfx.style.display = 'none';
     this.listen();
   }
@@ -81,10 +82,20 @@ export class SwingPad {
     this.recognizer.hand = hand;
   }
 
-  setPutt(putt: boolean): void {
-    this.recognizer.putt = putt;
-    this.puttLabels.setClub(putt ? getClub('putter') : null);
+  /**
+   * The putt being set up (putting mode, ring in feet of its range, cup mark) or null for a full
+   * swing. Call it when the shot is set up, not during a backswing: the range stays fixed.
+   */
+  setPutt(setup: PuttSetup | null): void {
+    this.setup = setup;
+    this.recognizer.putt = setup !== null;
+    this.puttLabels.setPutt(setup);
     this.idleHint();
+  }
+
+  /** The putt set up by setPutt (its range and cup mark), or null for a full swing. */
+  get putt(): PuttSetup | null {
+    return this.setup;
   }
 
   /** Drop any gesture in progress without an event (hole change, sheet opened). */
@@ -161,10 +172,11 @@ export class SwingPad {
         this.recording = false;
         this.began = false;
         if (ev.type === 'fired') {
-          const ft = this.recognizer.putt ? puttFeet(getClub('putter'), ev.result.power) : undefined;
-          this.flash(swingReadout(ev.result, this.recognizer.putt, ft), false, READOUT_S);
+          const p = this.setup;
+          const result: SwingResult = p ? { ...ev.result, puttRangeYd: p.rangeYd } : ev.result;
+          this.flash(swingReadout(result, p !== null, p ? puttFeet(p.rangeYd, result.power) : undefined), false, READOUT_S);
           this.gfx.classList.add('done');
-          this.hooks.onFire(ev.result);
+          this.hooks.onFire(result);
         } else {
           const T = this.recognizer.tuning;
           if (this.maxPull * T.pullFullPx >= T.minPullPx) {
