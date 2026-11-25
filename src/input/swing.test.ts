@@ -116,33 +116,107 @@ describe('SwingRecognizer', () => {
     expect(tempos[1]).toBeLessThan(tempos[2]);
   });
 
-  it('flick angled right and left gives the right sign and size', () => {
+  it('a straight flick angled right or left starts the ball off line with no curve', () => {
+    const T = SWING_TUNING;
+    const full = T.startPushMaxDeg * DEG;
     const right = noBias();
     const rr = fired(flick(right, backswing(right, 100), AY + 100, 1500, 20));
-    expect(rr.shape).toBeCloseTo(0.5, 2); // (20 - 5) / (35 - 5)
+    expect(rr.shape).toBe(0);
+    expect(rr.push).toBeCloseTo(0.5 * full, 3); // (20 - 5) / (35 - 5)
     const left = noBias();
     const rl = fired(flick(left, backswing(left, 100), AY + 100, 1500, -20));
-    expect(rl.shape).toBeCloseTo(-0.5, 2);
+    expect(rl.shape).toBe(0);
+    expect(rl.push).toBeCloseTo(-0.5 * full, 3);
     const wide = noBias();
-    expect(fired(flick(wide, backswing(wide, 100), AY + 100, 1500, 50)).shape).toBe(1);
+    expect(fired(flick(wide, backswing(wide, 100), AY + 100, 1500, 50)).push).toBeCloseTo(full, 9);
   });
 
   it('angles inside the dead zone are straight', () => {
     for (const a of [-4.5, -2, 0, 3, 4.5]) {
       const r = noBias();
-      expect(fired(flick(r, backswing(r, 100), AY + 100, 1500, a)).shape).toBe(0);
+      const res = fired(flick(r, backswing(r, 100), AY + 100, 1500, a));
+      expect(res.shape).toBe(0);
+      expect(res.push).toBe(0);
     }
   });
 
   it('hand bias shifts the result', () => {
-    const shapeFor = (r: SwingRecognizer) => fired(flick(r, backswing(r, 100), AY + 100, 1500, 15)).shape;
+    const pushFor = (r: SwingRecognizer) => fired(flick(r, backswing(r, 100), AY + 100, 1500, 15)).push!;
     const tuning = { handBiasDeg: { right: -4, left: 4 } };
-    const none = shapeFor(noBias());
-    const right = shapeFor(new SwingRecognizer({ hand: 'right', tuning }));
-    const left = shapeFor(new SwingRecognizer({ hand: 'left', tuning }));
-    expect(none).toBeCloseTo(10 / 30, 2);
-    expect(right).toBeCloseTo(14 / 30, 2);
-    expect(left).toBeCloseTo(6 / 30, 2);
+    const full = SWING_TUNING.startPushMaxDeg * DEG;
+    const none = pushFor(noBias());
+    const right = pushFor(new SwingRecognizer({ hand: 'right', tuning }));
+    const left = pushFor(new SwingRecognizer({ hand: 'left', tuning }));
+    expect(none).toBeCloseTo((10 / 30) * full, 4);
+    expect(right).toBeCloseTo((14 / 30) * full, 4);
+    expect(left).toBeCloseTo((6 / 30) * full, 4);
+  });
+
+  describe('drawn shot shape', () => {
+    /** No hand or curve bias, so the drawn path reads straight through. */
+    const plain = () => new SwingRecognizer({ tuning: { handBiasDeg: { right: 0, left: 0 }, curveBiasDeg: { right: 0, left: 0 } } });
+
+    /** Draws the up-stroke from bottomY at speedUp px/s; lateral(u) is the x offset at u (0 bottom, 1 anchor). */
+    function draw(r: SwingRecognizer, c: Clock, bottomY: number, speedUp: number, lateral: (u: number) => number): SwingEvent | null {
+      const depth = bottomY - AY;
+      const step = (speedUp * FRAME) / 1000;
+      for (let v = step; v <= depth + 3 * step; v += step) {
+        c.t += FRAME;
+        const ev = r.pointerMove(AX + lateral(v / depth), bottomY - v, c.t, ID);
+        if (ev) return ev;
+      }
+      return null;
+    }
+    const shot = (lateral: (u: number) => number, r = plain()) => fired(draw(r, backswing(r, 100), AY + 100, 600, lateral));
+
+    it('a stroke that starts straight and bends right curves right without a start offset', () => {
+      const res = shot((u) => 30 * u * u);
+      expect(res.shape).toBeGreaterThan(0.2);
+      expect(res.push).toBe(0);
+      const hook = shot((u) => -30 * u * u);
+      expect(hook.shape).toBeCloseTo(-res.shape, 9);
+      expect(hook.push).toBe(0);
+    });
+
+    it('a stroke that starts left and bends back right starts left and curves right', () => {
+      const res = shot((u) => 40 * (u * u - u));
+      expect(res.shape).toBeGreaterThan(0.4);
+      expect(res.push!).toBeLessThan(0);
+      const mirror = shot((u) => -40 * (u * u - u));
+      expect(mirror.shape).toBeLessThan(-0.4);
+      expect(mirror.push!).toBeGreaterThan(0);
+    });
+
+    it('a bigger bend gives more curve, capped at 1', () => {
+      const small = shot((u) => 25 * u * u).shape;
+      const big = shot((u) => 45 * u * u).shape;
+      expect(big).toBeGreaterThan(small);
+      expect(shot((u) => 200 * u * u).shape).toBe(1);
+    });
+
+    it('takes the general idea, not every wiggle: an S wobble or jitter reads as straight', () => {
+      const s = shot((u) => 4 * Math.sin(u * 4 * Math.PI));
+      expect(s.shape).toBe(0);
+      expect(s.push).toBe(0);
+      const noisy = shot((u) => 30 * u * u + (Math.round(u * 50) % 2 ? 2 : -2));
+      const clean = shot((u) => 30 * u * u);
+      expect(Math.abs(noisy.shape - clean.shape)).toBeLessThan(0.15);
+    });
+
+    it('a slight natural bend inside the dead zone stays straight', () => {
+      expect(shot((u) => 6 * u * u).shape).toBe(0);
+      // The default right-hand curve bias absorbs a thumb's small leftward bend.
+      const r = new SwingRecognizer({ hand: 'right' });
+      const res = fired(draw(r, backswing(r, 100), AY + 100, 600, (u) => -10 * u * u));
+      expect(res.shape).toBe(0);
+    });
+
+    it('a very short flick has no room to show a bend and reads as a straight line', () => {
+      const r = plain();
+      const c = backswing(r, 20);
+      const res = fired(draw(r, c, AY + 20, 600, (u) => 8 * u * u));
+      expect(res.shape).toBe(0);
+    });
   });
 
   it('lifting during the backswing cancels', () => {

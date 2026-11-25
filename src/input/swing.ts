@@ -2,6 +2,7 @@
 // Coordinates are CSS pixels with +y down; timestamps are milliseconds.
 
 import type { SwingResult } from '../core/types';
+import { readStroke, shotFromStroke } from './stroke';
 import { SWING_TUNING, type Hand, type SwingTuning } from './tuning';
 
 export type SwingPhase = 'idle' | 'backswing' | 'fired' | 'cancelled';
@@ -47,6 +48,7 @@ export class SwingRecognizer {
   private samples: Sample[] = []; // recent samples, trimmed to the speed window
   private holdY = 0; // y that sets power: deepest point, eased up by slow retreat
   private turn: Sample | null = null; // where the current up-stroke began
+  private stroke: Sample[] = []; // the current up-stroke's path from the turn (its drawn shape)
   private strokeTopY = 0; // highest y (smallest) since the turn
   private armed = false;
   private peakSpeed = 0; // fastest upward speed during the armed stroke, px/s
@@ -65,6 +67,7 @@ export class SwingRecognizer {
     this.anchor = null;
     this.samples = [];
     this.turn = null;
+    this.stroke = [];
     this.armed = false;
     this.peakSpeed = 0;
     this.last = null;
@@ -91,6 +94,7 @@ export class SwingRecognizer {
     this.anchor = s;
     this.holdY = y;
     this.turn = s;
+    this.stroke = [s];
     this.strokeTopY = y;
     this.samples = [s];
     this.last = s;
@@ -153,6 +157,7 @@ export class SwingRecognizer {
     } else if (s.y < this.strokeTopY) {
       this.strokeTopY = s.y;
     }
+    this.trackStroke(s);
 
     const minSpeed = this.putt ? T.puttFlickMinSpeed : T.flickMinSpeed;
     if (!this.armed) {
@@ -172,6 +177,13 @@ export class SwingRecognizer {
         this.holdY = s.y + T.easeTolerancePx; // easing off an overpull
       }
     }
+  }
+
+  /** Keeps the path of the current up-stroke: it restarts whenever the turn point moves. */
+  private trackStroke(s: Sample): void {
+    if (this.turn === s) this.stroke = [s];
+    else this.stroke.push(s);
+    if (this.stroke.length > this.tuning.strokeMaxSamples) this.stroke.shift();
   }
 
   private power(): number {
@@ -199,7 +211,8 @@ export class SwingRecognizer {
     if (this.putt) return { type: 'fired', result: { power, tempo: 1, shape: 0, push: pushFromAngle(this.angle(), bias, T) } };
     const f = clamp01((this.peakSpeed - T.flickMinSpeed) / (T.flickFullSpeed - T.flickMinSpeed));
     const tempo = T.tempoMin + (1 - T.tempoMin) * Math.pow(f, T.tempoCurve);
-    const result: SwingResult = { power, tempo, shape: shapeFromAngle(this.angle(), bias, T) };
+    const { shape, push } = shotFromStroke(readStroke(this.stroke, T), this.hand, T);
+    const result: SwingResult = { power, tempo, shape, push };
     return { type: 'fired', result };
   }
 }
@@ -209,11 +222,4 @@ export function pushFromAngle(angleRad: number, biasDeg: number, T: SwingTuning 
   const a = angleRad / DEG - biasDeg;
   const mag = clamp01((Math.abs(a) - T.puttDeadZoneDeg) / (T.puttFullPushDeg - T.puttDeadZoneDeg));
   return mag === 0 ? 0 : Math.sign(a) * mag * T.puttPushMaxDeg * DEG;
-}
-
-/** Raw flick angle (radians, positive right) to -1..1 after bias and dead zone. */
-export function shapeFromAngle(angleRad: number, biasDeg: number, T: SwingTuning = SWING_TUNING): number {
-  const a = angleRad / DEG - biasDeg;
-  const mag = clamp01((Math.abs(a) - T.deadZoneDeg) / (T.fullShapeDeg - T.deadZoneDeg));
-  return mag === 0 ? 0 : Math.sign(a) * mag;
 }

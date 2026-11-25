@@ -21,7 +21,14 @@ export function attachSwing(el: HTMLElement, swing: SwingRecognizer, h: SwingHan
     emit(ev);
   };
   const move = (e: PointerEvent): void => {
-    emit(swing.pointerMove(e.clientX, e.clientY, e.timeStamp, e.pointerId));
+    // Every coalesced sample, not just one per frame, so a quick flick still shows its drawn shape.
+    const list = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+    let ev: SwingEvent | null = null;
+    for (const p of list.length ? list : [e]) {
+      ev = swing.pointerMove(p.clientX, p.clientY, p.timeStamp, e.pointerId);
+      if (ev) break;
+    }
+    emit(ev);
   };
   const up = (e: PointerEvent): void => {
     emit(swing.pointerUp(e.clientX, e.clientY, e.timeStamp, e.pointerId));
