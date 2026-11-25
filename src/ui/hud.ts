@@ -6,6 +6,7 @@ export interface HudActions {
   clubLonger(): void;
   clubShorter(): void;
   toggleMap(): void;
+  toggleView(): void; // bird's eye or player-level camera
   openMenu(): void;
   tap(): void; // tap catcher: skip or dismiss
 }
@@ -36,6 +37,7 @@ export class Hud {
   private readonly clubName: HTMLDivElement;
   private readonly clubCarry: HTMLDivElement;
   private readonly mapBtn: HTMLButtonElement;
+  private readonly viewBtn: HTMLButtonElement;
   private readonly aimingOnly: HTMLElement[];
   private readonly message: HTMLDivElement;
   private readonly msgTitle: HTMLDivElement;
@@ -85,7 +87,9 @@ export class Hud {
     this.mapBtn = placer.place(button('ohg-map-btn', root, 'Map', a.toggleMap), 'mapButton');
     const menu = placer.place(button('ohg-menu-btn', root, '☰', a.openMenu), 'menuButton');
     menu.setAttribute('aria-label', 'Menu');
-    this.aimingOnly = [this.aimStrip, minus, label, plus, this.mapBtn, menu];
+    this.viewBtn = placer.place(button('ohg-view-btn', root, 'Low', a.toggleView), 'viewButton');
+    this.viewBtn.setAttribute('aria-label', 'Player level camera');
+    this.aimingOnly = [this.aimStrip, minus, label, plus, this.mapBtn, menu, this.viewBtn];
 
     // Tap catcher: the whole thumb zone while something can be skipped or dismissed.
     this.catcher = placer.place(el('div', 'ohg-catcher', root), 'tapCatcher');
@@ -118,6 +122,12 @@ export class Hud {
 
   setMap(on: boolean): void {
     this.mapBtn.classList.toggle('on', on);
+  }
+
+  /** Lit while the player-level camera is on. */
+  setView(player: boolean): void {
+    this.viewBtn.classList.toggle('on', player);
+    this.viewBtn.setAttribute('aria-pressed', String(player));
   }
 
   /** Aiming controls are dimmed and inert outside the aiming phase. */

@@ -107,6 +107,8 @@
 .ohg-btn:active { background: var(--ohg-panel-press); }
 .ohg-map-btn { font-size: 15px; }
 .ohg-map-btn.on { background: var(--ohg-accent); color: #1c1a14; }
+.ohg-view-btn { font-size: 15px; }
+.ohg-view-btn.on { background: var(--ohg-accent); color: #1c1a14; }
 .ohg-off { opacity: 0.4; pointer-events: none !important; }
 
 /* Aim strip. */
@@ -147,6 +149,7 @@
    the menu button, which sits inside the pad's area, stays above the pad. */
 .ohg-pad { z-index: 3; touch-action: none; cursor: grab; }
 .ohg-root > .ohg-menu-btn { z-index: 4; }
+.ohg-root > .ohg-view-btn { z-index: 4; }
 .ohg-pad-face {
   position: absolute;
   inset: 4px 16px 16px 16px;

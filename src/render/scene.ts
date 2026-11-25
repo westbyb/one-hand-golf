@@ -6,7 +6,7 @@ import { hash2, holeSeed } from './noise';
 import { makeCanvas, tracePoly, SUN_X, SUN_Y } from './bake';
 import type { Camera } from './camera';
 import * as P from './palette';
-import { PUTT_PATH_FULL_FRAC } from './tuning';
+import { PLAYER_NEAR_YD, PUTT_PATH_FULL_FRAC } from './tuning';
 import { CUP_RADIUS_MUL, REAL_CUP_RADIUS_YD } from '../sim/tuning';
 
 type Ctx = CanvasRenderingContext2D;
@@ -169,8 +169,9 @@ function segDist2(px: number, py: number, a: Vec2, b: Vec2): number {
  * Short dashes that drift downhill and fade in and out; steeper ground gives longer, brighter,
  * faster dashes. Context is in world yards; sizes and drift are screen px at this zoom (CSS px
  * per yard). The grid is thinned for ref.zoom and kept clear of the ball-to-cup line.
+ * With proj (the player view) the context is in screen CSS px instead and each dash is projected.
  */
-export function drawSlopeMarks(ctx: Ctx, data: SceneData, time: number, zoom: number, ref: SlopeMarkRef): void {
+export function drawSlopeMarks(ctx: Ctx, data: SceneData, time: number, zoom: number, ref: SlopeMarkRef, proj?: Camera): void {
   const m = data.marks;
   if (markVis.length < data.markCount) markVis = new Int32Array(data.markCount);
   const keep = slopeMarkKeep(ref.zoom);
@@ -188,7 +189,7 @@ export function drawSlopeMarks(ctx: Ctx, data: SceneData, time: number, zoom: nu
   const L = P.SLOPE_MARK_LEVELS;
   ctx.save();
   ctx.strokeStyle = P.SLOPE_MARK;
-  ctx.lineWidth = P.SLOPE_MARK_WIDTH_PX / zoom;
+  ctx.lineWidth = proj ? P.SLOPE_MARK_WIDTH_PX : P.SLOPE_MARK_WIDTH_PX / zoom;
   ctx.lineCap = 'round';
   for (let level = 0; level < L; level++) {
     const k = L > 1 ? level / (L - 1) : 1;
@@ -208,6 +209,20 @@ export function drawSlopeMarks(ctx: Ctx, data: SceneData, time: number, zoom: nu
         const uy = m[o + 3];
         const x = m[o] + ux * along;
         const y = m[o + 1] + uy * along;
+        if (proj) {
+          tmpA.x = x;
+          tmpA.y = y;
+          if (proj.depthAt(tmpA) < PLAYER_NEAR_YD) continue;
+          tmpA.x = x - ux * half;
+          tmpA.y = y - uy * half;
+          const a = proj.worldToScreen(tmpA, tmpB);
+          ctx.moveTo(a.x, a.y);
+          tmpA.x = x + ux * half;
+          tmpA.y = y + uy * half;
+          const b = proj.worldToScreen(tmpA, tmpB);
+          ctx.lineTo(b.x, b.y);
+          continue;
+        }
         ctx.moveTo(x - ux * half, y - uy * half);
         ctx.lineTo(x + ux * half, y + uy * half);
       }
@@ -262,8 +277,9 @@ export function ballRadiusPxFor(zoom: number, z: number): number {
   return base * (1 + Math.max(0, z) * P.BALL_GROW_PER_YD);
 }
 
-function ballRadiusPx(cam: Camera, z: number): number {
-  return ballRadiusPxFor(cam.pose.zoom, z);
+/** Ball radius at ground point p; the player view shows height by position, so it does not grow. */
+function ballRadiusPx(cam: Camera, p: Vec2, z: number): number {
+  return ballRadiusPxFor(cam.scaleAt(p), cam.perspective ? 0 : z);
 }
 
 /**
@@ -312,16 +328,17 @@ export function drawBallShadow(ctx: Ctx, cam: Camera, ball: BallState): void {
   tmpA.x = pos.x + SUN_X * z * P.BALL_SHADOW_LEN;
   tmpA.y = pos.y + SUN_Y * z * P.BALL_SHADOW_LEN;
   const s = cam.worldToScreen(tmpA, tmpB);
-  const r = ballRadiusPx(cam, 0);
+  const r = ballRadiusPx(cam, tmpA, 0);
+  const sq = cam.squashAt(tmpA);
   const a = (fade * P.BALL_SHADOW_ALPHA) / (1 + z / P.BALL_SHADOW_FADE_YD);
   ctx.fillStyle = P.BALL_SHADOW;
   ctx.globalAlpha = a * 0.5;
   ctx.beginPath();
-  ctx.arc(s.x + r * 0.15, s.y + r * 0.15, r * 1.35, 0, Math.PI * 2);
+  ctx.ellipse(s.x + r * 0.15, s.y + r * 0.15 * sq, r * 1.35, r * 1.35 * sq, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = a * 0.6;
   ctx.beginPath();
-  ctx.arc(s.x + r * 0.1, s.y + r * 0.1, r, 0, Math.PI * 2);
+  ctx.ellipse(s.x + r * 0.1, s.y + r * 0.1 * sq, r, r * sq, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
 }
@@ -334,8 +351,8 @@ export function drawBall(ctx: Ctx, cam: Camera, ball: BallState): void {
     if (p >= 1) return;
     pos = dropPos(p, tmpC);
   }
-  const s = cam.worldToScreen(pos, tmpB);
-  const r = ballRadiusPx(cam, ball.z) * (1 - (1 - P.HOLE_DROP_END_SCALE) * p);
+  const r = ballRadiusPx(cam, pos, ball.z) * (1 - (1 - P.HOLE_DROP_END_SCALE) * p);
+  const s = cam.worldToScreen(pos, tmpB, Math.max(0, ball.z) + (cam.perspective ? r / cam.scaleAt(pos) : 0));
   ctx.beginPath();
   ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
   ctx.fillStyle = P.BALL;
@@ -385,7 +402,7 @@ export function drawCup(ctx: Ctx, cam: Camera, hole: Hole, ball: BallState, putt
   }
   fx.prevPhase = ball.phase;
 
-  const zoom = cam.pose.zoom;
+  const zoom = cam.scaleAt(hole.cup);
   const cap = captureRadiusYd(hole.cupRadius);
   const holed = ball.phase === 'holed';
   const dist = holed ? 0 : Math.hypot(ball.pos.x - hole.cup.x, ball.pos.y - hole.cup.y);
@@ -398,6 +415,14 @@ export function drawCup(ctx: Ctx, cam: Camera, hole: Hole, ball: BallState, putt
   const R = cupDrawRadiusPx(zoom, cap);
   const sh = screenShadowDir(cam, shDir);
   const TAU = Math.PI * 2;
+  const sq = cam.squashAt(hole.cup);
+  if (sq < 1) {
+    // Player view: the cup lies on the ground, so it is drawn flattened about its centre.
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.scale(1, sq);
+    ctx.translate(-c.x, -c.y);
+  }
 
   // Cut-turf rim just outside the hole.
   ctx.fillStyle = P.CUP_RIM;
@@ -438,6 +463,7 @@ export function drawCup(ctx: Ctx, cam: Camera, hole: Hole, ball: BallState, putt
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
+  if (sq < 1) ctx.restore();
 }
 
 /**
@@ -447,19 +473,22 @@ export function drawCup(ctx: Ctx, cam: Camera, hole: Hole, ball: BallState, putt
 export function drawPin(ctx: Ctx, cam: Camera, hole: Hole, time: number): void {
   if (fx.pinA <= 0.01) return;
   const c = cam.worldToScreen(hole.cup, tmpB);
-  const zoom = cam.pose.zoom;
+  const zoom = cam.scaleAt(hole.cup);
   ctx.globalAlpha = fx.pinA;
 
   const L = Math.min(P.POLE_MAX_PX, Math.max(P.POLE_MIN_PX, P.POLE_YD * zoom));
   const rot = cam.pose.rot;
-  // Pole shadow on the ground, along the sun direction in screen space.
-  const { x: shx, y: shy } = screenShadowDir(cam, shDir);
+  // Pole shadow on the ground, along the sun direction (projected, so it lies flat in the player view).
+  const k = (L * 0.75) / zoom;
+  tmpA.x = hole.cup.x + SUN_X * k;
+  tmpA.y = hole.cup.y + SUN_Y * k;
+  const e = cam.worldToScreen(tmpA, tmpC);
   ctx.strokeStyle = P.POLE_SHADOW;
   ctx.lineWidth = P.POLE_PX * 1.4;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(c.x, c.y);
-  ctx.lineTo(c.x + shx * L * 0.75, c.y + shy * L * 0.75);
+  ctx.lineTo(e.x, e.y);
   ctx.stroke();
 
   ctx.strokeStyle = P.POLE;
@@ -499,26 +528,29 @@ export function drawAim(ctx: Ctx, cam: Camera, ball: BallState, aimRad: number, 
   const b = cam.worldToScreen(ball.pos, tmpA);
   const bx = b.x;
   const by = b.y;
+  const startGap = ballRadiusPx(cam, ball.pos, 0) * 2.5;
   tmpB.x = ball.pos.x + Math.cos(aimRad) * distYd;
   tmpB.y = ball.pos.y + Math.sin(aimRad) * distYd;
+  const r = Math.min(P.AIM_CIRCLE_MAX_PX, Math.max(P.AIM_CIRCLE_MIN_PX, P.AIM_CIRCLE_YD * cam.scaleAt(tmpB)));
+  const sq = cam.squashAt(tmpB); // the landing circle lies on the ground
   const l = cam.worldToScreen(tmpB, tmpA);
-  const r = Math.min(P.AIM_CIRCLE_MAX_PX, Math.max(P.AIM_CIRCLE_MIN_PX, P.AIM_CIRCLE_YD * cam.pose.zoom));
   const dx = l.x - bx;
   const dy = l.y - by;
   const d = Math.hypot(dx, dy);
-  const startGap = ballRadiusPx(cam, 0) * 2.5;
-  if (d > r + startGap) {
+  // Circle edge along the line (an ellipse in the player view).
+  const re = d > 0 ? 1 / Math.hypot(dx / d / r, dy / d / (r * sq)) : r;
+  if (d > re + startGap) {
     ctx.strokeStyle = P.AIM_LINE;
     ctx.lineWidth = P.AIM_LINE_PX;
     ctx.setLineDash(P.AIM_DASH_PX);
     ctx.beginPath();
     ctx.moveTo(bx + (dx / d) * startGap, by + (dy / d) * startGap);
-    ctx.lineTo(l.x - (dx / d) * r, l.y - (dy / d) * r);
+    ctx.lineTo(l.x - (dx / d) * re, l.y - (dy / d) * re);
     ctx.stroke();
     ctx.setLineDash(NO_DASH);
   }
   ctx.beginPath();
-  ctx.arc(l.x, l.y, r, 0, Math.PI * 2);
+  ctx.ellipse(l.x, l.y, r, r * sq, 0, 0, Math.PI * 2);
   ctx.fillStyle = P.AIM_CIRCLE_FILL;
   ctx.fill();
   ctx.strokeStyle = P.AIM_CIRCLE;
@@ -582,7 +614,9 @@ export function drawPuttPath(ctx: Ctx, cam: Camera, path: PuttPathView): void {
   }
   const full = Math.min(1, Math.max(0, PUTT_PATH_FULL_FRAC));
   const r = P.PUTT_STOP_PX;
-  const startGap = ballRadiusPx(cam, 0) * 2.5;
+  tmpB.x = path.pts[0];
+  tmpB.y = path.pts[1];
+  const startGap = ballRadiusPx(cam, tmpB, 0) * 2.5;
   const endGap = full >= 1 ? r + P.PUTT_STOP_GAP_PX : 0;
   const s0 = startGap;
   const s1 = total - endGap;

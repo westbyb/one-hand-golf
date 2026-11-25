@@ -60,6 +60,14 @@ export const CANOPY_BLOBS = 5; // blobs per tree (first is the big base)
 export const TREE_SHADOW = 'rgba(15,30,10,0.34)'; // ground shadow centre
 export const TREE_SHADOW_EDGE = 'rgba(15,30,10,0)'; // ground shadow edge
 export const TREE_SHADOW_LEN = 0.35; // shadow offset per yard of tree height
+export const TRUNK = '#4a3d2c'; // player view: tree trunk
+export const CANOPY_SHADE = 'rgba(12,28,12,0.28)'; // player view: underside shade of a canopy
+
+// ---- Sky (player view) ----
+export const SKY_TOP = '#8fa9b8'; // top of the screen
+export const SKY_HORIZON = '#c9d3cf'; // just above the horizon
+export const HAZE = 'rgba(196,207,200,0.85)'; // distance haze at the horizon, fading to nothing toward the ball
+export const HAZE_CLEAR = 'rgba(196,207,200,0)'; // haze colour at its near edge
 
 // ---- Sun ----
 export const SUN_SHADOW_DIR = { x: 0.78, y: 0.62 }; // world direction shadows fall (unit-ish, light from top-left)
