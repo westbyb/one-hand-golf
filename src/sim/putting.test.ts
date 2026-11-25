@@ -6,8 +6,9 @@ import { dist } from '../core/vec';
 import { getClub } from './clubs';
 import { greenSlopeAt } from './terrain';
 import { launchBall } from './launch';
-import { puttDistanceYd, puttPowerFor } from './putt';
-import { CUP_CAPTURE_SPEED, CUP_RADIUS_MUL, PUTT_MAX_YD, REAL_CUP_RADIUS_YD } from './tuning';
+import { pushFromAngle } from '../input/swing';
+import { pickPuttRangeYd, puttDistanceYd, puttPowerFor, puttRangeYd, puttSetup } from './putt';
+import { CUP_CAPTURE_SPEED, CUP_RADIUS_MUL, PUTT_MAX_YD, PUTT_RANGE_LADDER_FT, REAL_CUP_RADIUS_YD } from './tuning';
 import { simulateShot, takeShot } from './shot';
 import { flatGreenHole, makeHole, tiltedGreenHole } from './testing';
 
@@ -15,22 +16,51 @@ const putter = getClub('putter');
 const START = { x: 20, y: 240 }; // far from the cup of the fixtures, on all-green holes
 const bigGreen = (o = {}): Hole => makeHole({ base: Surface.Green, cup: { x: 100, y: 20 }, ...o });
 
-function putt(hole: Hole, power: number, aim: number, from = START, seed = 5) {
-  return takeShot(hole, from, aim, putter, { power, tempo: 1, shape: 0 }, Surface.Green, createRng(seed));
+function putt(hole: Hole, power: number, aim: number, from = START, seed = 5, puttRangeYd?: number) {
+  return takeShot(hole, from, aim, putter, { power, tempo: 1, shape: 0, puttRangeYd }, Surface.Green, createRng(seed));
 }
 
 describe('putting on a flat green', () => {
-  it('the putt rolls the distance the power curve promises', () => {
+  it('the putt rolls the distance the power curve promises, in every range', () => {
     const hole = bigGreen();
-    const d: number[] = [];
-    for (let p = 0.1; p <= 1.0001; p += 0.05) {
-      const rolled = dist(putt(hole, p, 0).ball.pos, START);
-      const want = puttDistanceYd(p);
-      expect(Math.abs(rolled - want)).toBeLessThan(Math.max(0.05, want * 0.02));
-      d.push(rolled);
+    expect(puttRangeYd(hole, START)).toBe(PUTT_MAX_YD); // far from the cup: the longest range
+    for (const range of [...PUTT_RANGE_LADDER_FT.map((f) => f / 3), undefined]) {
+      const r = range ?? PUTT_MAX_YD;
+      const d: number[] = [];
+      for (let p = 0.1; p <= 1.0001; p += 0.05) {
+        const rolled = dist(putt(hole, p, 0, START, 5, range).ball.pos, START);
+        const want = puttDistanceYd(p, r);
+        expect(Math.abs(rolled - want)).toBeLessThan(Math.max(0.05, want * 0.02));
+        d.push(rolled);
+      }
+      for (let i = 1; i < d.length; i++) expect(d[i]).toBeGreaterThan(d[i - 1]);
+      expect(Math.abs(d[d.length - 1] - r) / r).toBeLessThan(0.02);
     }
-    for (let i = 1; i < d.length; i++) expect(d[i]).toBeGreaterThan(d[i - 1]);
-    expect(Math.abs(d[d.length - 1] - PUTT_MAX_YD) / PUTT_MAX_YD).toBeLessThan(0.02);
+  });
+
+  it('a putt pulled to the cup mark drops, from tap-ins to long putts', () => {
+    const hole = flatGreenHole({ cupRadius: 0.09 }); // the generator's cup, at (60, 100)
+    for (const ft of [2, 4, 6, 9, 12, 15, 20, 25, 30, 40, 55, 70]) {
+      for (const seed of [1, 2, 3]) {
+        const from = { x: 60, y: 100 + ft / 3 };
+        const s = puttSetup(hole, from);
+        const r = takeShot(hole, from, -Math.PI / 2, putter, { power: s.markPull, tempo: 1, shape: 0, puttRangeYd: s.rangeYd }, Surface.Green, createRng(seed));
+        expect(r.ball.phase, `${ft} ft seed ${seed}`).toBe('holed');
+      }
+    }
+  });
+
+  it('a normal crooked putt flick still drops from 15 ft; the worst one stays close', () => {
+    const hole = flatGreenHole({ cupRadius: 0.09 });
+    const from = { x: 60, y: 105 }; // 15 ft
+    const s = puttSetup(hole, from);
+    const roll = (flickDeg: number) => {
+      const push = pushFromAngle(flickDeg * (Math.PI / 180), 0);
+      return takeShot(hole, from, -Math.PI / 2 + push, putter, { power: s.markPull, tempo: 1, shape: 0, puttRangeYd: s.rangeYd }, Surface.Green, createRng(1));
+    };
+    for (const deg of [-15, -10, -5, 0, 5, 10, 15, 20]) expect(roll(deg).ball.phase, `${deg} deg`).toBe('holed');
+    const worst = roll(90);
+    expect(Math.abs(worst.ball.pos.x - 60)).toBeLessThan(0.15);
   });
 
   it('a putt launched at the ground starts rolling and ends at rest with a stopped event', () => {
@@ -84,9 +114,10 @@ describe('the cup', () => {
   it('a putt that would die just past the cup drops, one hit hard does not', () => {
     const from = { x: 60, y: 110 };
     const aimUp = -Math.PI / 2;
-    const drop = takeShot(hole, from, aimUp, putter, { power: puttPowerFor(10.4), tempo: 1, shape: 0 }, Surface.Green, createRng(1));
+    const range = puttRangeYd(hole, from);
+    const drop = takeShot(hole, from, aimUp, putter, { power: puttPowerFor(10.4, range), tempo: 1, shape: 0 }, Surface.Green, createRng(1));
     expect(drop.ball.phase).toBe('holed');
-    const hard = takeShot(hole, from, aimUp, putter, { power: puttPowerFor(20), tempo: 1, shape: 0 }, Surface.Green, createRng(1));
+    const hard = takeShot(hole, from, aimUp, putter, { power: puttPowerFor(20, range), tempo: 1, shape: 0 }, Surface.Green, createRng(1));
     expect(hard.ball.phase).toBe('rest');
     expect(hard.ball.pos.y).toBeLessThan(hole.cup.y - 5);
   });
@@ -178,13 +209,25 @@ describe('putting from the fringe', () => {
 
   it('a putt from just off the green rolls the distance the ring promises', () => {
     const from = { x: 60, y: 133 }; // 3 yd of fringe, then green
-    const r = takeShot(flatGreenHole(), from, -Math.PI / 2, putter, { power: puttPowerFor(10), tempo: 1, shape: 0 }, Surface.Fairway, createRng(4));
+    const range = puttRangeYd(flatGreenHole(), from);
+    const r = takeShot(flatGreenHole(), from, -Math.PI / 2, putter, { power: puttPowerFor(10, range), tempo: 1, shape: 0 }, Surface.Fairway, createRng(4));
     expect(Math.abs(dist(r.ball.pos, from) - 10)).toBeLessThan(0.4);
+  });
+
+  it('a fringe putt gets the same range and cup mark as a green putt of that length, and drops', () => {
+    const hole = flatGreenHole({ cupRadius: 0.09 });
+    for (const yd of [31, 33, 36]) {
+      const from = { x: 60, y: 100 + yd }; // 1 to 6 yd of fringe, then green
+      const s = puttSetup(hole, from);
+      expect(s.rangeYd).toBe(pickPuttRangeYd(yd)); // the flat-green rule for that length
+      const r = takeShot(hole, from, -Math.PI / 2, putter, { power: s.markPull, tempo: 1, shape: 0, puttRangeYd: s.rangeYd }, Surface.Fairway, createRng(4));
+      expect(r.ball.phase, `${yd} yd`).toBe('holed');
+    }
   });
 
   it('a putt that runs off the green slows on the fairway as usual', () => {
     const from = { x: 60, y: 120 }; // 10 yd from the green edge, rolling off it
-    const r = takeShot(flatGreenHole(), from, DOWN, putter, { power: puttPowerFor(20), tempo: 1, shape: 0 }, Surface.Green, createRng(4));
+    const r = takeShot(flatGreenHole(), from, DOWN, putter, { power: puttPowerFor(20, puttRangeYd(flatGreenHole(), from)), tempo: 1, shape: 0 }, Surface.Green, createRng(4));
     expect(dist(r.ball.pos, from)).toBeLessThan(14); // 10 yd of green, then the fairway's own friction
   });
 });

@@ -1,6 +1,7 @@
 // Runs a whole shot to rest and records what happened.
 import type { BallEvent, BallState, Club, Hole, Rng, SwingResult, Surface, Vec2 } from '../core/types';
 import { launchBall } from './launch';
+import { puttRangeYd } from './putt';
 import { stepBall } from './step';
 import { surfaceAt } from './terrain';
 import { DT, MAX_SHOT_SECONDS, PATH_SAMPLE_DT } from './tuning';
@@ -67,7 +68,7 @@ export function simulateShot(hole: Hole, start: BallState, options: SimulateOpti
   return { ball, events, path, time: t, carryPos };
 }
 
-/** Launch and simulate in one call. */
+/** Launch and simulate in one call. A putt without a puttRangeYd gets the range for this ball and cup. */
 export function takeShot(
   hole: Hole,
   from: Vec2,
@@ -78,5 +79,6 @@ export function takeShot(
   rng: Rng,
   options: SimulateOptions = {},
 ): ShotResult {
-  return simulateShot(hole, launchBall(from, aimRad, club, swing, lie, rng), options);
+  const s = club.isPutter && swing.puttRangeYd === undefined ? { ...swing, puttRangeYd: puttRangeYd(hole, from) } : swing;
+  return simulateShot(hole, launchBall(from, aimRad, club, s, lie, rng), options);
 }

@@ -81,10 +81,21 @@ export const PUTTER_ROLL_DECEL = GROUND[Surface.Green].rollDecel; // yd/s^2 assu
 // The fringe is fairway on the grid. A putt from off the green rolls over it at this rate until it
 // first reaches the green, so the aim line and the feet on the ring stay true. Raise for a slower fringe.
 export const PUTT_FRINGE_DECEL = PUTTER_ROLL_DECEL; // yd/s^2
-// Power curve: distance = PUTT_MAX_YD * power ^ k, with k set so a quarter pull rolls PUTT_QUARTER_YD.
-// Short putts get most of the pull; 55 yd covers a 40 yd uphill putt on the biggest, steepest greens.
-export const PUTT_MAX_YD = 55; // yd rolled on a flat green at a full pull (165 ft)
-export const PUTT_QUARTER_YD = 2; // yd rolled at a quarter pull (6 ft: the tap-in range is 0..25%)
+// Putt range (sim/putt.ts): a full pull rolls one step of this ladder on a flat green. The step is
+// picked once per putt from the ball and cup (never during a backswing): the smallest step where
+// the cup mark (flat distance to the cup + PUTT_MARK_PAST_YD) needs at most PUTT_MARK_MAX_PULL of
+// the pull AND the uphill-equivalent roll along the line (+ PUTT_MARK_PAST_YD) needs at most
+// PUTT_REACH_MAX_PULL; when no step fits, the top step. Inside a range a pull p rolls
+// range * p ^ PUTT_RANGE_EXP. Fringe putts use the same rule (they roll at green speed to the green).
+// With doubling steps a flat putt's cup mark sits between about 41% and 75% of the pull (lower
+// for putts under about 2 ft in the 10 ft range).
+export const PUTT_RANGE_LADDER_FT: readonly number[] = [10, 20, 40, 80, 165]; // feet a full pull rolls on a flat green, one per range, shortest first
+export const PUTT_MAX_YD = PUTT_RANGE_LADDER_FT[PUTT_RANGE_LADDER_FT.length - 1] / 3; // yd: the longest range (top step, 165 ft); also the putter's club distance
+export const PUTT_RANGE_EXP = 1.2; // distance = range * pull ^ this: near linear, a little finer at the short end (1 = linear)
+export const PUTT_MARK_PAST_YD = 0.5; // the cup mark on the ring rolls this far past the cup on a flat green (1.5 ft), so a putt to it does not die short
+export const PUTT_MARK_MAX_PULL = 0.75; // the cup mark sits at most this fraction of the pull round the ring (leaves room to hit firmer)
+export const PUTT_REACH_MAX_PULL = 0.9; // the uphill-equivalent roll to the cup needs at most this fraction of the pull (steep uphill putts get a longer range)
+export const PUTT_SLOPE_SAMPLES = 16; // green slope samples along the ball-to-cup line when estimating the uphill-equivalent roll
 
 // ---- Hazard backtracking ----
 export const CROSSING_STEP = 0.25; // yd; step used to walk back to the water or bounds edge

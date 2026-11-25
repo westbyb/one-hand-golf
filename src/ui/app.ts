@@ -17,7 +17,7 @@ import { aimOffset, formatDistance, formatToPar, scoreName, shortClubName } from
 import { Hud, type MessageText } from './hud';
 import { FixedStep } from './loop';
 import { Menu } from './menu';
-import { GIMME_NOTE, puttAimYd } from './putting';
+import { GIMME_NOTE, padPutt, puttAimYd } from './putting';
 import { SwingPad } from './swingpad';
 import * as T from './tuning';
 import './styles.css';
@@ -226,7 +226,7 @@ export class Game {
     this.clubIndex = Math.max(0, CLUBS.indexOf(s.club));
     this.ball = restBall(this.round.ball);
     this.mapOn = false;
-    this.pad.setPutt(this.club.isPutter);
+    this.pad.setPutt(padPutt(this.club, this.round.hole, this.round.ball));
   }
 
   // ---------------------------------------------------------------- intro fly-over
@@ -295,7 +295,7 @@ export class Game {
   private stepClub(dir: number): void {
     if (this.round.phase !== 'aiming' || this.menuOpen) return;
     this.clubIndex = Math.min(CLUBS.length - 1, Math.max(0, this.clubIndex + dir));
-    this.pad.setPutt(this.club.isPutter);
+    this.pad.setPutt(padPutt(this.club, this.round.hole, this.round.ball));
     this.audio.play('tick');
   }
 
@@ -494,9 +494,9 @@ export class Game {
 
   private aimLength(): number {
     const c = this.club;
-    if (!c.isPutter) return effectiveCarry(c, this.round.lie);
-    const toCup = Math.hypot(this.round.hole.cup.x - this.round.ball.x, this.round.hole.cup.y - this.round.ball.y);
-    return puttAimYd(c, this.round.phase === 'swinging' ? this.pad.recognizer.live.backswing : null, toCup);
+    const putt = this.pad.putt;
+    if (!c.isPutter || !putt) return effectiveCarry(c, this.round.lie);
+    return puttAimYd(putt, this.round.phase === 'swinging' ? this.pad.recognizer.live.backswing : null);
   }
 
   /** The aim the view is turned to right now (also orients the wind arrow). */
@@ -560,7 +560,7 @@ export class Game {
       pin: done ? 'Holed' : `Pin ${formatDistance(toCup, onGreen)}`,
     });
     const c = this.club;
-    this.hud.setClub(shortClubName(c), c.isPutter ? `${formatDistance(c.maxPowerYd, true)} max` : formatDistance(effectiveCarry(c, r.lie), false));
+    this.hud.setClub(shortClubName(c), c.isPutter ? `${formatDistance(this.pad.putt?.rangeYd ?? c.maxPowerYd, true)} max` : formatDistance(effectiveCarry(c, r.lie), false));
     this.hud.setAim(aimOffset(wrapAngle(this.aim.aimRad - this.suggestedAim)));
     this.hud.setMap(this.mapOn);
     const aiming = r.phase === 'aiming' || r.phase === 'swinging';

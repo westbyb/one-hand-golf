@@ -1,4 +1,6 @@
-/* Putting: feet labels around the swing pad's power ring (src/ui/putting.ts). */
+/* Putting: feet labels and the cup mark on the swing pad's power ring (src/ui/putting.ts). */
+.ohg-putt-cup { fill: #0d0f0c; stroke: var(--ohg-text); stroke-width: 2; }
+.ohg-putt-cup.passed { stroke: var(--ohg-accent); }
 .ohg-putt-tick { fill: var(--ohg-text-dim); font-size: 12px; font-weight: 600; }
 .ohg-putt-tick.passed { fill: var(--ohg-text); }
 .ohg-putt-live { fill: var(--ohg-text); font-size: 15px; font-weight: 700; }
