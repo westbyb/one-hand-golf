@@ -7,6 +7,9 @@ import { makeCanvas, tracePoly, SUN_X, SUN_Y } from './bake';
 import type { Camera } from './camera';
 import * as P from './palette';
 import { PLAYER_NEAR_YD, PUTT_PATH_FULL_FRAC } from './tuning';
+import * as T from './tuning';
+import { makeMarks, MARK_COUNT, paintBall } from './ball';
+import { makeCupDrop, restInCup, rollMarks, spinMarks, startCupDrop, stepCupDrop, turnMarks } from './roll';
 import { CUP_RADIUS_MUL, REAL_CUP_RADIUS_YD } from '../sim/tuning';
 
 type Ctx = CanvasRenderingContext2D;
@@ -283,32 +286,82 @@ function ballRadiusPx(cam: Camera, p: Vec2, z: number): number {
 }
 
 /**
- * Renderer-only state for the cup: the holing drop, the eased pin and locator alphas. Updated once
- * a frame by drawCup (call it before the ball); drawBall, drawBallShadow and drawPin read it.
+ * Renderer-only state for the ball and the cup: which way up the ball is, the drop into the cup,
+ * the eased pin and locator alphas. Updated once a frame by drawCup (call it before the ball);
+ * drawBall, drawBallShadow and drawPin read it.
  */
 const fx = {
   prevPhase: '' as BallState['phase'] | '',
-  fromX: 0, // where the drop starts (ball's last free position)
+  fromX: 0, // the free ball's spot last frame (where a drop starts), world yards
   fromY: 0,
-  start: -Infinity, // time the ball was holed
-  now: 0, // time of the current frame
+  velX: 0, // and its velocity then, yards per second
+  velY: 0,
   lastT: NaN,
   pinA: 1,
   locA: 0,
-  cupX: 0,
+  cupX: 0, // cup centre, world yards
   cupY: 0,
+  cupSX: 0, // cup centre on screen, CSS px
+  cupSY: 0,
+  cupR: 1, // drawn cup radius, CSS px
+  cupSq: 1, // how flat the cup is drawn (1 from above)
+  cupMag: 1, // drawn cup size over its true size at this zoom (above 1 from far away)
+  markA: 1, // marking strength 0..1: falls away while the ball turns too fast to read
 };
+const marks = makeMarks(); // which way up the ball is
+const drop = makeCupDrop(); // the holed ball's trip over the lip and down
 
-/** Drop progress 0..1 once holed (1 = finished, ball hidden). */
-function dropProgress(): number {
-  return Math.min(1, Math.max(0, (fx.now - fx.start) / P.HOLE_DROP_S));
+function clamp01(x: number): number {
+  return Math.min(1, Math.max(0, x));
 }
 
-/** World position of the ball during the drop: slides from its last free spot to the cup centre. */
-function dropPos(p: number, out: Vec2): Vec2 {
-  const e = 1 - (1 - p) * (1 - p);
-  out.x = fx.fromX + (fx.cupX - fx.fromX) * e;
-  out.y = fx.fromY + (fx.cupY - fx.fromY) * e;
+/** Once a frame: turn the ball's markings with its roll, and run the drop once it is holed. */
+function advanceBall(cam: Camera, ball: BallState, dt: number, snap: boolean, cap: number): void {
+  let rate = 0; // drawn turn, radians per second
+  if (ball.phase === 'holed') {
+    if (fx.prevPhase !== 'holed') {
+      // The drop uses the ball at the size it is drawn against the cup, so it sits on the drawn rim.
+      tmpC.x = fx.fromX;
+      tmpC.y = fx.fromY;
+      const rel = Math.min(T.CUP_BALL_MAX_FRAC, Math.max(P.BALL_TRUE_RADIUS_YD / cap, ballRadiusPx(cam, tmpC, 0) / fx.cupR));
+      if (fx.prevPhase === '' || snap) restInCup(drop, cap, rel * cap);
+      else startCupDrop(drop, fx.fromX - fx.cupX, fx.fromY - fx.cupY, fx.velX, fx.velY, cap, rel * cap);
+    } else {
+      stepCupDrop(drop, dt);
+    }
+    spinMarks(marks, MARK_COUNT, drop.wx, drop.wy, drop.wz, dt * T.BALL_ROLL_GEAR);
+    rate = Math.hypot(drop.wx, drop.wy, drop.wz) * T.BALL_ROLL_GEAR;
+  } else {
+    if (!snap && dt > 0) {
+      if (ball.phase === 'roll') {
+        // No slipping at the size it is drawn: far away the big ball turns slowly, close up truly.
+        const dx = ball.pos.x - fx.fromX;
+        const dy = ball.pos.y - fx.fromY;
+        const rYd = ballRadiusPx(cam, ball.pos, 0) / cam.scaleAt(ball.pos);
+        rollMarks(marks, MARK_COUNT, dx, dy, rYd, T.BALL_ROLL_GEAR);
+        rate = (Math.hypot(dx, dy) / rYd / dt) * T.BALL_ROLL_GEAR;
+      } else if (ball.phase === 'flight' && ball.spin > 0) {
+        const v = Math.hypot(ball.vel.x, ball.vel.y);
+        if (v > 0) turnMarks(marks, MARK_COUNT, ball.vel.y / v, -ball.vel.x / v, 0, T.BALL_FLIGHT_SPIN_RAD_S * dt);
+        rate = T.BALL_FLIGHT_SPIN_RAD_S;
+      }
+    }
+    fx.fromX = ball.pos.x;
+    fx.fromY = ball.pos.y;
+    fx.velX = ball.vel.x;
+    fx.velY = ball.vel.y;
+  }
+  fx.prevPhase = ball.phase;
+  const target = 1 - smoothstep(T.BALL_MARK_BLUR_FROM, T.BALL_MARK_BLUR_FULL, rate);
+  fx.markA = snap ? target : approach(fx.markA, target, dt, T.BALL_MARK_FADE_PER_S);
+}
+
+/** World point under the dropping ball. Far away the cup is drawn bigger than true, and the drop is stretched to match. */
+function dropPos(out: Vec2): Vec2 {
+  const dist = Math.hypot(drop.x, drop.y);
+  const k = dist <= drop.rc ? fx.cupMag : (dist + (fx.cupMag - 1) * drop.rc) / dist;
+  out.x = fx.cupX + drop.x * k;
+  out.y = fx.cupY + drop.y * k;
   return out;
 }
 
@@ -319,10 +372,10 @@ export function drawBallShadow(ctx: Ctx, cam: Camera, ball: BallState): void {
   let pos = ball.pos;
   let fade = 1;
   if (ball.phase === 'holed') {
-    const p = dropProgress();
-    if (p >= 1) return;
-    pos = dropPos(p, tmpC);
-    fade = 1 - p;
+    // Over the hole there is less and less green under the ball to shade.
+    fade = clamp01(drop.h / drop.rb);
+    if (fade <= 0) return;
+    pos = dropPos(tmpC);
   }
   const z = Math.max(0, ball.z);
   tmpA.x = pos.x + SUN_X * z * P.BALL_SHADOW_LEN;
@@ -343,29 +396,55 @@ export function drawBallShadow(ctx: Ctx, cam: Camera, ball: BallState): void {
   ctx.globalAlpha = 1;
 }
 
+/**
+ * The ball: a lit sphere whose markings turn as it rolls. Once holed it is drawn where the drop
+ * has it: tipping over the lip, then down the hole, hidden by the near edge in the player view
+ * and lying in the cup's shade on the bottom from above.
+ */
 export function drawBall(ctx: Ctx, cam: Camera, ball: BallState): void {
+  const persp = cam.perspective;
   let pos = ball.pos;
-  let p = 0;
+  let lift = Math.max(0, ball.z); // yards from the green up to the underside of the ball
+  let r: number;
+  let deep = 0; // 0 on the green .. 1 on the bottom of the cup
+  let clip = false;
   if (ball.phase === 'holed') {
-    p = dropProgress();
-    if (p >= 1) return;
-    pos = dropPos(p, tmpC);
+    pos = dropPos(tmpC);
+    const rn = ballRadiusPx(cam, pos, 0);
+    const tip = clamp01((drop.rb - drop.h) / drop.rb);
+    deep = clamp01((drop.rb - drop.h) / T.CUP_DEPTH_YD);
+    // A ball drawn bigger than true shrinks to fit the hole as it tips in.
+    r = rn + (Math.min(rn, (fx.cupR * drop.rb) / drop.rc) - rn) * tip;
+    if (!persp) r *= 1 - (1 - P.HOLE_DROP_END_SCALE) * deep;
+    lift = (drop.h - drop.rb) * fx.cupMag;
+    clip = persp && drop.h < drop.rb;
+  } else {
+    r = ballRadiusPx(cam, pos, ball.z);
   }
-  const r = ballRadiusPx(cam, pos, ball.z) * (1 - (1 - P.HOLE_DROP_END_SCALE) * p);
-  const s = cam.worldToScreen(pos, tmpB, Math.max(0, ball.z) + (cam.perspective ? r / cam.scaleAt(pos) : 0));
-  ctx.beginPath();
-  ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
-  ctx.fillStyle = P.BALL;
-  ctx.fill();
-  ctx.lineWidth = P.BALL_RIM_PX;
-  ctx.strokeStyle = P.BALL_RIM;
-  ctx.stroke();
-  if (p > 0) {
-    ctx.globalAlpha = P.HOLE_DROP_DARKEN * p;
+  if (clip) {
+    // What is below the green shows only through the mouth of the hole.
+    const g = cam.worldToScreen(pos, tmpA);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(g.x - r * 3, g.y - r * 6, r * 6, r * 6);
+    ctx.moveTo(fx.cupSX + fx.cupR, fx.cupSY);
+    ctx.ellipse(fx.cupSX, fx.cupSY, fx.cupR, fx.cupR * fx.cupSq, 0, 0, Math.PI * 2);
+    ctx.clip();
+  }
+  const s = cam.worldToScreen(pos, tmpB, lift + (persp ? r / cam.scaleAt(pos) : 0));
+  // The eye looks straight down from above, and down a shallow slope in the player view.
+  const sq = persp ? cam.squashAt(pos) : 0;
+  const len = Math.hypot(1, sq);
+  paintBall(ctx, s.x, s.y, r, cam.pose.rot, persp ? sq / len : 1, persp ? 1 / len : 0, marks, fx.markA);
+  if (deep > 0) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+    ctx.globalAlpha = P.HOLE_DROP_DARKEN * deep;
     ctx.fillStyle = P.CUP_DEEP;
     ctx.fill();
     ctx.globalAlpha = 1;
   }
+  if (clip) ctx.restore();
 }
 
 /** Shadow direction (where shadows fall) in screen space for the camera's rotation. */
@@ -382,25 +461,13 @@ const shDir: Vec2 = { x: 0, y: 0 };
 /**
  * The cup as a hole in the ground (turf rim, lit far wall, soft shadow on the sun side), plus the
  * breathing locator in the putting view while the cup is held at its minimum size. Call once a
- * frame before the ball: it also advances the holing drop and the pin and locator fades.
+ * frame before the ball: it also turns the ball, advances the holing drop and the pin and locator fades.
  */
 export function drawCup(ctx: Ctx, cam: Camera, hole: Hole, ball: BallState, putting: boolean, time: number): void {
   const gap = time - fx.lastT;
   const snap = !(gap >= 0 && gap <= 0.5);
   const dt = snap ? 0 : gap;
   fx.lastT = time;
-  fx.now = time;
-  fx.cupX = hole.cup.x;
-  fx.cupY = hole.cup.y;
-
-  // Holing drop: remember the last free spot; start the drop on the frame the ball becomes holed.
-  if (ball.phase === 'holed') {
-    if (fx.prevPhase !== 'holed') fx.start = fx.prevPhase === '' || snap ? -Infinity : time;
-  } else {
-    fx.fromX = ball.pos.x;
-    fx.fromY = ball.pos.y;
-  }
-  fx.prevPhase = ball.phase;
 
   const zoom = cam.scaleAt(hole.cup);
   const cap = captureRadiusYd(hole.cupRadius);
@@ -416,6 +483,14 @@ export function drawCup(ctx: Ctx, cam: Camera, hole: Hole, ball: BallState, putt
   const sh = screenShadowDir(cam, shDir);
   const TAU = Math.PI * 2;
   const sq = cam.squashAt(hole.cup);
+  fx.cupX = hole.cup.x;
+  fx.cupY = hole.cup.y;
+  fx.cupSX = c.x;
+  fx.cupSY = c.y;
+  fx.cupR = R;
+  fx.cupSq = sq;
+  fx.cupMag = R / (cap * zoom);
+  advanceBall(cam, ball, dt, snap, cap);
   if (sq < 1) {
     // Player view: the cup lies on the ground, so it is drawn flattened about its centre.
     ctx.save();

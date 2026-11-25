@@ -53,3 +53,25 @@ export const PLAYER_NEAR_TREE_ALPHA = 0.35; // trees between the eye and the bal
 export const PLAYER_TREE_FADE_FROM = 0.6; // trees fade into the haze from this fraction of PLAYER_FAR_YD
 export const PLAYER_TRUNK_FRAC = 0.16; // trunk width as a fraction of the canopy radius
 export const VIEW_SWITCH_FADE_S = 0.25; // switching between the top and player views dips through the backdrop for this many seconds
+
+// ---- Rolling ball: its markings turn as it rolls (looks only; colours and sizes are in palette.ts) ----
+export const BALL_ROLL_GEAR = 0.6; // turns drawn per true rolling turn; under 1 keeps a quick putt's markings readable instead of strobing
+export const BALL_MARK_BLUR_FROM = 22; // rad/s of drawn turn where the markings start to blur away
+export const BALL_MARK_BLUR_FULL = 60; // rad/s of drawn turn where the markings are gone (a fast ball is a plain white blur)
+export const BALL_MARK_FADE_PER_S = 6; // marking alpha change per second (blurs in and out, never pops)
+export const BALL_FLIGHT_SPIN_RAD_S = 14; // drawn backspin in the air, rad/s (the true spin would only strobe)
+
+// ---- The drop into the cup (looks only: the sim has already holed the putt, see render/roll.ts) ----
+export const CUP_DROP_GRAVITY = 7; // yd/s2 pulling the ball down into the cup (10.7 is real; lower is slower and floatier)
+export const CUP_DEPTH_YD = 0.11; // depth of the cup (a real one is at least 4 in)
+export const CUP_LIP_PULL = 1.5; // yd/s2 a ball on the lip is drawn toward the middle; higher curls an edge putt in sooner
+export const CUP_RIM_DAMP = 1.5; // 1/s, speed a ball loses while it rides the rim; higher shortens a lip-in's trip around the edge
+export const CUP_WALL_BOUNCE = 0.3; // speed kept bouncing off the cup wall, fraction
+export const CUP_FLOOR_BOUNCE = 0.3; // speed kept bouncing off the bottom, fraction
+export const CUP_FLOOR_DAMP = 7; // 1/s, how fast the ball stops rattling around on the bottom
+export const CUP_REST_SPEED = 0.03; // yd/s, under this on the bottom the ball lies still
+export const CUP_STEER_FRAC = 0.9; // a ball whose line would just miss is steered to cross this fraction of the cup radius from the middle
+export const CUP_TAP_IN_S = 0.35; // seconds a tap-in (gimme) takes to roll from where it lay to the rim
+export const CUP_TAP_IN_MAX_YD = 1; // from further out than this (a picked-up ball) nothing rolls: the ball is simply in the cup
+export const CUP_DROP_MAX_S = 1.6; // the drop is over by now whatever happens (safety net)
+export const CUP_BALL_MAX_FRAC = 0.45; // far away the ball is drawn bigger than true: tipping in it shrinks to at most this fraction of the drawn cup radius so it fits the hole
