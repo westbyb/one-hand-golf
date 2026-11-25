@@ -7,6 +7,7 @@ import {
 } from '../game';
 import { attachAim } from '../input/dom';
 import { AimControl, wrapAngle } from '../input/aim';
+import { puttAimText } from '../input/puttaim';
 import type { Hand } from '../input/tuning';
 import { createRenderer, type CameraMode, type Renderer } from '../render';
 import { CLUBS, launchBall, stepBall } from '../sim';
@@ -561,7 +562,10 @@ export class Game {
     });
     const c = this.club;
     this.hud.setClub(shortClubName(c), c.isPutter ? `${formatDistance(c.maxPowerYd, true)} max` : formatDistance(effectiveCarry(c, r.lie), false));
-    this.hud.setAim(aimOffset(wrapAngle(this.aim.aimRad - this.suggestedAim)));
+    const cupW = h.cupRadius * 2;
+    this.aim.setPutt(c.isPutter ? toCup : null, cupW); // putter aim steps scale with the distance to the cup
+    const aimOff = wrapAngle(this.aim.aimRad - this.suggestedAim);
+    this.hud.setAim(c.isPutter ? puttAimText(aimOff, toCup, cupW) : aimOffset(aimOff));
     this.hud.setMap(this.mapOn);
     const aiming = r.phase === 'aiming' || r.phase === 'swinging';
     this.hud.setAimingEnabled(aiming && !this.menuOpen);
