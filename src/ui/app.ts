@@ -20,6 +20,7 @@ import { FixedStep } from './loop';
 import { Menu } from './menu';
 import { GIMME_NOTE, padPutt, puttAimYd, PuttLine } from './putting';
 import { SwingPad } from './swingpad';
+import { attachSpinPad } from './spinpad';
 import * as T from './tuning';
 import './styles.css';
 
@@ -120,6 +121,7 @@ export class Game {
       onCancel: () => this.cancelSwing(),
       onFull: () => this.audio.play('full'),
     });
+    attachSpinPad(this.pad.el, () => (this.round.phase === 'ballMoving' ? this.ball : null));
     this.menu = new Menu(this.hud.root, this.placer, {
       settings: () => this.settings,
       setSettings: (s) => this.applySettings(s),

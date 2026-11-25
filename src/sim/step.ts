@@ -2,6 +2,7 @@
 import { Surface } from '../core/types';
 import type { BallEvent, BallState, Hole, Vec2 } from '../core/types';
 import { stepFlight, windVector } from './flight';
+import { spinAtContact, spinInFlight } from './spin';
 import { greenSlopeAt, surfaceAt } from './terrain';
 import {
   CROSSING_MAX,
@@ -95,6 +96,7 @@ function landingBounce(b: BallState, hole: Hole, events: BallEvent[]): void {
     const speed = Math.sqrt(b.vel.x ** 2 + b.vel.y ** 2 + vzOut ** 2);
     events.push({ type: 'bounced', pos: copy(b.pos), surface: surf, speed });
   }
+  spinAtContact(b, surf);
 }
 
 function treeHitInFlight(b: BallState, hole: Hole, launching: boolean, events: BallEvent[]): void {
@@ -125,6 +127,7 @@ function treeHitInFlight(b: BallState, hole: Hole, launching: boolean, events: B
 
 function stepAirborne(b: BallState, hole: Hole, dt: number, events: BallEvent[]): void {
   const launching = (b.age ?? 0) === 0;
+  spinInFlight(b, dt);
   const grounded = stepFlight(b, windVector(hole), dt);
   treeHitInFlight(b, hole, launching, events);
   if (grounded) landingBounce(b, hole, events);

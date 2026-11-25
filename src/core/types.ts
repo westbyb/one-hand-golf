@@ -100,6 +100,7 @@ export interface BallState {
   rollFactor?: number; // multiplier on horizontal speed kept at landing
   inTree?: number; // index into Hole.trees of the tree the ball is inside (no repeat hit), -1 none
   fringePutt?: boolean; // a putt that has not reached the green yet: fairway (the fringe) rolls like green
+  addedSpin?: Vec2; // spin swiped on after the strike (sim/spin.ts), each -1..1: x side (+ right of travel), y top (+) or back (-)
 }
 
 export type BallEvent =
