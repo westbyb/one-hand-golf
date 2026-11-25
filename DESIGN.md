@@ -89,6 +89,14 @@ is one tunable number per hand for v1. A calibration screen is future work.
 **Putting** uses the same gesture. Power maps to putt distance, there is no curve, and the flick
 angle gives only a small push or pull.
 
+**Spin after the strike** (Golden Tee's "english"): while the ball is in the air, before it first
+touches the ground, a swipe on the pad adds spin in the swipe's direction. Up is topspin (more
+run), down is backspin (the ball checks, and full backspin on a green spins it back), sideways is
+side spin (the rest of the flight curves that way and the first bounce kicks that way). The more
+you swipe the more spin, and swiping back takes it off; each axis tops out at full. A ball with a
+dot in the middle of the pad shows the spin. How much bites depends on the surface it lands on
+(green most, sand least). Code: `sim/spin.ts`, `input/spin.ts`, `ui/spinpad.ts`.
+
 ### 4.4 Everything else
 
 - **Aim strip**: drag sideways to rotate the aim (the world turns; the ball stays put). Tap the
@@ -323,7 +331,7 @@ penalty, holed, score card. Only "aiming" accepts input other than skip.
 **In**: everything above, one parkland look, endless/seeded/daily modes, save and resume,
 sound and haptics, installable PWA.
 
-**Out for now**: terrain elevation off the green, backspin and shot types (chip, flop, punch),
+**Out for now**: terrain elevation off the green, shot types (chip, flop, punch),
 multiple course themes, thumb-arc calibration screen, multiplayer, leaderboards, accounts,
 replays, landscape orientation, desktop mouse polish beyond "it works for testing".
 

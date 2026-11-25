@@ -50,6 +50,11 @@ Paths are relative to `src/`.
 | `SLOPE_GAIN` | sim/tuning.ts:64 | How hard green slopes pull the ball | 1.5 | "Putts break too much": lower (1.0). "Slopes don't matter": raise. Above about 1.4 a ball on the very steepest spots cannot rest and creeps on to flatter ground |
 | `TREE_SPEED_KEEP` | sim/tuning.ts:74 | Speed kept after hitting a canopy in flight | 0.15 | "Trees are too harsh": raise |
 | Lie spreads `powerSpread` / `angleSpread` | sim/tuning.ts:29-33 | Random spread per lie (fraction of power / radians) | 0.01 / 0.0087 fairway | "Too random": lower. "Too robotic": raise |
+| `SPIN_SWIPE_FULL_PX` | input/tuning.ts:90 | Spin after the strike: CSS px of swipe for full spin on one axis | 140 | "Spin is too touchy": raise. "Can't get full spin before it lands": lower |
+| `SPIN_SIDE_ACCEL` / `SPIN_SIDE_KICK` | sim/tuning.ts:115-116 | Full side spin: sideways push in flight (yd/s^2) and kick at the first bounce (yd/s) | 1.5 / 1.5 | "Side spin bends it too much": lower the push |
+| `SPIN_BACK_KEEP_LOSS` / `SPIN_BACK_ROLL_SPEED` | sim/tuning.ts:118, 120 | Full backspin: share of speed lost at each bounce, then speed taken off as it starts to roll (past zero it spins back). A full PW onto a green spins back about 6 yd | 0.75 / 3 | "Backspin doesn't bite": raise. "Everything spins back off the green": lower the roll speed |
+| `SPIN_TOP_KEEP_GAIN` / `SPIN_TOP_ROLL_SPEED` | sim/tuning.ts:117, 119 | Full topspin: extra share of speed kept at each bounce, then speed added as it starts to roll. A full PW onto a green runs about 9 yd further | 0.3 / 2 | "Topspin does nothing": raise |
+| `SPIN_GRIP` | sim/tuning.ts:121-129 | How much of the spin bites per surface (green 1, fairway 0.8, rough 0.35, sand 0.2) | as listed | "Spin works from the rough": lower Rough |
 | Lie `distanceMul` | sim/tuning.ts:32-33 | Distance kept from rough (0.85) and sand (0.7, wedges 0.9) | as listed | Change `LIE_FACTOR` and `SAND_WEDGE_FACTOR` in game/tuning.ts:24-28 to match, or the carry shown on the club label will be wrong |
 
 ## Wind
