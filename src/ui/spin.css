@@ -1,0 +1,44 @@
+/* Spin after the strike (spinpad.ts): a ball with a dot for the spin, in the middle of the pad. */
+.ohg-spin {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.ohg-pad.ohg-spin-on .ohg-spin { display: flex; }
+.ohg-pad.ohg-spin-on .ohg-pad-hint { visibility: hidden; }
+.ohg-spin.locked { opacity: 0.6; }
+.ohg-spin-ball {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #f3f1ea, #d6d2c7 62%, #aaa69b);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+/* The dot sits toward the swipe: up for topspin, down for backspin, sideways for side spin. */
+.ohg-spin-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--ohg-accent);
+  left: calc(50% + var(--ohg-sx, 0) * 36%);
+  top: calc(50% - var(--ohg-sy, 0) * 36%);
+}
+.ohg-spin-label {
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: var(--ohg-panel);
+  color: var(--ohg-text);
+  font-size: 15px;
+  white-space: nowrap;
+}
