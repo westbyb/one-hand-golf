@@ -24,6 +24,32 @@ export function fitZoom(viewH: number, fitYd: number, anchorFrac = T.BALL_ANCHOR
   return ((anchorFrac - T.AIM_TOP_MARGIN) * viewH) / fitYd;
 }
 
+/**
+ * Putting zoom (px per yard) for a putt of dYd yards. Aimed straight at the cup, the cup lands
+ * PUTT_CUP_Y down the screen with the ball at BALL_ANCHOR_Y; aimed up to PUTT_FRAME_AIM_RAD off it,
+ * the cup still keeps PUTT_SIDE_MARGIN from the sides. Depends on distance only, so turning the aim
+ * never changes the zoom. Clamped between fitting PUTT_MIN_FIT_YD and PUTT_MAX_FIT_YD.
+ */
+export function puttZoom(viewW: number, viewH: number, dYd: number): number {
+  const d = Math.min(T.PUTT_MAX_FIT_YD, Math.max(T.PUTT_MIN_FIT_YD, dYd));
+  const up = ((T.BALL_ANCHOR_Y - T.PUTT_CUP_Y) * viewH) / d;
+  const side = ((0.5 - T.PUTT_SIDE_MARGIN) * viewW) / (d * Math.sin(T.PUTT_FRAME_AIM_RAD));
+  return Math.min(up, side);
+}
+
+/**
+ * Largest zoom that keeps a point (rx yards right of the ball, ry yards up the screen from it) inside
+ * the putting margins while the ball sits at the anchor: not above PUTT_CUP_Y, not below
+ * PUTT_BOTTOM_MARGIN from the bottom, PUTT_SIDE_MARGIN from the sides.
+ */
+function puttFrameCap(viewW: number, viewH: number, rx: number, ry: number): number {
+  let z = Infinity;
+  if (ry > 0) z = ((T.BALL_ANCHOR_Y - T.PUTT_CUP_Y) * viewH) / ry;
+  else if (ry < 0) z = ((1 - T.PUTT_BOTTOM_MARGIN - T.BALL_ANCHOR_Y) * viewH) / -ry;
+  if (rx !== 0) z = Math.min(z, ((0.5 - T.PUTT_SIDE_MARGIN) * viewW) / Math.abs(rx));
+  return z;
+}
+
 function wrapAngle(a: number): number {
   a = (a + Math.PI) % (2 * Math.PI);
   if (a < 0) a += 2 * Math.PI;
@@ -41,6 +67,15 @@ export class Camera {
   private ovCy = 0;
   private ovW = 1; // yards, overview extent across (rotated frame)
   private ovH = 1; // yards, overview extent up the screen
+  private puttRolling = false; // a putt is rolling under the putting view
+  private rollZoom = 0; // px per yard, putting zoom so far this roll (only closes in unless framing needs room)
+  private holdLeft = 0; // seconds the finished putt's view still holds
+
+  /** Drop any putt hold or roll state (new hole). */
+  clearHold(): void {
+    this.holdLeft = 0;
+    this.puttRolling = false;
+  }
 
   setViewport(w: number, h: number): void {
     this.w = Math.max(1, w);
@@ -74,6 +109,13 @@ export class Camera {
 
   /** Set the target pose for a mode. clubYd is the club's full distance. */
   follow(mode: CameraMode, ball: BallState, aimRad: number, clubYd: number, cup: Vec2): void {
+    const rolling = ball.phase === 'roll' || ball.phase === 'flight';
+    if (this.holdLeft > 0) {
+      // A finished putt holds its view; the map or a new roll takes over at once.
+      if (mode === 'overview' || (mode === 'putting' && rolling)) this.holdLeft = 0;
+      else return;
+    }
+    if (mode !== 'putting') this.puttRolling = false;
     this.mode = mode;
     const t = this.target;
     const { w, h } = this;
@@ -99,12 +141,33 @@ export class Camera {
       t.ay = T.BALL_ANCHOR_Y * h;
       t.zoom = aimZoom;
     } else if (mode === 'putting') {
-      const d = Math.hypot(cup.x - ball.pos.x, cup.y - ball.pos.y);
-      const fit = Math.min(T.PUTT_MAX_FIT_YD, Math.max(T.PUTT_MIN_FIT_YD, d * T.PUTT_FIT_SCALE));
+      const dx = cup.x - ball.pos.x;
+      const dy = cup.y - ball.pos.y;
+      const want = puttZoom(w, h, Math.hypot(dx, dy));
       t.cx = ball.pos.x;
       t.cy = ball.pos.y;
       t.ay = T.BALL_ANCHOR_Y * h;
-      t.zoom = fitZoom(h, fit);
+      if (!rolling && !this.puttRolling) {
+        t.zoom = want;
+      } else {
+        // Rolling: close in as the ball nears the cup, never back out unless the cup would leave
+        // the frame (the ball ran well past or wide), and never past the far limit.
+        if (!this.puttRolling) {
+          this.puttRolling = true;
+          this.rollZoom = 0;
+        }
+        const c = Math.cos(t.rot);
+        const s = Math.sin(t.rot);
+        const cap = puttFrameCap(w, h, dx * c - dy * s, -(dx * s + dy * c));
+        const far = puttZoom(w, h, T.PUTT_MAX_FIT_YD);
+        this.rollZoom = Math.max(far, Math.min(Math.max(this.rollZoom, want), cap));
+        t.zoom = this.rollZoom;
+        if (!rolling) {
+          // Dropped, lipped out or stopped: hold this view for a beat.
+          this.puttRolling = false;
+          this.holdLeft = T.PUTT_RESULT_HOLD_S;
+        }
+      }
     } else {
       t.cx = ball.pos.x + ball.vel.x * T.FLIGHT_LOOKAHEAD_S;
       t.cy = ball.pos.y + ball.vel.y * T.FLIGHT_LOOKAHEAD_S;
@@ -116,8 +179,12 @@ export class Camera {
 
   /** Ease the pose toward the target. */
   update(dt: number): void {
-    const rate = this.mode === 'flight' ? T.SMOOTH_RATE_FLIGHT : T.SMOOTH_RATE;
-    const k = 1 - Math.exp(-Math.max(0, dt) * rate);
+    dt = Math.max(0, dt);
+    this.holdLeft = Math.max(0, this.holdLeft - dt);
+    const rate = this.mode === 'flight' ? T.SMOOTH_RATE_FLIGHT
+      : this.mode === 'putting' && this.puttRolling ? T.SMOOTH_RATE_PUTT_ROLL : T.SMOOTH_RATE;
+    const k = 1 - Math.exp(-dt * rate);
+    const kz = this.mode === 'flight' ? k : 1 - Math.exp(-dt * T.SMOOTH_RATE);
     const p = this.pose;
     const t = this.target;
     p.cx += (t.cx - p.cx) * k;
@@ -125,12 +192,14 @@ export class Camera {
     p.ax += (t.ax - p.ax) * k;
     p.ay += (t.ay - p.ay) * k;
     p.rot = wrapAngle(p.rot + wrapAngle(t.rot - p.rot) * k);
-    p.zoom = p.zoom * Math.pow(t.zoom / p.zoom, k);
+    p.zoom = p.zoom * Math.pow(t.zoom / p.zoom, kz);
   }
 
-  /** Jump straight to the target (new hole, first frame). */
-  snap(): void {
+  /** Jump straight to the target (new hole, first frame). keepZoom leaves the zoom to ease in. */
+  snap(keepZoom = false): void {
+    const z = this.pose.zoom;
     Object.assign(this.pose, this.target);
+    if (keepZoom) this.pose.zoom = z;
   }
 
   worldToScreen(p: Vec2, out: Vec2 = { x: 0, y: 0 }): Vec2 {
