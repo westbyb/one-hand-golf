@@ -7,9 +7,9 @@ import {
   buildSceneData, drawAim, drawBall, drawBallShadow, drawCup, drawPin, drawSlopeMarks,
   drawWaterHighlights, makeWaterPattern, type SceneData,
 } from './scene';
-import { GREEN_BAKE_MIN_ZOOM, MAX_DPR } from './tuning';
+import { GREEN_BAKE_MIN_ZOOM, HOLE_FADE_S, MAX_DPR } from './tuning';
 
-export { Camera, fitZoom, rotationForAim } from './camera';
+export { Camera, fitZoom, puttZoom, rotationForAim } from './camera';
 export type { CameraMode, CameraPose } from './camera';
 
 export interface RenderView {
@@ -38,6 +38,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   let baked: BakedHole | undefined;
   let scene: SceneData | null = null;
   let needSnap = true;
+  let softSnap = false;
+  let fadeLeft = 0; // seconds of new-hole fade-in still to go
   let lastTime = NaN;
   let cssW = 0, cssH = 0, dpr = 1;
 
@@ -63,6 +65,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     for (const b of h.shapes.bunkers) pts.push(...b);
     for (const w of h.shapes.water) pts.push(...w);
     camera.setOverview(pts, Math.atan2(h.cup.y - h.tee.y, h.cup.x - h.tee.x));
+    camera.clearHold();
+    softSnap = !needSnap; // a later hole fades in and eases its zoom; the first one just appears
     needSnap = true;
   }
 
@@ -82,8 +86,11 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
 
     camera.follow(view.mode, view.focus ?? view.ball, view.aimRad, view.clubYd, hole.cup);
     if (needSnap || view.snap) {
-      camera.snap();
+      const soft = softSnap && !view.snap;
+      camera.snap(soft);
+      if (soft) fadeLeft = HOLE_FADE_S;
       needSnap = false;
+      softSnap = false;
     } else {
       camera.update(dt);
     }
@@ -110,6 +117,15 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     if (high) drawBall(ctx, camera, view.ball);
     const showAim = view.showAim ?? (view.mode === 'aiming' || view.mode === 'putting');
     if (showAim && view.ball.phase !== 'holed') drawAim(ctx, camera, view.ball, view.aimRad, view.clubYd);
+    if (fadeLeft > 0) {
+      // New hole fading in from the backdrop.
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = Math.min(1, fadeLeft / HOLE_FADE_S);
+      ctx.fillStyle = P.BACKDROP;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.globalAlpha = 1;
+      fadeLeft = Math.max(0, fadeLeft - dt);
+    }
   }
 
   return { setHole, draw, camera };
