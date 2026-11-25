@@ -215,7 +215,7 @@ no thick strokes, no bouncy animation, no faces on anything.
 | Sand | `#d8c79a`, soft inner shadow at the lip, light grain |
 | Water | `#3d6c88` to `#2f566f` gradient, slow drifting highlights |
 | Trees | Layered canopy blobs `#2f5730` / `#3b6a39`, soft ground shadow offset by the sun |
-| Ball | White, hairline dark rim, shadow that separates from the ball with height |
+| Ball | White, lit as a sphere, hairline dark rim, a printed line and two dots that turn as it rolls, shadow that separates from the ball with height |
 | Pin | Thin pole, small red flag that leans with the wind |
 | UI | Dark translucent panels, off-white text, one amber accent, system font |
 
@@ -364,6 +364,13 @@ strength, roll distances, difficulty ramp, camera zoom and ball height on screen
   about 20% down, from 3 to 45 yards of putt, steady while the aim turns. It closes in as the ball
   rolls and holds the finish for a second. The cup is drawn at its capture size (never under 5 px)
   with a faint breathing ring when far, the pin is tended inside about 10 ft, and the ball drops in.
+- **Rolling ball and the drop (8.1)**: the ball is drawn as a lit sphere with a printed line and
+  two dots that turn with its roll (no slipping at the size it is drawn, geared down a little and
+  blurred away at speed so it never strobes). Once the sim holes a putt the renderer plays the
+  drop itself (`render/roll.ts`, looks only): the ball tips over the lip where it met the rim, so
+  an edge putt curls in from that side, a firm one reaches the back of the cup and a dying one
+  topples in at the front; in the player view the near edge hides it as it sinks, from above it
+  ends up lying on the bottom. A gimme rolls in from where it stopped.
 - **Haptics** do nothing on iOS Safari (no `navigator.vibrate`), as expected.
 - Tuning knobs and where they live: see `TUNING.md`.
 
