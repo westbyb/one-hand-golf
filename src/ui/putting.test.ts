@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { getClub } from '../sim/clubs';
 import { puttDistanceYd, puttSetup, type PuttSetup } from '../sim/putt';
-import { flatGreenHole } from '../sim/testing';
+import { Surface } from '../core/types';
+import { AIM_UP, flatGreenHole, tiltedGreenHole } from '../sim/testing';
 import { PUTT_MARK_PAST_YD, PUTT_RANGE_LADDER_FT } from '../sim/tuning';
 import { swingReadout } from './format';
-import { padPutt, puttAimYd, puttFeet } from './putting';
+import { padPutt, playsLikeText, puttAimYd, puttFeet, PuttLine } from './putting';
 import { PUTT_AIM_MIN_YD, PUTT_RING_LABELS } from './tuning';
 
 const hole = flatGreenHole(); // cup at (60, 100)
@@ -40,6 +41,34 @@ describe('putting view', () => {
     expect(puttFeet(at(15).rangeYd, 1)).toBe(80); // 45 ft
     expect(swingReadout({ power: 0.5, tempo: 1, shape: 0, push: 0 }, true, 31)).toBe('31 ft · Straight');
     expect(swingReadout({ power: 0.5, tempo: 1, shape: 0 }, false, 31)).toBe('50% · Straight');
+  });
+
+  it('the readout says what a sloped putt plays like: longer uphill, shorter downhill', () => {
+    const from = { x: 60, y: 106 }; // 18 ft
+    expect(playsLikeText(puttSetup(hole, from))).toBe('18 ft');
+    const up = puttSetup(tiltedGreenHole({ x: 0, y: 2 }), from); // falls toward the ball
+    const down = puttSetup(tiltedGreenHole({ x: 0, y: -2 }), from);
+    const plays = (s: PuttSetup): number => Number(/plays (\d+)/.exec(playsLikeText(s))?.[1]);
+    expect(playsLikeText(up)).toMatch(/^18 ft, plays \d+$/);
+    expect(plays(up)).toBeGreaterThan(18);
+    expect(plays(down)).toBeLessThan(18);
+  });
+
+  it('the aim line is the predicted roll: cup mark pace before the pull, the pull so far during it', () => {
+    const putter = getClub('putter');
+    const from = { x: 60, y: 106 };
+    const s = puttSetup(hole, from);
+    const line = new PuttLine();
+    const end = (pull: number | null) => {
+      const p = line.path(hole, from, Surface.Green, putter, s, AIM_UP, pull);
+      return Math.hypot(p.end.x - from.x, p.end.y - from.y);
+    };
+    expect(end(null)).toBeCloseTo(6, 1); // the cup mark drops it (on a flat green it stops at the cup)
+    expect(end(0.3)).toBeCloseTo(puttDistanceYd(0.3, s.rangeYd), 1);
+    const p = line.path(hole, from, Surface.Green, putter, s, AIM_UP, 0.3);
+    const n = p.computes;
+    line.path(hole, from, Surface.Green, putter, s, AIM_UP, 0.3);
+    expect(p.computes).toBe(n); // nothing changed: not re-simulated
   });
 
   it('only the putter sets the pad up for a putt', () => {

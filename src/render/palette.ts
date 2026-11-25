@@ -138,24 +138,34 @@ export const AIM_CIRCLE_FILL = 'rgba(245,242,230,0.10)'; // landing circle fill
 export const AIM_CIRCLE_YD = 4; // landing circle radius
 export const AIM_CIRCLE_MIN_PX = 7; // landing circle never smaller than this
 export const AIM_CIRCLE_MAX_PX = 16; // nor larger (putting zoom)
+export const PUTT_PATH = 'rgba(245,242,230,0.75)'; // putting aim line: the predicted roll
+export const PUTT_PATH_PX = 1.5; // its width, CSS px
+export const PUTT_PATH_DASH_PX = [5, 5]; // its dash, CSS px
+export const PUTT_PATH_FADE_STEPS = 8; // the faded end of the line is drawn in this many alpha steps
+export const PUTT_STOP = 'rgba(245,242,230,0.85)'; // stop marker ring where the predicted roll ends
+export const PUTT_STOP_FILL = 'rgba(245,242,230,0.18)'; // stop marker fill
+export const PUTT_STOP_PX = 4; // stop marker radius, CSS px
+export const PUTT_STOP_GAP_PX = 2; // the line ends this far short of the stop marker
 
 // ---- Slope marks on the green ----
 export const SLOPE_MARK = 'rgba(245,250,235,1)'; // mark colour (alpha via globalAlpha)
-// Tuned so a 2% slope reads at a glance (clear dashes, ~0.6 yd/s drift) and a flat spot stays quiet.
-export const SLOPE_MARK_ALPHA = 0.5; // peak alpha of a mark on a slope of SLOPE_MARK_FULL_SLOPE or more
-export const SLOPE_MARK_ALPHA_MIN = 0.16; // peak alpha of a mark on the faintest slope still marked
+// Sized in screen px so they read the same at every putting zoom: a 2% slope gives clear dashes
+// drifting about 24 px/s (level 2 of 3, near full alpha); under 0.4% there are none, so a flat green
+// stays calm. Marks come from a fine world grid thinned by zoom to about SLOPE_MARK_SPACING_PX apart.
+export const SLOPE_MARK_ALPHA = 0.55; // peak alpha of a mark on a slope of SLOPE_MARK_FULL_SLOPE or more
+export const SLOPE_MARK_ALPHA_MIN = 0.1; // peak alpha of a mark on the faintest slope still marked
 export const SLOPE_MARK_FULL_SLOPE = 0.025; // slope (fall per yard) at which marks reach full alpha and length
-export const SLOPE_MARK_MIN_SLOPE = 0.003; // flatter than this, no mark (a flat spot reads flat, no clutter)
-export const SLOPE_MARK_SPACING_YD = 2.4; // grid spacing of marks
-export const SLOPE_MARK_LEN_YD = 0.55; // dash length at full slope
-export const SLOPE_MARK_LEN_MIN_FRAC = 0.55; // dash length on the faintest slope, fraction of the full length
-export const SLOPE_MARK_LEN_MIN_PX = 7; // full dash is never shorter than this on screen (zoomed-out putts)
-export const SLOPE_MARK_WIDTH_YD = 0.1; // dash width
-export const SLOPE_MARK_WIDTH_MIN_PX = 1.6; // dash is never thinner than this on screen
-export const SLOPE_MARK_TRAVEL_YD = 1.4; // distance a mark drifts before it fades and restarts
-export const SLOPE_MARK_SPEED = 30; // drift speed, yards per second per unit slope (2% = 0.6 yd/s)
-export const SLOPE_MARK_MIN_SPEED = 0.15; // slowest drift on a near-flat spot, yards per second
-export const SLOPE_MARK_MAX_SPEED = 1.4; // fastest drift, yards per second
+export const SLOPE_MARK_MIN_SLOPE = 0.004; // flatter than this, no mark (a flat spot reads flat, no clutter)
+export const SLOPE_MARK_GRID_YD = 0.6; // finest grid of marks, yards (jittered); zoomed out it is thinned up to 8x in each direction
+export const SLOPE_MARK_SPACING_PX = 46; // marks are drawn about this far apart on screen (ordered thinning of the grid by the putt's zoom)
+export const SLOPE_MARK_LEN_PX = 15; // dash length at full slope, CSS px
+export const SLOPE_MARK_LEN_MIN_FRAC = 0.5; // dash length on the faintest slope, fraction of the full length
+export const SLOPE_MARK_WIDTH_PX = 2; // dash width, CSS px
+export const SLOPE_MARK_TRAVEL_PX = 30; // screen distance a mark drifts before it fades and restarts, CSS px
+export const SLOPE_MARK_SPEED_PX = 1200; // drift speed, CSS px per second per unit slope (2% = 24 px/s)
+export const SLOPE_MARK_MIN_SPEED_PX = 6; // slowest drift on a near-flat spot, CSS px per second
+export const SLOPE_MARK_MAX_SPEED_PX = 40; // fastest drift, CSS px per second
+export const SLOPE_MARK_CLEAR_PX = 28; // no mark centred within this of the line from the resting ball to the cup (covers its drift), so the read stays clean
 export const SLOPE_MARK_BANDS = 4; // fade bands along a mark's life (one stroke each)
 export const SLOPE_MARK_LEVELS = 3; // strength levels (alpha steps by slope), strokes = bands x levels
 

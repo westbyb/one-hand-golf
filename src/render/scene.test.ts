@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   approach, ballRadiusPxFor, captureRadiusYd, cupDrawRadiusPx, cupLocatorWeight, pinTendTarget,
+  bayer8, buildSceneData, slopeMarkKeep,
 } from './scene';
+import { flatGreenHole, tiltedGreenHole } from '../sim/testing';
 import * as P from './palette';
 import { CUP_RADIUS_MUL, REAL_CUP_RADIUS_YD } from '../sim/tuning';
 import { CUP_RADIUS_YD } from '../gen/tuning';
@@ -82,5 +84,31 @@ describe('ball size', () => {
 
   it('grows with height', () => {
     expect(ballRadiusPxFor(20, 10)).toBeGreaterThan(ballRadiusPxFor(20, 0));
+  });
+});
+
+describe('slope marks', () => {
+  it('thin in an even order: the 64 ranks of an 8x8 block are all different', () => {
+    const seen = new Set<number>();
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) seen.add(bayer8(i, j));
+    expect(seen.size).toBe(64);
+    expect(Math.max(...seen)).toBe(63);
+  });
+
+  it('land about SLOPE_MARK_SPACING_PX apart on screen at putting zooms', () => {
+    for (const zoom of [10, 25, 50]) {
+      const spacingPx = (P.SLOPE_MARK_GRID_YD * zoom) / Math.sqrt(slopeMarkKeep(zoom));
+      expect(spacingPx).toBeCloseTo(P.SLOPE_MARK_SPACING_PX, 6);
+    }
+    expect(slopeMarkKeep(500)).toBe(1);
+  });
+
+  it('a flat green has none; a 2% green is marked near full strength', () => {
+    expect(buildSceneData(flatGreenHole()).markCount).toBe(0);
+    const d = buildSceneData(tiltedGreenHole({ x: 2, y: 0 }));
+    expect(d.markCount).toBeGreaterThan(100);
+    const s = d.marks[6];
+    expect(Math.round(s * (P.SLOPE_MARK_LEVELS - 1))).toBe(P.SLOPE_MARK_LEVELS - 1); // top alpha level
+    expect(d.marks[2]).toBeCloseTo(1, 6); // drifts downhill (+x)
   });
 });

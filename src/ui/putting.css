@@ -5,3 +5,4 @@
 .ohg-putt-tick.passed { fill: var(--ohg-text); }
 .ohg-putt-live { fill: var(--ohg-text); font-size: 15px; font-weight: 700; }
 .ohg-pad-gfx.full .ohg-putt-live { fill: var(--ohg-accent); }
+.ohg-putt-plays { fill: var(--ohg-text-dim); font-size: 11px; font-weight: 600; }

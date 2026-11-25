@@ -6,6 +6,7 @@ import { hash2, holeSeed } from './noise';
 import { makeCanvas, tracePoly, SUN_X, SUN_Y } from './bake';
 import type { Camera } from './camera';
 import * as P from './palette';
+import { PUTT_PATH_FULL_FRAC } from './tuning';
 import { CUP_RADIUS_MUL, REAL_CUP_RADIUS_YD } from '../sim/tuning';
 
 type Ctx = CanvasRenderingContext2D;
@@ -13,7 +14,7 @@ type Ctx = CanvasRenderingContext2D;
 export interface SceneData {
   water: Path2D | null;
   waterBox: { x0: number; y0: number; x1: number; y1: number };
-  /** Slope marks: x, y, ux, uy (unit downhill), speed (yd/s), phase, strength (0..1), 7 floats each. */
+  /** Slope marks: x, y, ux, uy (unit downhill), rate (lives per second), phase, strength (0..1), rank (0..1, thinning order), 8 floats each. */
   marks: Float32Array;
   markCount: number;
 }
@@ -46,7 +47,7 @@ function buildMarks(hole: Hole): { marks: Float32Array; count: number } {
     x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y);
   }
   const out: number[] = [];
-  const sp = P.SLOPE_MARK_SPACING_YD;
+  const sp = P.SLOPE_MARK_GRID_YD;
   if (x1 > x0) {
     for (let j = 0, y = y0; y <= y1; j++, y += sp) {
       for (let i = 0, x = x0; x <= x1; i++, x += sp) {
@@ -58,16 +59,24 @@ function buildMarks(hole: Hole): { marks: Float32Array; count: number } {
         const s = fieldSlope(hole.green, { x: px, y: py });
         const m = Math.hypot(s.x, s.y);
         if (m < P.SLOPE_MARK_MIN_SLOPE) continue;
-        const speed = Math.min(P.SLOPE_MARK_MAX_SPEED, Math.max(P.SLOPE_MARK_MIN_SPEED, m * P.SLOPE_MARK_SPEED));
+        const speed = Math.min(P.SLOPE_MARK_MAX_SPEED_PX, Math.max(P.SLOPE_MARK_MIN_SPEED_PX, m * P.SLOPE_MARK_SPEED_PX));
         const strength = Math.min(1, (m - P.SLOPE_MARK_MIN_SLOPE) / (P.SLOPE_MARK_FULL_SLOPE - P.SLOPE_MARK_MIN_SLOPE));
-        out.push(px, py, s.x / m, s.y / m, speed, hash2(seed ^ 0x1234, i, j), strength);
+        const rank = (bayer8(i, j) + 0.5) / 64;
+        out.push(px, py, s.x / m, s.y / m, speed / P.SLOPE_MARK_TRAVEL_PX, hash2(seed ^ 0x1234, i, j), strength, rank);
       }
     }
   }
   return { marks: Float32Array.from(out), count: out.length / MARK_STRIDE };
 }
 
-const MARK_STRIDE = 7; // floats per slope mark
+const MARK_STRIDE = 8; // floats per slope mark
+
+/** Ordered-dither rank 0..63 of grid cell (i, j): any leading share of the ranks is spread evenly. */
+export function bayer8(i: number, j: number): number {
+  let v = 0;
+  for (let b = 0; b < 3; b++) v = (v << 2) | ((((i >> b) ^ (j >> b)) & 1) << 1) | ((j >> b) & 1);
+  return v;
+}
 
 // ---- Water highlights ----
 
@@ -130,32 +139,71 @@ export function drawWaterHighlights(ctx: Ctx, data: SceneData, pattern: CanvasPa
 
 // ---- Slope marks ----
 
+/** What the slope marks keep clear of and how far they are thinned: set while the ball rests. */
+export interface SlopeMarkRef {
+  from: Vec2; // resting ball, yards
+  to: Vec2; // cup, yards
+  zoom: number; // CSS px per yard the marks are thinned for
+}
+
+let markVis = new Int32Array(0); // indices of the marks drawn this frame
+
+/** Share (0..1) of the fine mark grid drawn at this zoom so marks land about SLOPE_MARK_SPACING_PX apart. */
+export function slopeMarkKeep(zoom: number): number {
+  const k = (P.SLOPE_MARK_GRID_YD * zoom) / P.SLOPE_MARK_SPACING_PX;
+  return Math.min(1, k * k);
+}
+
+/** Squared distance from (px, py) to the segment a-b. */
+function segDist2(px: number, py: number, a: Vec2, b: Vec2): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 > 0 ? Math.min(1, Math.max(0, ((px - a.x) * dx + (py - a.y) * dy) / l2)) : 0;
+  const ex = px - a.x - dx * t;
+  const ey = py - a.y - dy * t;
+  return ex * ex + ey * ey;
+}
+
 /**
  * Short dashes that drift downhill and fade in and out; steeper ground gives longer, brighter,
- * faster dashes. Context is in world yards; zoom (CSS px per yard) keeps dashes legible.
+ * faster dashes. Context is in world yards; sizes and drift are screen px at this zoom (CSS px
+ * per yard). The grid is thinned for ref.zoom and kept clear of the ball-to-cup line.
  */
-export function drawSlopeMarks(ctx: Ctx, data: SceneData, time: number, zoom = 1): void {
+export function drawSlopeMarks(ctx: Ctx, data: SceneData, time: number, zoom: number, ref: SlopeMarkRef): void {
   const m = data.marks;
-  const full = Math.max(P.SLOPE_MARK_LEN_YD, P.SLOPE_MARK_LEN_MIN_PX / zoom);
+  if (markVis.length < data.markCount) markVis = new Int32Array(data.markCount);
+  const keep = slopeMarkKeep(ref.zoom);
+  const clear = P.SLOPE_MARK_CLEAR_PX / zoom;
+  const clear2 = clear * clear;
+  let nVis = 0;
+  for (let i = 0; i < data.markCount; i++) {
+    const o = i * MARK_STRIDE;
+    if (m[o + 7] >= keep) continue;
+    if (segDist2(m[o], m[o + 1], ref.from, ref.to) < clear2) continue;
+    markVis[nVis++] = i;
+  }
+  const full = P.SLOPE_MARK_LEN_PX / zoom;
+  const travel = P.SLOPE_MARK_TRAVEL_PX / zoom;
   const L = P.SLOPE_MARK_LEVELS;
   ctx.save();
   ctx.strokeStyle = P.SLOPE_MARK;
-  ctx.lineWidth = Math.max(P.SLOPE_MARK_WIDTH_YD, P.SLOPE_MARK_WIDTH_MIN_PX / zoom);
+  ctx.lineWidth = P.SLOPE_MARK_WIDTH_PX / zoom;
   ctx.lineCap = 'round';
   for (let level = 0; level < L; level++) {
     const k = L > 1 ? level / (L - 1) : 1;
     const peak = P.SLOPE_MARK_ALPHA_MIN + (P.SLOPE_MARK_ALPHA - P.SLOPE_MARK_ALPHA_MIN) * k;
     for (let band = 0; band < P.SLOPE_MARK_BANDS; band++) {
       ctx.beginPath();
-      for (let i = 0; i < data.markCount; i++) {
-        const o = i * MARK_STRIDE;
+      for (let v = 0; v < nVis; v++) {
+        const o = markVis[v] * MARK_STRIDE;
         const s = m[o + 6];
         if (Math.min(L - 1, Math.round(s * (L - 1))) !== level) continue;
-        const t = time * m[o + 4] / P.SLOPE_MARK_TRAVEL_YD + m[o + 5];
+        const t = time * m[o + 4] + m[o + 5];
         const f = t - Math.floor(t);
         if (Math.min(P.SLOPE_MARK_BANDS - 1, Math.floor(f * P.SLOPE_MARK_BANDS)) !== band) continue;
         const half = (full * (P.SLOPE_MARK_LEN_MIN_FRAC + (1 - P.SLOPE_MARK_LEN_MIN_FRAC) * s)) / 2;
-        const along = (f - 0.5) * P.SLOPE_MARK_TRAVEL_YD;
+        const along = (f - 0.5) * travel;
         const ux = m[o + 2];
         const uy = m[o + 3];
         const x = m[o] + ux * along;
@@ -479,3 +527,101 @@ export function drawAim(ctx: Ctx, cam: Camera, ball: BallState, aimRad: number, 
 }
 
 const NO_DASH: number[] = [];
+
+/** A predicted putt roll: count x, y pairs in yards, start first, stop last (sim PuttPredictor). */
+export interface PuttPathView {
+  readonly pts: Float32Array;
+  readonly count: number;
+}
+
+let pathPx = new Float32Array(0); // screen x, y per path point
+let pathLen = new Float32Array(0); // screen px along the path to each point
+
+/** Trace the stretch of the path from s0 to s1 screen px along it (one subpath). */
+function traceSpan(ctx: Ctx, n: number, s0: number, s1: number): void {
+  let started = false;
+  for (let i = 1; i < n; i++) {
+    const a = pathLen[i - 1];
+    const b = pathLen[i];
+    if (b <= s0) continue;
+    if (a >= s1) break;
+    const seg = b - a || 1;
+    const ax = pathPx[(i - 1) * 2], ay = pathPx[(i - 1) * 2 + 1];
+    const bx = pathPx[i * 2], by = pathPx[i * 2 + 1];
+    if (!started) {
+      const t = Math.max(0, (s0 - a) / seg);
+      ctx.moveTo(ax + (bx - ax) * t, ay + (by - ay) * t);
+      started = true;
+    }
+    const t = Math.min(1, (s1 - a) / seg);
+    ctx.lineTo(ax + (bx - ax) * t, ay + (by - ay) * t);
+  }
+}
+
+/**
+ * Putting aim aid: the predicted roll as a dashed line that bends with the slope, drawn at full
+ * strength for PUTT_PATH_FULL_FRAC of its length and fading out over the rest, and a small stop
+ * marker where the ball would come to rest (shown only while the whole path is at full strength).
+ */
+export function drawPuttPath(ctx: Ctx, cam: Camera, path: PuttPathView): void {
+  const n = path.count;
+  if (n < 1) return;
+  if (pathPx.length < n * 2) {
+    pathPx = new Float32Array(n * 2);
+    pathLen = new Float32Array(n);
+  }
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    tmpB.x = path.pts[i * 2];
+    tmpB.y = path.pts[i * 2 + 1];
+    const s = cam.worldToScreen(tmpB, tmpA);
+    pathPx[i * 2] = s.x;
+    pathPx[i * 2 + 1] = s.y;
+    if (i > 0) total += Math.hypot(s.x - pathPx[i * 2 - 2], s.y - pathPx[i * 2 - 1]);
+    pathLen[i] = total;
+  }
+  const full = Math.min(1, Math.max(0, PUTT_PATH_FULL_FRAC));
+  const r = P.PUTT_STOP_PX;
+  const startGap = ballRadiusPx(cam, 0) * 2.5;
+  const endGap = full >= 1 ? r + P.PUTT_STOP_GAP_PX : 0;
+  const s0 = startGap;
+  const s1 = total - endGap;
+  ctx.save();
+  if (s1 > s0) {
+    ctx.strokeStyle = P.PUTT_PATH;
+    ctx.lineWidth = P.PUTT_PATH_PX;
+    ctx.lineCap = 'round';
+    ctx.setLineDash(P.PUTT_PATH_DASH_PX);
+    const fadeAt = Math.max(s0, total * full);
+    if (fadeAt > s0) {
+      ctx.beginPath();
+      traceSpan(ctx, n, s0, Math.min(fadeAt, s1));
+      ctx.stroke();
+    }
+    const steps = P.PUTT_PATH_FADE_STEPS;
+    const span = (s1 - fadeAt) / steps;
+    for (let k = 0; k < steps && span > 0; k++) {
+      const a = fadeAt + span * k;
+      ctx.globalAlpha = 1 - (k + 0.5) / steps;
+      ctx.lineDashOffset = a - s0; // keeps the dashes in step with the full-strength part
+      ctx.beginPath();
+      traceSpan(ctx, n, a, a + span);
+      ctx.stroke();
+    }
+    ctx.setLineDash(NO_DASH);
+    ctx.lineDashOffset = 0;
+  }
+  if (full >= 1) {
+    ctx.globalAlpha = 1;
+    const ex = pathPx[(n - 1) * 2];
+    const ey = pathPx[(n - 1) * 2 + 1];
+    ctx.beginPath();
+    ctx.arc(ex, ey, r, 0, Math.PI * 2);
+    ctx.fillStyle = P.PUTT_STOP_FILL;
+    ctx.fill();
+    ctx.strokeStyle = P.PUTT_STOP;
+    ctx.lineWidth = P.PUTT_PATH_PX;
+    ctx.stroke();
+  }
+  ctx.restore();
+}

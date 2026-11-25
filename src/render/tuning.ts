@@ -25,6 +25,7 @@ export const PUTT_FRAME_AIM_RAD = (30 * Math.PI) / 180; // cup stays in frame wi
 export const PUTT_SIDE_MARGIN = 0.1; // cup keeps at least this far in from the screen sides (fraction of width)
 export const PUTT_BOTTOM_MARGIN = 0.1; // while rolling, a cup behind the ball keeps this far above the bottom (fraction of height)
 export const PUTT_RESULT_HOLD_S = 1.0; // seconds the close putting view holds after the ball drops, lips out or stops, before the next state takes the camera
+export const PUTT_PATH_FULL_FRAC = 1; // putting aim line (the predicted roll): fraction of its length drawn at full strength before it fades to nothing at the stop; the stop marker shows only at 1 (1 = whole read shown, lower keeps some of the read for the player)
 export const SMOOTH_RATE_PUTT_ROLL = 8; // position easing while a putt rolls, 1/seconds (zoom keeps SMOOTH_RATE so the close-in is gentle)
 export const HOLE_FADE_S = 0.5; // a new hole fades in from the backdrop over this many seconds, and its zoom eases from the last view's
 export const OVERVIEW_MARGIN = 0.06; // overview border, fraction of the smaller screen side

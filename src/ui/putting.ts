@@ -1,9 +1,12 @@
 // Putting view helpers (DESIGN 4.3, 8.2): the power ring labelled in feet of this putt's range,
-// the cup mark on the ring and the live length of the putt aim line. All feet come from sim/putt,
+// the cup mark on the ring, the plays-like readout and the putt aim line (the predicted roll). All feet come from sim/putt,
 // so the feet shown are the feet rolled. The labels and mark follow the swing pad's anchor.
-import type { Club, Hole, Vec2 } from '../core/types';
+import type { Club, Hole, Surface, Vec2 } from '../core/types';
+import { PuttPredictor } from '../sim/predict';
 import { puttDistanceYd, puttSetup, type PuttSetup } from '../sim/putt';
-import { FEET_PER_YD, PUTT_AIM_MIN_YD, PUTT_CUP_MARK_PX, PUTT_LABEL_GAP_PX, PUTT_RING_LABELS, RING_RADIUS_PX } from './tuning';
+import {
+  FEET_PER_YD, PUTT_AIM_MIN_YD, PUTT_CUP_MARK_PX, PUTT_LABEL_GAP_PX, PUTT_PLAYS_DY_PX, PUTT_RING_LABELS, RING_RADIUS_PX,
+} from './tuning';
 import './putting.css';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -30,6 +33,30 @@ export function puttAimYd(setup: PuttSetup, pull: number | null): number {
   return Math.min(setup.rangeYd, Math.max(PUTT_AIM_MIN_YD, setup.toCupYd));
 }
 
+/**
+ * Distance readout by the live feet figure: the feet to the cup and, when the slopes make the putt
+ * play differently (setup.sloped), what it plays like: "18 ft, plays 21". Display only.
+ */
+export function playsLikeText(setup: PuttSetup): string {
+  const ft = Math.round(setup.toCupYd * FEET_PER_YD);
+  const plays = Math.round(setup.playsLikeYd * FEET_PER_YD);
+  return setup.sloped && plays !== ft ? `${ft} ft, plays ${plays}` : `${ft} ft`;
+}
+
+/**
+ * The putting aim line: the roll the sim predicts for the current aim at the cup mark's pull, or
+ * at the pull so far once the backswing is under way (pull: 0..1, null before it). Re-simulates
+ * only when the aim, pull or ball changed.
+ */
+export class PuttLine {
+  private readonly predictor = new PuttPredictor();
+
+  path(hole: Hole, ball: Vec2, lie: Surface, club: Club, setup: PuttSetup, aimRad: number, pull: number | null): PuttPredictor {
+    this.predictor.update(hole, ball, aimRad, pull ?? setup.markPull, setup.rangeYd, lie, club);
+    return this.predictor;
+  }
+}
+
 /** Angle on the ring (radians, 0 = +x, clockwise) of a pull 0..1, starting at the top. */
 const ringAngle = (pull: number): number => -Math.PI / 2 + pull * 2 * Math.PI;
 
@@ -39,6 +66,7 @@ export class PuttRingLabels {
   private readonly labels: SVGTextElement[] = [];
   private readonly cup: SVGCircleElement;
   private readonly live: SVGTextElement;
+  private readonly plays: SVGTextElement;
   private setup: PuttSetup | null = null;
 
   constructor(parent: SVGSVGElement) {
@@ -51,6 +79,7 @@ export class PuttRingLabels {
     this.cup.setAttribute('r', String(PUTT_CUP_MARK_PX));
     this.group.appendChild(this.cup);
     this.live = this.text('ohg-putt-live');
+    this.plays = this.text('ohg-putt-plays');
     this.setPutt(null);
   }
 
@@ -71,6 +100,7 @@ export class PuttRingLabels {
     PUTT_RING_LABELS.forEach((f, i) => {
       this.labels[i].textContent = String(puttFeet(setup.rangeYd, f));
     });
+    this.plays.textContent = playsLikeText(setup);
   }
 
   /** Follow the ring at anchor (ax, ay) in pad px with the current pull (0..1). */
@@ -92,5 +122,7 @@ export class PuttRingLabels {
     this.live.setAttribute('x', String(ax));
     this.live.setAttribute('y', String(ay));
     this.live.textContent = `${puttFeet(s.rangeYd, pull)} ft`;
+    this.plays.setAttribute('x', String(ax));
+    this.plays.setAttribute('y', String(ay + PUTT_PLAYS_DY_PX));
   }
 }

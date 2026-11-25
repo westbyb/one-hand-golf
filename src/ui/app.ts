@@ -9,7 +9,7 @@ import { attachAim } from '../input/dom';
 import { AimControl, wrapAngle } from '../input/aim';
 import { puttAimText } from '../input/puttaim';
 import type { Hand } from '../input/tuning';
-import { createRenderer, type CameraMode, type Renderer } from '../render';
+import { createRenderer, type CameraMode, type PuttPathView, type Renderer } from '../render';
 import { CLUBS, launchBall, stepBall } from '../sim';
 import { createAudio } from '../audio';
 import { DT, MAX_SHOT_SECONDS } from '../sim/tuning';
@@ -18,7 +18,7 @@ import { aimOffset, formatDistance, formatToPar, scoreName, shortClubName } from
 import { Hud, type MessageText } from './hud';
 import { FixedStep } from './loop';
 import { Menu } from './menu';
-import { GIMME_NOTE, padPutt, puttAimYd } from './putting';
+import { GIMME_NOTE, padPutt, puttAimYd, PuttLine } from './putting';
 import { SwingPad } from './swingpad';
 import * as T from './tuning';
 import './styles.css';
@@ -502,6 +502,8 @@ export class Game {
 
   /** The aim the view is turned to right now (also orients the wind arrow). */
   private viewAim = 0;
+  /** Putting aim line: the predicted roll, re-simulated only when aim, pull or ball change. */
+  private readonly puttLine = new PuttLine();
 
   private render(): void {
     const r = this.round;
@@ -511,6 +513,7 @@ export class Game {
     let clubYd = this.aimLength();
     let showAim = false;
     let focus: BallState | undefined;
+    let puttPath: PuttPathView | undefined;
 
     if (r.phase === 'intro' && this.intro) {
       const { aim, done } = this.introAt(this.phaseTime, this.introFocus.pos);
@@ -521,6 +524,7 @@ export class Game {
     } else if (r.phase === 'aiming' || r.phase === 'swinging') {
       mode = this.mapOn ? 'overview' : this.club.isPutter ? 'putting' : 'aiming';
       showAim = true;
+      if (mode === 'putting' && this.pad.putt) puttPath = this.puttLine.path(r.hole, r.ball, r.lie, this.club, this.pad.putt, aimRad, r.phase === 'swinging' ? this.pad.recognizer.live.backswing : null);
     } else if (r.phase === 'ballMoving') {
       const a = this.stoppedFor >= 0 ? 1 : this.loop.alpha;
       const p = this.prevBall;
@@ -541,7 +545,7 @@ export class Game {
       aimRad = this.shotAim;
     }
     this.viewAim = aimRad;
-    this.renderer.draw({ ball, aimRad, clubYd, mode, time: this.now, showAim, focus });
+    this.renderer.draw({ ball, aimRad, clubYd, mode, time: this.now, showAim, focus, puttPath });
   }
 
   private refreshHud(): void {

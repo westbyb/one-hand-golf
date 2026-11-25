@@ -3,6 +3,7 @@ export { launchBall, targetDistance } from './launch';
 export { stepBall } from './step';
 export { puttDistanceYd, puttPowerFor, puttRangeYd, puttSetup } from './putt';
 export type { PuttSetup } from './putt';
+export { PuttPredictor, NO_SPREAD } from './predict';
 export { simulateShot, takeShot, cloneBall } from './shot';
 export type { PathPoint, ShotResult, SimulateOptions } from './shot';
 export { surfaceAt, greenSlopeAt } from './terrain';
