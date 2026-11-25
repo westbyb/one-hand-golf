@@ -1,5 +1,4 @@
-// HUD over the canvas (DESIGN 4.2): display-only info strip and messages up top; aim strip,
-// club stepper, map toggle, menu button and the tap catcher in the thumb zone; the menu sheet.
+// HUD over the canvas (DESIGN 4.2): display-only info strip and messages up top; club stepper, map toggle, menu button and the tap catcher in the thumb zone; the menu sheet.
 import { el, button, setText, show, type Placer } from './dom';
 
 export interface HudActions {
@@ -29,11 +28,9 @@ export interface MessageText {
 
 export class Hud {
   readonly root: HTMLDivElement;
-  readonly aimStrip: HTMLDivElement;
   private readonly info: Record<keyof Omit<InfoText, 'windArrowRad'>, HTMLSpanElement>;
   private readonly arrow: HTMLSpanElement;
   private lastArrow = NaN;
-  private readonly aimLabel: HTMLSpanElement;
   private readonly clubName: HTMLDivElement;
   private readonly clubCarry: HTMLDivElement;
   private readonly mapBtn: HTMLButtonElement;
@@ -73,10 +70,6 @@ export class Hud {
     show(this.message, false);
 
     // Thumb zone controls.
-    this.aimStrip = placer.place(el('div', 'ohg-aim ohg-panel', root), 'aimStrip');
-    el('span', 'ohg-aim-end', this.aimStrip, '‹');
-    this.aimLabel = el('span', 'ohg-aim-label', this.aimStrip);
-    el('span', 'ohg-aim-end', this.aimStrip, '›');
     const minus = placer.place(button('ohg-club-btn', root, '−', a.clubShorter), 'clubMinus');
     minus.setAttribute('aria-label', 'Shorter club');
     const label = placer.place(el('div', 'ohg-club ohg-panel', root), 'clubLabel');
@@ -89,7 +82,7 @@ export class Hud {
     menu.setAttribute('aria-label', 'Menu');
     this.viewBtn = placer.place(button('ohg-view-btn', root, 'Low', a.toggleView), 'viewButton');
     this.viewBtn.setAttribute('aria-label', 'Player level camera');
-    this.aimingOnly = [this.aimStrip, minus, label, plus, this.mapBtn, menu, this.viewBtn];
+    this.aimingOnly = [minus, label, plus, this.mapBtn, menu, this.viewBtn];
 
     // Tap catcher: the whole thumb zone while something can be skipped or dismissed.
     this.catcher = placer.place(el('div', 'ohg-catcher', root), 'tapCatcher');
@@ -109,10 +102,6 @@ export class Hud {
       this.lastArrow = t.windArrowRad;
       this.arrow.style.transform = `rotate(${t.windArrowRad}rad)`;
     }
-  }
-
-  setAim(label: string): void {
-    setText(this.aimLabel, label);
   }
 
   setClub(name: string, carry: string): void {

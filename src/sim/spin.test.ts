@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createRng } from '../core/rng';
 import { Surface } from '../core/types';
 import type { BallState, Vec2 } from '../core/types';
-import { swipeSpin } from '../input/spin';
-import { SPIN_SWIPE_FULL_PX } from '../input/tuning';
+import { strokeSpin, swipeSpin } from '../input/spin';
+import { SPIN_PER_SWIPE_MAX, SPIN_SWIPE_FULL_PX } from '../input/tuning';
 import { getClub } from './clubs';
 import { launchBall } from './launch';
 import { simulateShot } from './shot';
@@ -66,8 +66,29 @@ describe('spin added after the strike', () => {
     expect(b.addedSpin).toBeUndefined();
   });
 
-  it('a swipe up the screen is topspin, sideways is side spin, one full swipe is full spin', () => {
+  it('a swipe up the screen is topspin, sideways is side spin, SPIN_SWIPE_FULL_PX of swiping is full spin', () => {
     expect(swipeSpin(0, -SPIN_SWIPE_FULL_PX)).toEqual({ x: 0, y: 1 });
     expect(swipeSpin(SPIN_SWIPE_FULL_PX / 2, SPIN_SWIPE_FULL_PX / 4)).toEqual({ x: 0.5, y: -0.25 });
+  });
+
+  it('one swipe adds at most SPIN_PER_SWIPE_MAX per axis; full spin takes several swipes', () => {
+    const b = launch();
+    for (let swipe = 0; swipe < 2; swipe++) {
+      let stroke: Vec2 = { x: 0, y: 0 };
+      for (let i = 0; i < 20; i++) {
+        const d = strokeSpin(stroke, swipeSpin(0, -50));
+        stroke = { x: stroke.x + d.x, y: stroke.y + d.y };
+        addSpin(b, d);
+      }
+      expect(stroke.y).toBeCloseTo(SPIN_PER_SWIPE_MAX);
+    }
+    expect(b.addedSpin?.y).toBeCloseTo(2 * SPIN_PER_SWIPE_MAX);
+    expect(SPIN_PER_SWIPE_MAX).toBeLessThan(1);
+  });
+
+  it('a swipe can take back what it added and go the other way, still within the cap', () => {
+    expect(strokeSpin({ x: 0.25, y: 0 }, { x: -0.4, y: 0 }, 0.25)).toEqual({ x: -0.4, y: 0 });
+    expect(strokeSpin({ x: -0.2, y: 0.1 }, { x: -0.3, y: 0.05 }, 0.25).x).toBeCloseTo(-0.05);
+    expect(strokeSpin({ x: -0.2, y: 0.1 }, { x: -0.3, y: 0.05 }, 0.25).y).toBeCloseTo(0.05);
   });
 });
