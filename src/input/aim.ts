@@ -2,6 +2,7 @@
 // Drag sideways to rotate the aim; a tap on either end nudges it by one step.
 // Aim is radians, 0 = +x axis, clockwise positive on screen (+y down), wrapped to [-pi, pi).
 
+import { puttDragScale, puttNudgeDeg } from './puttaim';
 import { AIM_TUNING, type AimTuning } from './tuning';
 
 const DEG = Math.PI / 180;
@@ -22,6 +23,9 @@ export class AimControl {
   widthPx: number; // strip width in CSS px, used to find the nudge ends
   readonly tuning: AimTuning;
 
+  /** Putter mode: distance to the cup and cup width in yards, or null for other clubs. */
+  putt: { distYd: number; cupWidthYd: number } | null = null;
+
   private pointerId: number | null = null;
   private startX = 0;
   private startAim = 0;
@@ -37,6 +41,11 @@ export class AimControl {
   set(aimRad: number): void {
     this.aimRad = wrapAngle(aimRad);
     this.pointerId = null;
+  }
+
+  /** Scale drag and nudge to the cup's distance (putter), or null to restore the normal values. */
+  setPutt(distYd: number | null, cupWidthYd = 0): void {
+    this.putt = distYd === null ? null : { distYd, cupWidthYd };
   }
 
   get active(): boolean {
@@ -56,7 +65,10 @@ export class AimControl {
     if (id !== this.pointerId) return this.aimRad;
     const dx = x - this.startX;
     if (!this.dragging && Math.abs(dx) >= this.tuning.tapSlopPx) this.dragging = true;
-    if (this.dragging) this.aimRad = wrapAngle(this.startAim + dragToRadians(dx, this.tuning));
+    if (this.dragging) {
+      const k = this.putt ? puttDragScale(this.putt.distYd, this.putt.cupWidthYd, this.tuning) : 1;
+      this.aimRad = wrapAngle(this.startAim + k * dragToRadians(dx, this.tuning));
+    }
     return this.aimRad;
   }
 
@@ -78,8 +90,9 @@ export class AimControl {
 
   private tap(x: number): void {
     const T = this.tuning;
+    const nudge = this.putt ? puttNudgeDeg(this.putt.distYd, this.putt.cupWidthYd, T) : T.nudgeDeg;
     const zone = Math.min(T.endZonePx, this.widthPx / 2);
-    if (x <= zone) this.aimRad = wrapAngle(this.aimRad - T.nudgeDeg * DEG);
-    else if (x >= this.widthPx - zone) this.aimRad = wrapAngle(this.aimRad + T.nudgeDeg * DEG);
+    if (x <= zone) this.aimRad = wrapAngle(this.aimRad - nudge * DEG);
+    else if (x >= this.widthPx - zone) this.aimRad = wrapAngle(this.aimRad + nudge * DEG);
   }
 }

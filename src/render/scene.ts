@@ -6,6 +6,7 @@ import { hash2, holeSeed } from './noise';
 import { makeCanvas, tracePoly, SUN_X, SUN_Y } from './bake';
 import type { Camera } from './camera';
 import * as P from './palette';
+import { CUP_RADIUS_MUL, REAL_CUP_RADIUS_YD } from '../sim/tuning';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -174,20 +175,97 @@ export function drawSlopeMarks(ctx: Ctx, data: SceneData, time: number, zoom = 1
 const tmpA: Vec2 = { x: 0, y: 0 };
 const tmpB: Vec2 = { x: 0, y: 0 };
 
-function ballRadiusPx(cam: Camera, z: number): number {
-  const base = Math.min(P.BALL_MAX_PX, Math.max(P.BALL_MIN_PX, P.BALL_RADIUS_YD * cam.pose.zoom));
+function smoothstep(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Radius (yd) inside which the sim drops a slow ball; mirrors the test in sim/step.ts. */
+export function captureRadiusYd(cupRadius: number): number {
+  return Math.max(cupRadius, REAL_CUP_RADIUS_YD * CUP_RADIUS_MUL);
+}
+
+/** Drawn cup radius in CSS px: the true capture size, but never below CUP_MIN_PX. */
+export function cupDrawRadiusPx(zoom: number, captureYd: number): number {
+  return Math.max(P.CUP_MIN_PX, captureYd * zoom);
+}
+
+/** Locator strength 0..1: full while the cup is held well above its true size, gone once true size reaches the minimum. */
+export function cupLocatorWeight(zoom: number, captureYd: number): number {
+  return 1 - smoothstep(P.CUP_LOCATOR_FADE_FROM, 1, (captureYd * zoom) / P.CUP_MIN_PX);
+}
+
+/** Pin (pole and flag) alpha target: tended (0) when the ball is near the cup in the putting view, else 1. */
+export function pinTendTarget(distYd: number, putting: boolean): number {
+  return putting ? smoothstep(P.PIN_TEND_NEAR_YD, P.PIN_TEND_FAR_YD, distYd) : 1;
+}
+
+/** Moves cur toward target by at most perS * dt. */
+export function approach(cur: number, target: number, dt: number, perS: number): number {
+  const step = perS * dt;
+  return target > cur ? Math.min(target, cur + step) : Math.max(target, cur - step);
+}
+
+/** Ball radius in CSS px: exaggerated from afar, easing to true size (true proportion to the cup) close up. */
+export function ballRadiusPxFor(zoom: number, z: number): number {
+  const far = Math.min(P.BALL_MAX_PX, Math.max(P.BALL_MIN_PX, P.BALL_RADIUS_YD * zoom));
+  const near = Math.max(P.BALL_MIN_PX, P.BALL_TRUE_RADIUS_YD * zoom);
+  const base = far + (near - far) * smoothstep(P.BALL_TRUE_FROM_ZOOM, P.BALL_TRUE_FULL_ZOOM, zoom);
   return base * (1 + Math.max(0, z) * P.BALL_GROW_PER_YD);
 }
 
+function ballRadiusPx(cam: Camera, z: number): number {
+  return ballRadiusPxFor(cam.pose.zoom, z);
+}
+
+/**
+ * Renderer-only state for the cup: the holing drop, the eased pin and locator alphas. Updated once
+ * a frame by drawCup (call it before the ball); drawBall, drawBallShadow and drawPin read it.
+ */
+const fx = {
+  prevPhase: '' as BallState['phase'] | '',
+  fromX: 0, // where the drop starts (ball's last free position)
+  fromY: 0,
+  start: -Infinity, // time the ball was holed
+  now: 0, // time of the current frame
+  lastT: NaN,
+  pinA: 1,
+  locA: 0,
+  cupX: 0,
+  cupY: 0,
+};
+
+/** Drop progress 0..1 once holed (1 = finished, ball hidden). */
+function dropProgress(): number {
+  return Math.min(1, Math.max(0, (fx.now - fx.start) / P.HOLE_DROP_S));
+}
+
+/** World position of the ball during the drop: slides from its last free spot to the cup centre. */
+function dropPos(p: number, out: Vec2): Vec2 {
+  const e = 1 - (1 - p) * (1 - p);
+  out.x = fx.fromX + (fx.cupX - fx.fromX) * e;
+  out.y = fx.fromY + (fx.cupY - fx.fromY) * e;
+  return out;
+}
+
+const tmpC: Vec2 = { x: 0, y: 0 };
+
 /** Ball shadow: offset along the sun's shadow direction by height, fading as it rises. */
 export function drawBallShadow(ctx: Ctx, cam: Camera, ball: BallState): void {
-  if (ball.phase === 'holed') return;
+  let pos = ball.pos;
+  let fade = 1;
+  if (ball.phase === 'holed') {
+    const p = dropProgress();
+    if (p >= 1) return;
+    pos = dropPos(p, tmpC);
+    fade = 1 - p;
+  }
   const z = Math.max(0, ball.z);
-  tmpA.x = ball.pos.x + SUN_X * z * P.BALL_SHADOW_LEN;
-  tmpA.y = ball.pos.y + SUN_Y * z * P.BALL_SHADOW_LEN;
+  tmpA.x = pos.x + SUN_X * z * P.BALL_SHADOW_LEN;
+  tmpA.y = pos.y + SUN_Y * z * P.BALL_SHADOW_LEN;
   const s = cam.worldToScreen(tmpA, tmpB);
   const r = ballRadiusPx(cam, 0);
-  const a = P.BALL_SHADOW_ALPHA / (1 + z / P.BALL_SHADOW_FADE_YD);
+  const a = (fade * P.BALL_SHADOW_ALPHA) / (1 + z / P.BALL_SHADOW_FADE_YD);
   ctx.fillStyle = P.BALL_SHADOW;
   ctx.globalAlpha = a * 0.5;
   ctx.beginPath();
@@ -201,9 +279,15 @@ export function drawBallShadow(ctx: Ctx, cam: Camera, ball: BallState): void {
 }
 
 export function drawBall(ctx: Ctx, cam: Camera, ball: BallState): void {
-  if (ball.phase === 'holed') return;
-  const s = cam.worldToScreen(ball.pos, tmpB);
-  const r = ballRadiusPx(cam, ball.z);
+  let pos = ball.pos;
+  let p = 0;
+  if (ball.phase === 'holed') {
+    p = dropProgress();
+    if (p >= 1) return;
+    pos = dropPos(p, tmpC);
+  }
+  const s = cam.worldToScreen(pos, tmpB);
+  const r = ballRadiusPx(cam, ball.z) * (1 - (1 - P.HOLE_DROP_END_SCALE) * p);
   ctx.beginPath();
   ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
   ctx.fillStyle = P.BALL;
@@ -211,25 +295,117 @@ export function drawBall(ctx: Ctx, cam: Camera, ball: BallState): void {
   ctx.lineWidth = P.BALL_RIM_PX;
   ctx.strokeStyle = P.BALL_RIM;
   ctx.stroke();
+  if (p > 0) {
+    ctx.globalAlpha = P.HOLE_DROP_DARKEN * p;
+    ctx.fillStyle = P.CUP_DEEP;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
 }
 
-/** Cup, pole (drawn screen-up, away from the viewer), its shadow, and a flag leaning with the wind. */
+/** Shadow direction (where shadows fall) in screen space for the camera's rotation. */
+function screenShadowDir(cam: Camera, out: Vec2): Vec2 {
+  const cr = Math.cos(cam.pose.rot);
+  const sr = Math.sin(cam.pose.rot);
+  out.x = SUN_X * cr - SUN_Y * sr;
+  out.y = SUN_X * sr + SUN_Y * cr;
+  return out;
+}
+
+const shDir: Vec2 = { x: 0, y: 0 };
+
+/**
+ * The cup as a hole in the ground (turf rim, lit far wall, soft shadow on the sun side), plus the
+ * breathing locator in the putting view while the cup is held at its minimum size. Call once a
+ * frame before the ball: it also advances the holing drop and the pin and locator fades.
+ */
+export function drawCup(ctx: Ctx, cam: Camera, hole: Hole, ball: BallState, putting: boolean, time: number): void {
+  const gap = time - fx.lastT;
+  const snap = !(gap >= 0 && gap <= 0.5);
+  const dt = snap ? 0 : gap;
+  fx.lastT = time;
+  fx.now = time;
+  fx.cupX = hole.cup.x;
+  fx.cupY = hole.cup.y;
+
+  // Holing drop: remember the last free spot; start the drop on the frame the ball becomes holed.
+  if (ball.phase === 'holed') {
+    if (fx.prevPhase !== 'holed') fx.start = fx.prevPhase === '' || snap ? -Infinity : time;
+  } else {
+    fx.fromX = ball.pos.x;
+    fx.fromY = ball.pos.y;
+  }
+  fx.prevPhase = ball.phase;
+
+  const zoom = cam.pose.zoom;
+  const cap = captureRadiusYd(hole.cupRadius);
+  const holed = ball.phase === 'holed';
+  const dist = holed ? 0 : Math.hypot(ball.pos.x - hole.cup.x, ball.pos.y - hole.cup.y);
+  const pinT = pinTendTarget(dist, putting);
+  const locT = putting && !holed ? cupLocatorWeight(zoom, cap) : 0;
+  fx.pinA = snap ? pinT : approach(fx.pinA, pinT, dt, P.PIN_FADE_PER_S);
+  fx.locA = snap ? locT : approach(fx.locA, locT, dt, P.CUP_LOCATOR_FADE_PER_S);
+
+  const c = cam.worldToScreen(hole.cup, tmpB);
+  const R = cupDrawRadiusPx(zoom, cap);
+  const sh = screenShadowDir(cam, shDir);
+  const TAU = Math.PI * 2;
+
+  // Cut-turf rim just outside the hole.
+  ctx.fillStyle = P.CUP_RIM;
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, R + Math.max(P.CUP_RIM_MIN_PX, R * P.CUP_RIM_FRAC), 0, TAU);
+  ctx.fill();
+  // Lit far wall, then the shadow pushed toward the sun (shadows fall along +sh, the sun is at -sh).
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, R, 0, TAU);
+  ctx.fillStyle = P.CUP_WALL;
+  ctx.fill();
+  ctx.clip();
+  ctx.fillStyle = P.CUP_DEEP;
+  ctx.globalAlpha = P.CUP_SHADE_SOFT_A;
+  ctx.beginPath();
+  ctx.arc(c.x - sh.x * R * P.CUP_SHADE_SOFT_OFFSET, c.y - sh.y * R * P.CUP_SHADE_SOFT_OFFSET, R, 0, TAU);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.arc(c.x - sh.x * R * P.CUP_SHADE_OFFSET, c.y - sh.y * R * P.CUP_SHADE_OFFSET, R, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+
+  // Far-away locator: a soft pale ring breathing slowly around the cup.
+  if (fx.locA > 0.01) {
+    const breath = Math.sin((time * TAU) / P.CUP_LOCATOR_PERIOD_S);
+    const ringR = R * P.CUP_LOCATOR_RING_MUL * (1 + P.CUP_LOCATOR_BREATH * breath);
+    const a = fx.locA * P.CUP_LOCATOR_ALPHA * (0.65 + 0.35 * breath);
+    ctx.strokeStyle = P.CUP_LOCATOR;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, ringR, 0, TAU);
+    ctx.globalAlpha = a * 0.35;
+    ctx.lineWidth = P.CUP_LOCATOR_PX * 3;
+    ctx.stroke();
+    ctx.globalAlpha = a;
+    ctx.lineWidth = P.CUP_LOCATOR_PX;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+
+/**
+ * Pole (drawn screen-up, away from the viewer), its shadow, and a flag leaning with the wind. The
+ * cup itself is drawn by drawCup; near the cup in the putting view the pin fades out (tended).
+ */
 export function drawPin(ctx: Ctx, cam: Camera, hole: Hole, time: number): void {
+  if (fx.pinA <= 0.01) return;
   const c = cam.worldToScreen(hole.cup, tmpB);
   const zoom = cam.pose.zoom;
-  const cupR = Math.max(1.5, hole.cupRadius * zoom);
-  ctx.fillStyle = P.CUP;
-  ctx.beginPath();
-  ctx.arc(c.x, c.y, cupR, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.globalAlpha = fx.pinA;
 
   const L = Math.min(P.POLE_MAX_PX, Math.max(P.POLE_MIN_PX, P.POLE_YD * zoom));
   const rot = cam.pose.rot;
-  const cr = Math.cos(rot);
-  const sr = Math.sin(rot);
   // Pole shadow on the ground, along the sun direction in screen space.
-  const shx = SUN_X * cr - SUN_Y * sr;
-  const shy = SUN_X * sr + SUN_Y * cr;
+  const { x: shx, y: shy } = screenShadowDir(cam, shDir);
   ctx.strokeStyle = P.POLE_SHADOW;
   ctx.lineWidth = P.POLE_PX * 1.4;
   ctx.lineCap = 'round';
@@ -267,6 +443,7 @@ export function drawPin(ctx: Ctx, cam: Camera, hole: Hole, time: number): void {
   ctx.quadraticCurveTo((c.x + tipX) / 2, top + drop + (tipY - top) / 2 + flutter, c.x, top + drop);
   ctx.closePath();
   ctx.fill();
+  ctx.globalAlpha = 1;
 }
 
 /** Aim aid: thin dashed line to the club's full distance and a small landing circle. */
