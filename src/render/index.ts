@@ -6,6 +6,7 @@ import * as P from './palette';
 import {
   buildSceneData, drawAim, drawBall, drawBallShadow, drawCup, drawPin, drawSlopeMarks,
   drawWaterHighlights, makeWaterPattern, type SceneData,
+  drawPuttPath, type PuttPathView, type SlopeMarkRef,
 } from './scene';
 import { GREEN_BAKE_MIN_ZOOM, HOLE_FADE_S, MAX_DPR } from './tuning';
 
@@ -21,7 +22,9 @@ export interface RenderView {
   showAim?: boolean; // default: true when aiming or putting
   snap?: boolean; // jump the camera instead of easing this frame
   focus?: BallState; // camera follows this instead of the ball (hole intro fly-over)
+  puttPath?: PuttPathView; // putting: the predicted roll, drawn instead of the straight aim line
 }
+export type { PuttPathView } from './scene';
 
 export interface Renderer {
   setHole(hole: Hole): void;
@@ -41,6 +44,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   let softSnap = false;
   let fadeLeft = 0; // seconds of new-hole fade-in still to go
   let lastTime = NaN;
+  const markRef: SlopeMarkRef = { from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, zoom: 0 };
   let cssW = 0, cssH = 0, dpr = 1;
 
   function fitCanvas(): void {
@@ -102,7 +106,14 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     layer(baked.ground);
     if (camera.pose.zoom >= GREEN_BAKE_MIN_ZOOM) layer(baked.green);
     drawWaterHighlights(ctx, scene, pattern, view.time);
-    if (view.mode === 'putting') drawSlopeMarks(ctx, scene, view.time, camera.pose.zoom);
+    if (view.ball.phase !== 'roll' && view.ball.phase !== 'flight') {
+      // Marks thin and clear for the putt at hand, and hold still while it rolls.
+      markRef.from.x = view.ball.pos.x;
+      markRef.from.y = view.ball.pos.y;
+      markRef.zoom = camera.pose.zoom;
+    }
+    markRef.to = hole.cup;
+    if (view.mode === 'putting') drawSlopeMarks(ctx, scene, view.time, camera.pose.zoom, markRef);
 
     // Screen layers (CSS px).
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -116,7 +127,10 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     drawPin(ctx, camera, hole, view.time);
     if (high) drawBall(ctx, camera, view.ball);
     const showAim = view.showAim ?? (view.mode === 'aiming' || view.mode === 'putting');
-    if (showAim && view.ball.phase !== 'holed') drawAim(ctx, camera, view.ball, view.aimRad, view.clubYd);
+    if (showAim && view.ball.phase !== 'holed') {
+      if (view.mode === 'putting' && view.puttPath) drawPuttPath(ctx, camera, view.puttPath);
+      else drawAim(ctx, camera, view.ball, view.aimRad, view.clubYd);
+    }
     if (fadeLeft > 0) {
       // New hole fading in from the backdrop.
       ctx.setTransform(1, 0, 0, 1, 0, 0);
