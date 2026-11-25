@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BallState } from '../core/types';
 import { Camera, fitZoom, puttZoom } from './camera';
 import {
-  AIM_TOP_MARGIN, BALL_ANCHOR_Y, PUTT_BOTTOM_MARGIN, PUTT_CUP_Y, PUTT_MAX_FIT_YD, PUTT_MIN_FIT_YD,
+  AIM_TOP_MARGIN, BALL_ANCHOR_Y, PLAYER_HORIZON_Y, PUTT_BOTTOM_MARGIN, PUTT_CUP_Y, PUTT_MAX_FIT_YD, PUTT_MIN_FIT_YD,
   PUTT_RESULT_HOLD_S, PUTT_SIDE_MARGIN,
 } from './tuning';
 
@@ -194,5 +194,96 @@ describe('Camera', () => {
       expect(s.y).toBeGreaterThanOrEqual(-1e-6);
       expect(s.y).toBeLessThanOrEqual(844 + 1e-6);
     }
+  });
+});
+
+describe('Camera player view', () => {
+  function playerCamera(aimRad: number, mode: 'aiming' | 'putting' | 'flight' = 'aiming', at = ball(100, 300)): Camera {
+    const cam = new Camera();
+    cam.setViewport(390, 844);
+    cam.view = 'player';
+    cam.follow(mode, at, aimRad, 160, { x: 100 + Math.cos(aimRad) * 10, y: 300 + Math.sin(aimRad) * 10 });
+    cam.snap();
+    return cam;
+  }
+
+  it('stands behind the ball: ball at the anchor, horizon above, the aim straight ahead and up the screen', () => {
+    for (const aim of [0, 0.7, -2.1, Math.PI]) {
+      const cam = playerCamera(aim);
+      expect(cam.perspective).toBe(true);
+      const b = cam.worldToScreen({ x: 100, y: 300 });
+      expect(b.x).toBeCloseTo(390 / 2, 6);
+      expect(b.y).toBeCloseTo(844 * BALL_ANCHOR_Y, 6);
+      let lastY = b.y;
+      for (const d of [20, 80, 200]) {
+        const s = cam.worldToScreen({ x: 100 + Math.cos(aim) * d, y: 300 + Math.sin(aim) * d });
+        expect(s.x).toBeCloseTo(b.x, 6);
+        expect(s.y).toBeLessThan(lastY);
+        expect(s.y).toBeGreaterThan(844 * PLAYER_HORIZON_Y);
+        lastY = s.y;
+      }
+      // Right of the aim is right on screen.
+      const right = cam.worldToScreen({ x: 100 - Math.sin(aim) * 5, y: 300 + Math.cos(aim) * 5 });
+      expect(right.x).toBeGreaterThan(b.x);
+      // Height lifts a point up the screen.
+      expect(cam.worldToScreen({ x: 100, y: 300 }, undefined, 3).y).toBeLessThan(b.y);
+    }
+  });
+
+  it('round-trips ground points below the horizon', () => {
+    const cam = playerCamera(0.4);
+    for (const p of [{ x: 130, y: 320 }, { x: 250, y: 380 }, { x: 102, y: 299 }]) {
+      const back = cam.screenToWorld(cam.worldToScreen(p));
+      expect(back.x).toBeCloseTo(p.x, 6);
+      expect(back.y).toBeCloseTo(p.y, 6);
+    }
+  });
+
+  it('far things are smaller and flatter', () => {
+    const cam = playerCamera(0, 'putting');
+    const near = { x: 100, y: 300 };
+    const far = { x: 250, y: 300 };
+    expect(cam.scaleAt(far)).toBeLessThan(cam.scaleAt(near));
+    expect(cam.squashAt(far)).toBeLessThan(cam.squashAt(near));
+    expect(cam.squashAt(near)).toBeLessThanOrEqual(1);
+  });
+
+  it('a ground strip transform matches the projection along its row', () => {
+    const cam = playerCamera(1.1);
+    const m: number[] = [];
+    for (const y of [200, 420, 700]) {
+      cam.stripMatrix(y, 2, m);
+      for (const sx of [10, 195, 380]) {
+        const p = cam.screenToWorld({ x: sx, y });
+        const dx = (m[0] * p.x + m[2] * p.y + m[4]) / 2;
+        const dy = (m[1] * p.x + m[3] * p.y + m[5]) / 2;
+        expect(dx).toBeCloseTo(sx, 6);
+        expect(dy).toBeCloseTo(y, 6);
+      }
+    }
+  });
+
+  it('putting stands closer and lower than aiming; flight keeps the ball on its row as it climbs', () => {
+    const aim = playerCamera(0, 'aiming');
+    const putt = playerCamera(0, 'putting');
+    expect(putt.target.back).toBeLessThan(aim.target.back);
+    expect(putt.target.eyeH).toBeLessThan(aim.target.eyeH);
+    const high = ball(100, 300);
+    high.z = 25;
+    high.phase = 'flight';
+    const fly = playerCamera(0, 'flight', high);
+    expect(fly.worldToScreen(high.pos, undefined, high.z).y).toBeCloseTo(844 * BALL_ANCHOR_Y, 6);
+  });
+
+  it('the map stays top-down, and switching views jumps instead of easing', () => {
+    const cam = playerCamera(0);
+    cam.setOverview([{ x: 0, y: 0 }, { x: 100, y: 400 }], -Math.PI / 2);
+    cam.follow('overview', ball(100, 300), 0, 160, { x: 0, y: 0 });
+    expect(cam.perspective).toBe(false);
+    cam.update(1 / 60);
+    expect(cam.pose.zoom).toBeCloseTo(cam.target.zoom, 9);
+    cam.view = 'top';
+    cam.follow('aiming', ball(100, 300), 0, 160, { x: 0, y: 0 });
+    expect(cam.perspective).toBe(false);
   });
 });

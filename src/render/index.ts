@@ -8,10 +8,11 @@ import {
   drawWaterHighlights, makeWaterPattern, type SceneData,
   drawPuttPath, type PuttPathView, type SlopeMarkRef,
 } from './scene';
-import { GREEN_BAKE_MIN_ZOOM, HOLE_FADE_S, MAX_DPR } from './tuning';
+import { drawPlayerScene } from './player';
+import { GREEN_BAKE_MIN_ZOOM, HOLE_FADE_S, MAX_DPR, VIEW_SWITCH_FADE_S } from './tuning';
 
 export { Camera, fitZoom, puttZoom, rotationForAim } from './camera';
-export type { CameraMode, CameraPose } from './camera';
+export type { CameraMode, CameraPose, CameraView } from './camera';
 
 export interface RenderView {
   ball: BallState;
@@ -42,7 +43,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   let scene: SceneData | null = null;
   let needSnap = true;
   let softSnap = false;
-  let fadeLeft = 0; // seconds of new-hole fade-in still to go
+  let fadeLeft = 0; // seconds of new-hole (or view switch) fade-in still to go
+  let lastPersp = false; // the camera was in the player view last frame
   let lastTime = NaN;
   const markRef: SlopeMarkRef = { from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, zoom: 0 };
   let cssW = 0, cssH = 0, dpr = 1;
@@ -98,34 +100,44 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     } else {
       camera.update(dt);
     }
+    if (camera.perspective !== lastPersp) {
+      // Top and player views switched: a short dip through the backdrop instead of a hard cut.
+      if (Number.isFinite(dt) && dt > 0) fadeLeft = Math.max(fadeLeft, VIEW_SWITCH_FADE_S);
+      lastPersp = camera.perspective;
+    }
 
-    // World layers (yards).
-    camera.matrix(dpr, m);
-    ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
-    ctx.imageSmoothingEnabled = true;
-    layer(baked.ground);
-    if (camera.pose.zoom >= GREEN_BAKE_MIN_ZOOM) layer(baked.green);
-    drawWaterHighlights(ctx, scene, pattern, view.time);
     if (view.ball.phase !== 'roll' && view.ball.phase !== 'flight') {
       // Marks thin and clear for the putt at hand, and hold still while it rolls.
       markRef.from.x = view.ball.pos.x;
       markRef.from.y = view.ball.pos.y;
-      markRef.zoom = camera.pose.zoom;
+      markRef.zoom = camera.scaleAt(hole.cup);
     }
     markRef.to = hole.cup;
-    if (view.mode === 'putting') drawSlopeMarks(ctx, scene, view.time, camera.pose.zoom, markRef);
+    ctx.imageSmoothingEnabled = true;
 
-    // Screen layers (CSS px).
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const high = view.ball.z > P.BALL_HIGH_YD;
-    drawCup(ctx, camera, hole, view.ball, view.mode === 'putting', view.time);
-    drawBallShadow(ctx, camera, view.ball);
-    if (!high) drawBall(ctx, camera, view.ball);
-    ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
-    layer(baked.canopy);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawPin(ctx, camera, hole, view.time);
-    if (high) drawBall(ctx, camera, view.ball);
+    if (camera.perspective) {
+      drawPlayerScene(ctx, camera, hole, baked, scene, view, dpr, markRef);
+    } else {
+      // World layers (yards).
+      camera.matrix(dpr, m);
+      ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+      layer(baked.ground);
+      if (camera.pose.zoom >= GREEN_BAKE_MIN_ZOOM) layer(baked.green);
+      drawWaterHighlights(ctx, scene, pattern, view.time);
+      if (view.mode === 'putting') drawSlopeMarks(ctx, scene, view.time, camera.pose.zoom, markRef);
+
+      // Screen layers (CSS px).
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const high = view.ball.z > P.BALL_HIGH_YD;
+      drawCup(ctx, camera, hole, view.ball, view.mode === 'putting', view.time);
+      drawBallShadow(ctx, camera, view.ball);
+      if (!high) drawBall(ctx, camera, view.ball);
+      ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+      layer(baked.canopy);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawPin(ctx, camera, hole, view.time);
+      if (high) drawBall(ctx, camera, view.ball);
+    }
     const showAim = view.showAim ?? (view.mode === 'aiming' || view.mode === 'putting');
     if (showAim && view.ball.phase !== 'holed') {
       if (view.mode === 'putting' && view.puttPath) drawPuttPath(ctx, camera, view.puttPath);

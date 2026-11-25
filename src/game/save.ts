@@ -17,9 +17,10 @@ export interface Settings {
   leftHanded: boolean; // mirror the layout
   sound: boolean;
   haptics: boolean;
+  playerView: boolean; // camera: low behind the ball in perspective (true) or bird's eye from above (false)
 }
 
-export const DEFAULT_SETTINGS: Settings = { leftHanded: false, sound: true, haptics: true };
+export const DEFAULT_SETTINGS: Settings = { leftHanded: false, sound: true, haptics: true, playerView: false };
 
 interface Envelope {
   v: number;

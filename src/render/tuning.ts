@@ -32,3 +32,24 @@ export const OVERVIEW_MARGIN = 0.06; // overview border, fraction of the smaller
 export const OVERVIEW_TOP_RESERVE = 0.08; // overview keeps clear of the info strip (fraction of height)
 export const SMOOTH_RATE = 4; // camera easing, 1/seconds (higher is snappier)
 export const SMOOTH_RATE_FLIGHT = 6; // easing while following the ball
+
+// ---- Player-level camera (the Low view: behind the ball, in perspective; the map stays top-down) ----
+export const PLAYER_HORIZON_Y = 0.15; // horizon sits this far down the screen (fraction of height), just under the info strip; the ball keeps BALL_ANCHOR_Y
+export const PLAYER_AIM_BACK_PER_YD = 0.12; // aiming and flight: the eye stands this many yards behind the ball per yard of club distance (keeps the landing area the same height up the screen for every club)
+export const PLAYER_AIM_BACK_MIN_YD = 6; // aiming: never stands closer behind the ball than this (chips)
+export const PLAYER_AIM_BACK_MAX_YD = 26; // aiming: nor further back than this (driver)
+export const PLAYER_AIM_EYE_PER_BACK = 0.32; // aiming and flight: eye height per yard stood back; lower is closer to the ground but a narrower view
+export const PLAYER_PUTT_BACK_PER_YD = 0.5; // putting: the eye stands this many yards behind the ball per yard of putt
+export const PLAYER_PUTT_BACK_MIN_YD = 2; // putting: never closer behind the ball than this (tap-ins)
+export const PLAYER_PUTT_BACK_MAX_YD = 12; // putting: nor further back than this (long putts)
+export const PLAYER_PUTT_EYE_PER_BACK = 0.35; // putting: eye height per yard stood back (crouched behind the ball reading the line)
+export const PLAYER_NEAR_YD = 0.5; // nothing is drawn closer to the eye than this, yards along the view
+export const PLAYER_FAR_YD = 700; // ground beyond this many yards along the view is left to the haze
+export const PLAYER_STRIP_FRAC = 0.015; // the ground is drawn in strips this tall as a fraction of their distance below the horizon (smaller is smoother but slower)
+export const PLAYER_STRIP_MIN_PX = 1; // thinnest ground strip, CSS px
+export const PLAYER_HAZE_FRAC = 0.22; // distance haze reaches this far from the horizon toward the ball (fraction of that gap)
+export const PLAYER_SQUASH_MIN = 0.15; // the cup, shadows and rings lying on the ground never flatten below this height to width ratio
+export const PLAYER_NEAR_TREE_ALPHA = 0.35; // trees between the eye and the ball are see-through to this alpha so they never hide the shot
+export const PLAYER_TREE_FADE_FROM = 0.6; // trees fade into the haze from this fraction of PLAYER_FAR_YD
+export const PLAYER_TRUNK_FRAC = 0.16; // trunk width as a fraction of the canopy radius
+export const VIEW_SWITCH_FADE_S = 0.25; // switching between the top and player views dips through the backdrop for this many seconds

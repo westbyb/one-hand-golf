@@ -5,13 +5,22 @@ import * as T from './tuning';
 
 export type CameraMode = 'aiming' | 'flight' | 'putting' | 'overview';
 
+/**
+ * Which camera the player picked: 'top' looks straight down (bird's eye); 'player' stands behind the
+ * ball near eye height and looks along the aim in perspective. The map (overview) is always top-down.
+ */
+export type CameraView = 'top' | 'player';
+
 export interface CameraPose {
-  cx: number; // yards, world point shown at the anchor
+  cx: number; // yards, world point shown at the anchor (player view: the ground point the eye looks past, the ball)
   cy: number;
   rot: number; // radians, screen rotation applied to world vectors
-  zoom: number; // CSS px per yard
+  zoom: number; // CSS px per yard (player view: across the screen at the focus point's distance)
   ax: number; // CSS px, screen anchor
   ay: number;
+  back?: number; // yards, player view: eye stands this far behind the focus point
+  eyeH?: number; // yards, player view: eye height above the ground
+  hy?: number; // CSS px, player view: screen row of the horizon
 }
 
 /** Screen rotation that turns world direction aimRad (0 = +x, clockwise) into screen up. */
@@ -56,10 +65,40 @@ function wrapAngle(a: number): number {
   return a - Math.PI;
 }
 
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+/** Player view: how far behind the ball the eye stands (yards) and its height per yard stood back. */
+export function playerEye(mode: CameraMode, clubYd: number, puttYd: number): { back: number; slope: number } {
+  if (mode === 'putting') {
+    return {
+      back: clamp(puttYd * T.PLAYER_PUTT_BACK_PER_YD, T.PLAYER_PUTT_BACK_MIN_YD, T.PLAYER_PUTT_BACK_MAX_YD),
+      slope: T.PLAYER_PUTT_EYE_PER_BACK,
+    };
+  }
+  return {
+    back: clamp(Math.max(clubYd, T.AIM_MIN_FIT_YD) * T.PLAYER_AIM_BACK_PER_YD, T.PLAYER_AIM_BACK_MIN_YD, T.PLAYER_AIM_BACK_MAX_YD),
+    slope: T.PLAYER_AIM_EYE_PER_BACK,
+  };
+}
+
 export class Camera {
-  readonly pose: CameraPose = { cx: 0, cy: 0, rot: 0, zoom: 1, ax: 0, ay: 0 };
-  readonly target: CameraPose = { cx: 0, cy: 0, rot: 0, zoom: 1, ax: 0, ay: 0 };
+  readonly pose: Required<CameraPose> = { cx: 0, cy: 0, rot: 0, zoom: 1, ax: 0, ay: 0, back: 1, eyeH: 1, hy: 0 };
+  readonly target: Required<CameraPose> = { cx: 0, cy: 0, rot: 0, zoom: 1, ax: 0, ay: 0, back: 1, eyeH: 1, hy: 0 };
   mode: CameraMode = 'aiming';
+  /** The camera the player picked; takes effect on the next follow(). */
+  view: CameraView = 'top';
+  private persp = false; // the pose is a player-view (perspective) pose
+  private jump = false; // the projection changed: the next update jumps to the target
+  // Player-view frame, derived from the pose by syncFrame(): forward f, right r, eye e, focal length.
+  private fx = 1;
+  private fy = 0;
+  private rx = 0;
+  private ry = 1;
+  private ex = 0;
+  private ey = 0;
+  private focal = 1; // CSS px
   w = 1; // CSS px viewport
   h = 1;
   private ovRot = 0;
@@ -117,6 +156,15 @@ export class Camera {
     }
     if (mode !== 'putting') this.puttRolling = false;
     this.mode = mode;
+    const persp = this.view === 'player' && mode !== 'overview';
+    if (persp !== this.persp) {
+      this.persp = persp;
+      this.jump = true;
+    }
+    if (persp) {
+      this.followPlayer(mode, ball, aimRad, clubYd, cup, rolling);
+      return;
+    }
     const t = this.target;
     const { w, h } = this;
     if (mode === 'overview') {
@@ -177,10 +225,117 @@ export class Camera {
     }
   }
 
+  /**
+   * Player view target: the eye stands behind the ball looking along the aim, horizon at
+   * PLAYER_HORIZON_Y and the ball at BALL_ANCHOR_Y. In flight the eye rises with the ball so the ball
+   * holds that row while the ground drops away beneath it.
+   */
+  private followPlayer(mode: CameraMode, ball: BallState, aimRad: number, clubYd: number, cup: Vec2, rolling: boolean): void {
+    const t = this.target;
+    const { w, h } = this;
+    const { back, slope } = playerEye(mode, clubYd, Math.hypot(cup.x - ball.pos.x, cup.y - ball.pos.y));
+    const eye0 = back * slope;
+    t.rot = rotationForAim(aimRad);
+    t.cx = ball.pos.x;
+    t.cy = ball.pos.y;
+    t.ax = w / 2;
+    t.ay = T.BALL_ANCHOR_Y * h;
+    t.hy = T.PLAYER_HORIZON_Y * h;
+    t.back = back;
+    t.eyeH = eye0 + (mode === 'flight' ? Math.max(0, ball.z) : 0);
+    t.zoom = (t.ay - t.hy) / eye0;
+    if (mode === 'putting') {
+      // Hold the finished putt's view for a beat, as the top view does.
+      if (rolling) this.puttRolling = true;
+      else if (this.puttRolling) {
+        this.puttRolling = false;
+        this.holdLeft = T.PUTT_RESULT_HOLD_S;
+      }
+    }
+  }
+
+  /** True while the pose is a player-view (perspective) pose. */
+  get perspective(): boolean {
+    return this.persp;
+  }
+
+  /** Recompute the player-view frame from the pose. */
+  private syncFrame(): void {
+    const p = this.pose;
+    this.fx = -Math.sin(p.rot);
+    this.fy = -Math.cos(p.rot);
+    this.rx = Math.cos(p.rot);
+    this.ry = -Math.sin(p.rot);
+    this.ex = p.cx - this.fx * p.back;
+    this.ey = p.cy - this.fy * p.back;
+    this.focal = p.zoom * p.back;
+  }
+
+  /** Player view: yards from the eye to p along the view direction. Top view: 1. */
+  depthAt(p: Vec2): number {
+    if (!this.persp) return 1;
+    return (p.x - this.ex) * this.fx + (p.y - this.ey) * this.fy;
+  }
+
+  /** CSS px per yard at ground point p (across the screen, and up for things standing there). */
+  scaleAt(p: Vec2): number {
+    if (!this.persp) return this.pose.zoom;
+    return this.focal / Math.max(T.PLAYER_NEAR_YD, this.depthAt(p));
+  }
+
+  /** How flat a round thing lying on the ground at p looks: screen height over width (1 from above). */
+  squashAt(p: Vec2): number {
+    if (!this.persp) return 1;
+    return clamp(this.pose.eyeH / Math.max(T.PLAYER_NEAR_YD, this.depthAt(p)), T.PLAYER_SQUASH_MIN, 1);
+  }
+
+  /** Player view: screen row of the horizon, CSS px. */
+  get horizonY(): number {
+    return this.pose.hy;
+  }
+
+  /** Player view: yards along the view to the ground seen at screen row y (Infinity at or above the horizon). */
+  depthForRow(y: number): number {
+    const dy = y - this.pose.hy;
+    return dy > 0 ? (this.focal * this.pose.eyeH) / dy : Infinity;
+  }
+
+  /** Player view: screen row where ground depth yards along the view is seen. */
+  rowForDepth(depth: number): number {
+    return this.pose.hy + (this.focal * this.pose.eyeH) / Math.max(T.PLAYER_NEAR_YD, depth);
+  }
+
+  /**
+   * Player view: canvas transform (a, b, c, d, e, f, scaled by dpr) that draws world-yard ground
+   * correctly along screen row ym, so a thin strip around ym can be drawn with an affine map.
+   * ym must be below the horizon. Writes into out.
+   */
+  stripMatrix(ym: number, dpr: number, out: number[]): number[] {
+    const fz = this.depthForRow(ym);
+    const kx = this.focal / fz;
+    const ky = -(this.focal * this.pose.eyeH) / (fz * fz);
+    const er = this.ex * this.rx + this.ey * this.ry;
+    const ef = this.ex * this.fx + this.ey * this.fy;
+    out[0] = kx * this.rx * dpr;
+    out[1] = ky * this.fx * dpr;
+    out[2] = kx * this.ry * dpr;
+    out[3] = ky * this.fy * dpr;
+    out[4] = (this.pose.ax - kx * er) * dpr;
+    out[5] = (ym - ky * (ef + fz)) * dpr;
+    return out;
+  }
+
   /** Ease the pose toward the target. */
   update(dt: number): void {
     dt = Math.max(0, dt);
     this.holdLeft = Math.max(0, this.holdLeft - dt);
+    if (this.jump) {
+      // A new projection: easing between top-down and perspective poses means nothing.
+      this.jump = false;
+      Object.assign(this.pose, this.target);
+      this.syncFrame();
+      return;
+    }
     const rate = this.mode === 'flight' ? T.SMOOTH_RATE_FLIGHT
       : this.mode === 'putting' && this.puttRolling ? T.SMOOTH_RATE_PUTT_ROLL : T.SMOOTH_RATE;
     const k = 1 - Math.exp(-dt * rate);
@@ -193,16 +348,31 @@ export class Camera {
     p.ay += (t.ay - p.ay) * k;
     p.rot = wrapAngle(p.rot + wrapAngle(t.rot - p.rot) * k);
     p.zoom = p.zoom * Math.pow(t.zoom / p.zoom, kz);
+    p.back += (t.back - p.back) * k;
+    p.eyeH += (t.eyeH - p.eyeH) * k;
+    p.hy += (t.hy - p.hy) * k;
+    this.syncFrame();
   }
 
   /** Jump straight to the target (new hole, first frame). keepZoom leaves the zoom to ease in. */
   snap(keepZoom = false): void {
     const z = this.pose.zoom;
     Object.assign(this.pose, this.target);
-    if (keepZoom) this.pose.zoom = z;
+    if (keepZoom && !this.jump) this.pose.zoom = z;
+    this.jump = false;
+    this.syncFrame();
   }
 
-  worldToScreen(p: Vec2, out: Vec2 = { x: 0, y: 0 }): Vec2 {
+  /** Screen point of world point p; z (yards above the ground) only lifts it in the player view. */
+  worldToScreen(p: Vec2, out: Vec2 = { x: 0, y: 0 }, z = 0): Vec2 {
+    if (this.persp) {
+      const dx = p.x - this.ex;
+      const dy = p.y - this.ey;
+      const k = this.focal / Math.max(T.PLAYER_NEAR_YD, dx * this.fx + dy * this.fy);
+      out.x = this.pose.ax + k * (dx * this.rx + dy * this.ry);
+      out.y = this.pose.hy + k * (this.pose.eyeH - z);
+      return out;
+    }
     const { cx, cy, rot, zoom, ax, ay } = this.pose;
     const c = Math.cos(rot);
     const s = Math.sin(rot);
@@ -213,7 +383,15 @@ export class Camera {
     return out;
   }
 
+  /** Ground point seen at screen point p (player view: rows at or above the horizon give PLAYER_FAR_YD away). */
   screenToWorld(p: Vec2, out: Vec2 = { x: 0, y: 0 }): Vec2 {
+    if (this.persp) {
+      const fz = Math.min(T.PLAYER_FAR_YD, this.depthForRow(p.y));
+      const lx = ((p.x - this.pose.ax) * fz) / this.focal;
+      out.x = this.ex + this.fx * fz + this.rx * lx;
+      out.y = this.ey + this.fy * fz + this.ry * lx;
+      return out;
+    }
     const { cx, cy, rot, zoom, ax, ay } = this.pose;
     const c = Math.cos(rot);
     const s = Math.sin(rot);
