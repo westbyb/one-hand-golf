@@ -105,7 +105,8 @@ angle gives only a small push or pull.
 touches the ground, a swipe on the pad adds spin in the swipe's direction. Up is topspin (more
 run), down is backspin (the ball checks, and full backspin on a green spins it back), sideways is
 side spin (the rest of the flight curves that way and the first bounce kicks that way). The more
-you swipe the more spin, and swiping back takes it off; each axis tops out at full. A ball with a
+you swipe the more spin, and swiping back takes it off; one swipe adds at most a quarter of full spin, so
+a touch is easy and more takes several swipes; each axis tops out at full. A ball with a
 dot in the middle of the pad shows the spin. How much bites depends on the surface it lands on
 (green most, sand least). Code: `sim/spin.ts`, `input/spin.ts`, `ui/spinpad.ts`.
 

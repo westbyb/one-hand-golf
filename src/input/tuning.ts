@@ -106,4 +106,5 @@ export const AIM_TUNING: AimTuning = {
 };
 
 // Spin swiped on after the strike (input/spin.ts).
-export const SPIN_SWIPE_FULL_PX = 140; // CSS px of swipe for full spin on one axis (up topspin, down backspin, sideways side spin)
+export const SPIN_SWIPE_FULL_PX = 480; // CSS px of swiping for full spin on one axis (up topspin, down backspin, sideways side spin)
+export const SPIN_PER_SWIPE_MAX = 0.25; // most spin one swipe can add or take off per axis; more takes more swipes
