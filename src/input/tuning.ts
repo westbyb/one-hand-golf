@@ -14,13 +14,14 @@ export interface SwingTuning {
   flickMinSpeed: number;
   flickFullSpeed: number;
   puttFlickMinSpeed: number;
-  puttFlickFullSpeed: number;
   tempoMin: number;
   tempoCurve: number;
   deadZoneDeg: number;
   fullShapeDeg: number;
   angleMinTravelPx: number;
   handBiasDeg: Record<Hand, number>;
+  puttDeadZoneDeg: number;
+  puttFullPushDeg: number;
   puttPushMaxDeg: number;
 }
 
@@ -34,9 +35,8 @@ export const SWING_TUNING: SwingTuning = {
   maxGapMs: 32, // a gap between samples longer than this is a pause, counted as this long
   flickMinSpeed: 250, // upward speed that arms a flick; tempo is at its minimum here
   flickFullSpeed: 900, // upward speed at or above which tempo is a perfect 1.0
-  puttFlickMinSpeed: 150, // putt mode: upward speed that arms a stroke
-  puttFlickFullSpeed: 450, // putt mode: upward speed for full tempo (putts are gentler strokes)
-  tempoMin: 0.8, // tempo multiplier for the laziest flick that still fires
+  puttFlickMinSpeed: 150, // putt mode: upward speed that arms a stroke; any faster flick rolls the same (putts have no tempo: the pull alone sets the length)
+  tempoMin: 0.8, // full swings: tempo multiplier for the laziest flick that still fires
   tempoCurve: 0.6, // exponent on the 0..1 speed fraction; below 1 rewards a moderate flick early
   deadZoneDeg: 5, // flick angles (after hand bias) inside this count as dead straight
   fullShapeDeg: 35, // flick angle (after hand bias) that gives full shape of 1
@@ -45,7 +45,12 @@ export const SWING_TUNING: SwingTuning = {
     right: -4, // a right thumb arcs up and to the left; this much leftward drift reads as straight
     left: 4, // mirror of the right hand
   },
-  puttPushMaxDeg: 2, // putt mode: push or pull at a full-shape angle, in degrees off the aim line
+  // Putt push: flick angle (after hand bias) inside puttDeadZoneDeg starts the putt dead on line;
+  // from there to puttFullPushDeg the push grows linearly to puttPushMaxDeg. 0.6 degrees is about
+  // 0.05 yd sideways at 15 ft, inside the 0.09 yd cup, so even a badly crooked flick holds the line from 15 ft.
+  puttDeadZoneDeg: 10, // putt mode: flick angles (after hand bias) inside this push the putt not at all
+  puttFullPushDeg: 40, // putt mode: flick angle (after hand bias) that gives the full push
+  puttPushMaxDeg: 0.6, // putt mode: push or pull at puttFullPushDeg and beyond, in degrees off the aim line
 };
 
 export interface AimTuning {

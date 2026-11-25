@@ -191,19 +191,24 @@ export class SwingRecognizer {
   private fire(): SwingEvent {
     const T = this.tuning;
     const power = this.power();
-    const minSpeed = this.putt ? T.puttFlickMinSpeed : T.flickMinSpeed;
-    const fullSpeed = this.putt ? T.puttFlickFullSpeed : T.flickFullSpeed;
-    const f = clamp01((this.peakSpeed - minSpeed) / (fullSpeed - minSpeed));
-    const tempo = T.tempoMin + (1 - T.tempoMin) * Math.pow(f, T.tempoCurve);
-    const amount = shapeFromAngle(this.angle(), T.handBiasDeg[this.hand], T);
+    const bias = T.handBiasDeg[this.hand];
     this.phase = 'fired';
     this.armed = false;
     this.pointerId = null;
-    const result: SwingResult = this.putt
-      ? { power, tempo, shape: 0, push: amount * T.puttPushMaxDeg * DEG }
-      : { power, tempo, shape: amount };
+    // A putt has no tempo: once the flick is fast enough to fire, the pull alone sets the length.
+    if (this.putt) return { type: 'fired', result: { power, tempo: 1, shape: 0, push: pushFromAngle(this.angle(), bias, T) } };
+    const f = clamp01((this.peakSpeed - T.flickMinSpeed) / (T.flickFullSpeed - T.flickMinSpeed));
+    const tempo = T.tempoMin + (1 - T.tempoMin) * Math.pow(f, T.tempoCurve);
+    const result: SwingResult = { power, tempo, shape: shapeFromAngle(this.angle(), bias, T) };
     return { type: 'fired', result };
   }
+}
+
+/** Raw flick angle (radians, positive right) to a putt's push in radians, after bias and the putt dead zone. */
+export function pushFromAngle(angleRad: number, biasDeg: number, T: SwingTuning = SWING_TUNING): number {
+  const a = angleRad / DEG - biasDeg;
+  const mag = clamp01((Math.abs(a) - T.puttDeadZoneDeg) / (T.puttFullPushDeg - T.puttDeadZoneDeg));
+  return mag === 0 ? 0 : Math.sign(a) * mag * T.puttPushMaxDeg * DEG;
 }
 
 /** Raw flick angle (radians, positive right) to -1..1 after bias and dead zone. */

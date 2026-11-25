@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SwingRecognizer, type SwingEvent } from './swing';
+import { SwingRecognizer, pushFromAngle, type SwingEvent } from './swing';
 import { SWING_TUNING } from './tuning';
 
 const DEG = Math.PI / 180;
@@ -228,16 +228,44 @@ describe('SwingRecognizer', () => {
   });
 
   it('putt mode replaces shape with a small push', () => {
+    const T = SWING_TUNING;
     const r = noBias(true);
     const c = backswing(r, 60);
-    const res = fired(flick(r, c, AY + 60, 600, 20));
+    const res = fired(flick(r, c, AY + 60, 600, 25));
     expect(res.power).toBeCloseTo(0.5, 5);
     expect(res.tempo).toBeCloseTo(1, 5);
     expect(res.shape).toBe(0);
-    expect(res.push).toBeCloseTo(0.5 * SWING_TUNING.puttPushMaxDeg * DEG, 5);
+    const want = ((25 - T.puttDeadZoneDeg) / (T.puttFullPushDeg - T.puttDeadZoneDeg)) * T.puttPushMaxDeg * DEG;
+    expect(res.push).toBeCloseTo(want, 5);
     const l = noBias(true);
     const rl = fired(flick(l, backswing(l, 60), AY + 60, 600, -2));
     expect(rl.push).toBe(0);
+  });
+
+  it('putt push limits: a wide dead zone and a tiny maximum', () => {
+    const T = SWING_TUNING;
+    expect(T.puttDeadZoneDeg).toBeGreaterThanOrEqual(8);
+    expect(T.puttPushMaxDeg).toBeLessThanOrEqual(0.75);
+    for (const deg of [-T.puttDeadZoneDeg, -6, 0, 4, T.puttDeadZoneDeg]) expect(pushFromAngle(deg * DEG, 0)).toBe(0);
+    expect(pushFromAngle(15 * DEG, 0)).toBeGreaterThan(0);
+    expect(pushFromAngle(-15 * DEG, 0)).toBeLessThan(0);
+    expect(pushFromAngle(90 * DEG, 0)).toBeCloseTo(T.puttPushMaxDeg * DEG, 9);
+    expect(pushFromAngle(-90 * DEG, 0)).toBeCloseTo(-T.puttPushMaxDeg * DEG, 9);
+    // Even the fullest push misses the line by less than the generator's cup (0.09 yd) at 15 ft.
+    expect(Math.tan(T.puttPushMaxDeg * DEG) * 5).toBeLessThan(0.09 * 0.7);
+    // The hand bias comes off first: a right thumb's natural leftward arc reads as straight.
+    expect(pushFromAngle(T.handBiasDeg.right * DEG, T.handBiasDeg.right)).toBe(0);
+  });
+
+  it('putt flick speed never changes the putt: any flick that fires gives tempo 1', () => {
+    const results = [200, 400, 900, 1500].map((v) => {
+      const r = noBias(true);
+      return fired(flick(r, backswing(r, 72), AY + 72, v, 0));
+    });
+    for (const res of results) {
+      expect(res.tempo).toBe(1);
+      expect(res.power).toBeCloseTo(0.6, 5);
+    }
   });
 
   it('a new touch after firing starts a fresh swing', () => {
