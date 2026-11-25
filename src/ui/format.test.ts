@@ -25,6 +25,15 @@ describe('HUD text', () => {
     expect(swingReadout({ power: 0.3, tempo: 0.8, shape: 0, push: 0.01 }, true)).toBe('30% · Pushed right · soft flick');
   });
 
+  it('reads out a drawn full-shot shape: start line, curve, or both', () => {
+    expect(swingReadout({ power: 1, tempo: 1, shape: 0, push: 0 }, false)).toBe('100% · Straight');
+    expect(swingReadout({ power: 1, tempo: 1, shape: 0, push: -0.03 }, false)).toBe('100% · Pulled left');
+    expect(swingReadout({ power: 1, tempo: 1, shape: 0.7, push: -0.03 }, false)).toBe('100% · Left to right');
+    expect(swingReadout({ power: 1, tempo: 1, shape: -0.7, push: 0.03 }, false)).toBe('100% · Right to left');
+    expect(swingReadout({ power: 1, tempo: 1, shape: 0.7, push: 0.03 }, false)).toBe('100% · Pushed, curves right');
+    expect(swingReadout({ power: 1, tempo: 1, shape: -0.2, push: 0 }, false)).toBe('100% · Slight left');
+  });
+
   it('shortens long club names and shows the aim offset', () => {
     expect(shortClubName(getClub('pw'))).toBe('PW');
     expect(shortClubName(getClub('7i'))).toBe('7 Iron');

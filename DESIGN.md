@@ -81,13 +81,33 @@ What the gesture produces:
 |---|---|---|
 | Power 0..1 | Backswing distance | Predictable and readable: this is the main dial. |
 | Tempo 0.8..1.0 multiplier on power | Flick speed | A lazy flick loses up to 20%. A committed flick gets all of it. |
-| Shape -1..1 | Angle of the flick against straight up | Inside a 5 degree dead zone it is straight. From 5 to 35 degrees it scales to full curve. The ball curves toward the side you flick to. |
+| Shape (curve) -1..1 and start line | The drawn shape of the up-stroke | Draw the flight you want, seen from behind. See below. |
 
-Thumbs naturally move in an arc, so a per-hand bias angle is subtracted before the dead zone. It
-is one tunable number per hand for v1. A calibration screen is future work.
+**Shot shape from the drawn stroke.** The up-stroke, from the bottom of the backswing to the
+release, is read as a ball flight seen from behind: a start line plus one smooth bend. A parabola
+is fitted through the stroke (`src/input/stroke.ts`), so wiggles, S-bends and jitter fall away and
+only the general idea survives. The turn from the fitted start direction to the end direction is
+the curve: inside a 12 degree dead zone there is none, at 60 degrees it is full. The start line is
+the stroke's chord less half the curve used, so the ball finishes roughly where the stroke points:
+inside 5 degrees it flies on the aim line, at 35 degrees it starts 2.5 degrees off it. So a straight
+flick up and to the right is a push, a stroke that starts straight and bends right is a fade from
+the aim line, and one that starts left and bends back is a left-to-right shot that comes back to
+the target. Strokes too short (under 30 px) or too sparse to show a bend read as straight lines.
+The readout names it: Straight, Slight right, Pulled left, Left to right, and so on.
+
+Thumbs naturally move in an arc, so a per-hand bias (one for the start line, one for the bend) is
+subtracted before the dead zones. A calibration screen is future work.
 
 **Putting** uses the same gesture. Power maps to putt distance, there is no curve, and the flick
 angle gives only a small push or pull.
+
+**Spin after the strike** (Golden Tee's "english"): while the ball is in the air, before it first
+touches the ground, a swipe on the pad adds spin in the swipe's direction. Up is topspin (more
+run), down is backspin (the ball checks, and full backspin on a green spins it back), sideways is
+side spin (the rest of the flight curves that way and the first bounce kicks that way). The more
+you swipe the more spin, and swiping back takes it off; each axis tops out at full. A ball with a
+dot in the middle of the pad shows the spin. How much bites depends on the surface it lands on
+(green most, sand least). Code: `sim/spin.ts`, `input/spin.ts`, `ui/spinpad.ts`.
 
 ### 4.4 Everything else
 
@@ -323,7 +343,7 @@ penalty, holed, score card. Only "aiming" accepts input other than skip.
 **In**: everything above, one parkland look, endless/seeded/daily modes, save and resume,
 sound and haptics, installable PWA.
 
-**Out for now**: terrain elevation off the green, backspin and shot types (chip, flop, punch),
+**Out for now**: terrain elevation off the green, shot types (chip, flop, punch),
 multiple course themes, thumb-arc calibration screen, multiplayer, leaderboards, accounts,
 replays, landscape orientation, desktop mouse polish beyond "it works for testing".
 

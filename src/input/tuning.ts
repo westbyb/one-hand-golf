@@ -16,10 +16,17 @@ export interface SwingTuning {
   puttFlickMinSpeed: number;
   tempoMin: number;
   tempoCurve: number;
-  deadZoneDeg: number;
-  fullShapeDeg: number;
+  startDeadZoneDeg: number;
+  startFullDeg: number;
+  startPushMaxDeg: number;
+  curveDeadZoneDeg: number;
+  curveFullDeg: number;
+  curveMinTravelPx: number;
+  strokeMinSamples: number;
+  strokeMaxSamples: number;
   angleMinTravelPx: number;
   handBiasDeg: Record<Hand, number>;
+  curveBiasDeg: Record<Hand, number>;
   puttDeadZoneDeg: number;
   puttFullPushDeg: number;
   puttPushMaxDeg: number;
@@ -38,11 +45,23 @@ export const SWING_TUNING: SwingTuning = {
   puttFlickMinSpeed: 150, // putt mode: upward speed that arms a stroke; any faster flick rolls the same (putts have no tempo: the pull alone sets the length)
   tempoMin: 0.8, // full swings: tempo multiplier for the laziest flick that still fires
   tempoCurve: 0.6, // exponent on the 0..1 speed fraction; below 1 rewards a moderate flick early
-  deadZoneDeg: 5, // flick angles (after hand bias) inside this count as dead straight
-  fullShapeDeg: 35, // flick angle (after hand bias) that gives full shape of 1
+  // Shot shape from the drawn up-stroke (input/stroke.ts): a parabola fitted through the stroke
+  // gives a bend (the curve) and a start line (the chord less half the bend used).
+  startDeadZoneDeg: 5, // start line (after hand bias) inside this flies dead on the aim line
+  startFullDeg: 35, // start line (after hand bias) that gives the full start offset
+  startPushMaxDeg: 2.5, // ball start offset off the aim line at startFullDeg, degrees (about 11 yd at 250)
+  curveDeadZoneDeg: 12, // fitted bend (after curve bias) inside this flies with no curve
+  curveFullDeg: 60, // fitted bend from start to end direction that gives full curve of 1
+  curveMinTravelPx: 30, // up-strokes shorter than this read as straight lines (too short to show a bend)
+  strokeMinSamples: 5, // fewer samples than this in the up-stroke read as a straight line
+  strokeMaxSamples: 600, // the up-stroke keeps at most this many recent samples (a slow draw at a 240 Hz touch rate)
   angleMinTravelPx: 6, // live angle reads 0 until the thumb has moved up this far
   handBiasDeg: {
     right: -4, // a right thumb arcs up and to the left; this much leftward drift reads as straight
+    left: 4, // mirror of the right hand
+  },
+  curveBiasDeg: {
+    right: -4, // a right thumb's natural stroke bends a little left; this much bend reads as no curve
     left: 4, // mirror of the right hand
   },
   // Putt push: flick angle (after hand bias) inside puttDeadZoneDeg starts the putt dead on line;
@@ -85,3 +104,6 @@ export const AIM_TUNING: AimTuning = {
   puttInchesMaxFt: 2, // readout gives the miss in inches up to this many feet, then in cups
   puttCupsWholeFrom: 10, // readout cups round to halves below this many cups, whole numbers from it
 };
+
+// Spin swiped on after the strike (input/spin.ts).
+export const SPIN_SWIPE_FULL_PX = 140; // CSS px of swipe for full spin on one axis (up topspin, down backspin, sideways side spin)

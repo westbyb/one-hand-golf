@@ -111,3 +111,20 @@ export const PLAYS_LIKE_MIN_YD = 1 / 3; // ...and by more than this many yards (
 export const CROSSING_STEP = 0.25; // yd; step used to walk back to the water or bounds edge
 export const CROSSING_MAX = 400; // yd; give up after walking back this far
 
+// ---- Spin added after the strike (sim/spin.ts), swiped on while the ball is in the air ----
+export const SPIN_SIDE_ACCEL = 1.5; // yd/s^2 sideways push in flight at full side spin (no fade: it starts late)
+export const SPIN_SIDE_KICK = 1.5; // yd/s sideways kick at first contact at full side spin, times grip
+export const SPIN_TOP_KEEP_GAIN = 0.3; // full topspin keeps this much more horizontal speed at each contact, times grip
+export const SPIN_BACK_KEEP_LOSS = 0.75; // full backspin keeps this much less horizontal speed at each contact, times grip (keep under 1)
+export const SPIN_TOP_ROLL_SPEED = 2; // yd/s added along the line when the ball settles into its roll, full topspin, times grip
+export const SPIN_BACK_ROLL_SPEED = 3; // yd/s taken off along the line then, full backspin, times grip (more than the speed left spins it back)
+export const SPIN_GRIP: Record<Surface, number> = {
+  // how much of the added spin bites on each surface, 0..1
+  [Surface.Tee]: 0.8,
+  [Surface.Fairway]: 0.8,
+  [Surface.Green]: 1,
+  [Surface.Rough]: 0.35,
+  [Surface.Sand]: 0.2,
+  [Surface.Water]: 0, // unused, ball sinks
+  [Surface.OutOfBounds]: 0.35,
+};
