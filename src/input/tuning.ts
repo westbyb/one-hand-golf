@@ -85,3 +85,6 @@ export const AIM_TUNING: AimTuning = {
   puttInchesMaxFt: 2, // readout gives the miss in inches up to this many feet, then in cups
   puttCupsWholeFrom: 10, // readout cups round to halves below this many cups, whole numbers from it
 };
+
+// Spin swiped on after the strike (input/spin.ts).
+export const SPIN_SWIPE_FULL_PX = 140; // CSS px of swipe for full spin on one axis (up topspin, down backspin, sideways side spin)
