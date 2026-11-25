@@ -92,10 +92,28 @@ export const BALL_HIGH_YD = 9; // above this height the ball draws over tree can
 export const BALL_TRUE_RADIUS_YD = 0.0233; // a real ball is 1.68 in across
 export const BALL_TRUE_FROM_ZOOM = 40; // CSS px per yard where the blend to true size starts
 export const BALL_TRUE_FULL_ZOOM = 110; // CSS px per yard where the ball is drawn at true size
-// Holing: the ball slides to the cup centre, shrinks and darkens instead of vanishing.
-export const HOLE_DROP_S = 0.2; // seconds the drop takes
-export const HOLE_DROP_END_SCALE = 0.55; // ball radius at the end of the drop, fraction of normal
-export const HOLE_DROP_DARKEN = 0.85; // alpha of the cup-dark tint over the ball at the end of the drop
+// The ball is a lit sphere: a soft highlight toward the sun easing to a cool shade on the far side.
+export const BALL_HILITE = '#ffffff'; // brightest spot, toward the sun
+export const BALL_SHADE = 'rgb(168,175,165)'; // shaded side (a little green from the grass)
+export const BALL_HILITE_OFFSET = 0.4; // highlight centre, fraction of the radius from the middle toward the light
+export const BALL_LIGHT_ELEV_RAD = 0.9; // how high the sun stands for the ball's shading, radians above the ground
+// Printed markings that turn as the ball rolls: a line over the top, a short line under it and a
+// dot on each side. They fade out on a small ball and blur away on a fast one (render/tuning.ts).
+export const BALL_MARK = 'rgb(56,66,80)'; // line colour (alpha via globalAlpha)
+export const BALL_DOT = 'rgb(150,78,64)'; // dot colour, a muted red
+export const BALL_MARK_ALPHA = 0.8; // marking alpha on a slow ball
+export const BALL_LINE_FRAC = 0.2; // line width, fraction of the ball radius
+export const BALL_LINE_MIN_PX = 1; // line width floor, CSS px
+export const BALL_DOT_FRAC = 0.2; // dot radius, fraction of the ball radius
+export const BALL_LINE_HALF_RAD = 0.75; // the long line reaches this far either side of its middle, radians round the ball
+export const BALL_CROSS_HALF_RAD = 0.4; // same for the short line on the far side
+export const BALL_MARK_EDGE = 0.12; // markings this close to the ball's edge (0 = on it, 1 = facing the eye) are not drawn
+export const BALL_MARK_MIN_PX = 3.5; // no markings on a ball drawn at or under this radius, CSS px
+export const BALL_MARK_FULL_PX = 5.5; // full markings from this radius up
+// Holing: the ball rolls over the lip and drops (render/roll.ts); seen from above it ends up
+// lying on the bottom, a little smaller and in the cup's shade.
+export const HOLE_DROP_END_SCALE = 0.85; // ball radius on the bottom of the cup seen from above, fraction of its size at the lip
+export const HOLE_DROP_DARKEN = 0.6; // alpha of the cup-dark tint over the ball on the bottom
 
 // ---- Pin and cup ----
 // The cup is drawn at the sim's capture radius (what you see is what catches the ball), but never
