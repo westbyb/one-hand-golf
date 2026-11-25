@@ -11,25 +11,25 @@ Paths are relative to `src/`.
 
 | Knob | File:line | What it does | Now | Complaint: move it |
 |---|---|---|---|---|
-| `pullFullPx` | input/tuning.ts:28 | How far down you pull for 100% power, CSS px (capped on short phones, next row) | 120 | "Can't reach full power" / "pull is too long for my phone": lower (90-100). "Power is too twitchy": raise |
+| `pullFullPx` | input/tuning.ts:29 | How far down you pull for 100% power, CSS px (capped on short phones, next row) | 120 | "Can't reach full power" / "pull is too long for my phone": lower (90-100). "Power is too twitchy": raise |
 | `PULL_MAX_PAD_FRAC` | ui/tuning.ts:24 | A full pull is never longer than this fraction of the swing pad's height | 0.75 | "Can't reach full power on a small phone": lower (0.65) |
-| `minPullPx` | input/tuning.ts:29 | Shorter pulls cannot fire; lifting cancels | 12 | "Tiny taps fire shots": raise. "Short chips won't fire": lower |
-| `flickMinSpeed` | input/tuning.ts:35 | Upward thumb speed (px/s) that counts as a flick; tempo is worst here | 250 | "My flick doesn't fire": lower. "It fires when I'm just adjusting": raise |
-| `flickFullSpeed` | input/tuning.ts:36 | Flick speed that gives perfect tempo (no distance lost) | 900 | "Always says soft flick": lower. "Tempo never matters": raise |
+| `minPullPx` | input/tuning.ts:30 | Shorter pulls cannot fire; lifting cancels | 12 | "Tiny taps fire shots": raise. "Short chips won't fire": lower |
+| `flickMinSpeed` | input/tuning.ts:36 | Upward thumb speed (px/s) that counts as a flick; tempo is worst here | 250 | "My flick doesn't fire": lower. "It fires when I'm just adjusting": raise |
+| `flickFullSpeed` | input/tuning.ts:37 | Flick speed that gives perfect tempo (no distance lost) | 900 | "Always says soft flick": lower. "Tempo never matters": raise |
 | `tempoCurve` | input/tuning.ts:40 | Below 1 a moderate flick already gets most of the tempo | 0.6 | "Lazy flicks are punished too much": lower (0.4). "Not enough": raise toward 1 |
 | `TEMPO_DISTANCE_LOSS` | sim/tuning.ts:40 | Distance lost at the laziest flick (DESIGN: up to 20%) | 0.2 | "Soft flicks fall way short": lower (0.1) |
 | `TEMPO_SPREAD_MUL` | sim/tuning.ts:41 | Extra random spread at the laziest flick | 2 | "Soft flicks spray too much": lower toward 1 |
-| `puttFlickMinSpeed` / `puttFlickFullSpeed` | input/tuning.ts:37-38 | Same two speeds when putting (gentler) | 150 / 450 | "Putt won't fire": lower the first. "Putts say soft flick": lower the second |
+| `puttFlickMinSpeed` | input/tuning.ts:38 | Upward speed that fires a putt (gentler). Putts have no tempo: any faster flick rolls the same, the pull alone sets the length | 150 | "Putt won't fire": lower. "Putts fire while I'm still adjusting": raise |
 | `deadZoneDeg` | input/tuning.ts:41 | Flick angle (after hand bias) that still counts as dead straight | 5 | "Every shot curves": raise (7-8). "Can't shape on purpose": lower |
 | `fullShapeDeg` | input/tuning.ts:42 | Flick angle that gives full curve | 35 | "Small angle errors curve too much": raise. "Hard to hit a big hook": lower |
 | `handBiasDeg.right` | input/tuning.ts:45 | Natural leftward arc of a right thumb, subtracted first | -4 | "My straight flicks draw (curve left)": make more negative (-6). "They fade (right)": move toward 0 |
 | `handBiasDeg.left` | input/tuning.ts:46 | Mirror for left-handed play | 4 | Mirror of the above |
 | `SHAPE_ACCEL` | sim/tuning.ts:17 | How hard full shape bends the ball, yd/s^2 | 1.6 | "Curves are too wild": lower. "Shape barely shows": raise |
 | `SHAPE_FADE_SEC` | sim/tuning.ts:18 | Seconds over which the curve push fades | 7 | "Curve keeps going too long": lower |
-| `puttPushMaxDeg` | input/tuning.ts:48 | Putt push or pull at a full angled flick, degrees | 2 | "Putts go offline too easily": lower (1) |
-| `degPerPx` | input/tuning.ts:61 | Aim strip: degrees per pixel at the start of a drag | 0.1 | "Aim is too twitchy": lower. "Aim is slow": raise |
-| `accelDegPerPx2` | input/tuning.ts:62 | Extra turn on long drags | 0.001 | "Long drags spin too far": lower |
-| `nudgeDeg` | input/tuning.ts:64 | Tap on a strip end turns this much | 1 | "Nudge too coarse": 0.5 |
+| `puttDeadZoneDeg` / `puttFullPushDeg` / `puttPushMaxDeg` | input/tuning.ts:51-53 | Putt push: flick angles (after hand bias) inside the dead zone start the putt dead on line; from there to the full angle the push grows to the max, degrees off the aim line | 10 / 40 / 0.6 | "Putts go offline too easily": raise the dead zone or lower the max. "Crooked flicks never matter": lower the dead zone or raise the max (1) |
+| `degPerPx` | input/tuning.ts:73 | Aim strip: degrees per pixel at the start of a drag | 0.1 | "Aim is too twitchy": lower. "Aim is slow": raise |
+| `accelDegPerPx2` | input/tuning.ts:74 | Extra turn on long drags | 0.001 | "Long drags spin too far": lower |
+| `nudgeDeg` | input/tuning.ts:76 | Tap on a strip end turns this much (full swings; the putter has its own, see Putting) | 1 | "Nudge too coarse": 0.5 |
 | `RING_LIFT_PX` | ui/tuning.ts:25 | Power ring centre sits this far above the touch point | 62 | "Ring is hidden by my thumb": raise. "Ring is too far from my thumb": lower |
 | `RING_RADIUS_PX` | ui/tuning.ts:23 | Power ring size | 42 | "Ring too small to read": raise |
 
@@ -64,9 +64,25 @@ Paths are relative to `src/`.
 
 | Knob | File:line | What it does | Now | Complaint: move it |
 |---|---|---|---|---|
-| `PUTT_QUARTER_YD` | sim/tuning.ts:87 | Putt length at a quarter pull (the tap-in range sits below it) | 2 yd (6 ft) | "Short putts are fiddly": raise a little (2.5). "Short putts are too strong": lower |
-| `PUTT_MAX_YD` | sim/tuning.ts:86 | Putt length at a full pull, flat green | 55 yd | "Long putts run too far per pull": lower. Keep it above the longest uphill putt (a test checks) |
-| `PUTT_FRINGE_DECEL` | sim/tuning.ts:83 | Friction on the fringe for a putt that has not reached the green yet | same as green | "Putts from the fringe run too far": raise (but then the aim line overstates them) |
+| `PUTT_RANGE_LADDER_FT` | sim/tuning.ts:92 | Putt range ladder: what a full pull rolls on a flat green, feet. Each putt picks one step when it is set up (never during a backswing); the ring labels and the club label ("20 ft max") show it | 10, 20, 40, 80, 165 | "Short putts still feel fiddly": add a smaller step or lower the first. "The range jumps too much between putts": add steps in between. The top step is `PUTT_MAX_YD` (line 93, 55 yd), the putter's club distance: keep it above the longest uphill putt (a test checks) |
+| `PUTT_RANGE_EXP` | sim/tuning.ts:94 | Inside a range distance = range x pull ^ this (1 = linear) | 1.2 | "Short end of the pull is too touchy": raise (1.4). "Feet don't grow evenly with the pull": lower toward 1 |
+| `PUTT_MARK_MAX_PULL` | sim/tuning.ts:96 | The range is the smallest step that puts the cup mark at or below this fraction of the pull | 0.75 | "Cup mark sits too far round the ring, no room to hit firm": lower (0.65). "Cup mark is too close to the start, the pull feels short": raise (0.85) |
+| `PUTT_REACH_MAX_PULL` | sim/tuning.ts:97 | Steep uphill putts: the uphill-equivalent roll must also fit under this fraction of the pull, else the next step up | 0.9 | "Can't get an uphill putt to the hole even at full pull": lower (0.8) |
+| `PUTT_MARK_PAST_YD` | sim/tuning.ts:95 | The ring's cup mark rolls this far past the cup (also the target of the plays-like search) | 0.5 yd (1.5 ft) | "Putts pulled to the mark die short": raise (0.7). "Putts to the mark run too far past": lower (0.3) |
+| `PLAYS_LIKE_MIN_FRAC` / `PLAYS_LIKE_MIN_YD` | sim/tuning.ts:107-108 | A putt shows "18 ft, plays 21" and the cup mark moves to the sim's pull only when the slopes change the putt by more than this fraction and this many yards | 0.05 / 0.33 yd (1 ft) | "Plays-like shows on putts that look flat": raise. "Uphill putts come up short at the mark with no plays-like": lower |
+| `PREDICT_MAX_STEPS` | sim/tuning.ts:102 | Longest predicted roll the putting line and plays-like search simulate (sim steps, 20 s). Generated greens stop well inside it (longest seen about 15 s) | 20 x 120 | "Putt line ends short of where the ball stops on a long downhill": raise (30 x 120). "Phone stutters while pulling a long putt": lower |
+| `PUTT_PATH_FULL_FRAC` | render/tuning.ts:28 | Fraction of the predicted roll drawn at full strength before it fades out; the stop marker shows only at 1 | 1 | "The line reads the putt for me, no skill left": lower (0.5 keeps the first half). "Can't read the break": back to 1 |
+| `PUTT_FRINGE_DECEL` | sim/tuning.ts:83 | Friction on the fringe for a putt that has not reached the green yet | same as green | "Putts from the fringe run too far": raise (the predicted line and cup mark follow, the ring's flat feet do not) |
+| `puttNudgeCups` / `puttNudgeMinDeg` / `puttNudgeMaxDeg` | input/tuning.ts:80-82 | Putter tap nudge: this many cup widths at the cup's distance, kept between the two limits in degrees | 0.5 / 0.2 / 2 | "Takes too many taps to aim a putt": raise the cups (0.75). "One tap jumps over the cup": lower it (0.35) |
+| `puttDragRefNudgeDeg` | input/tuning.ts:83 | Putter drag sensitivity = nudge / this, as a fraction of a full swing's `degPerPx` | 4 | "Dragging the putt aim is twitchy": raise (6). "Dragging the putt aim is slow": lower (3) |
+| `puttAtCupCups` / `puttInchesMaxFt` / `puttCupsWholeFrom` | input/tuning.ts:84-86 | Putt aim readout: "At the cup" under this many cup widths; misses in inches up to this many feet, then in cups (halves, whole from the third number) | 0.1 / 2 / 10 | "Says At the cup when it isn't": lower the first. "Readout numbers jump around": raise it |
+| `PUTT_CUP_MARK_PX` / `PUTT_PLAYS_DY_PX` | ui/tuning.ts:41-42 | Size of the cup mark on the power ring; gap from the live feet figure down to the "18 ft, plays 21" line, CSS px | 6 / 17 | "Can't see the cup mark on the ring": raise the first. "Plays-like line collides with the feet figure": raise the second |
+| `CUP_MIN_PX` | render/palette.ts:96 | Smallest drawn cup radius, CSS px; the true capture size takes over above it (about 56 px/yd) | 5 | "Cup is a speck from far away": raise (6-7). "Far cup looks too big": lower |
+| `CUP_LOCATOR_ALPHA` / `CUP_LOCATOR_PERIOD_S` | render/palette.ts:108, 111 | The soft pale ring that breathes around a far cup in the putting view | 0.32 / 2.6 s | "Can't find the cup on long putts": raise the alpha (0.45). "The ring is distracting": lower it or slow the period |
+| `PIN_TEND_NEAR_YD` / `PIN_TEND_FAR_YD` | render/palette.ts:116-117 | Putting view: the pin fades out (tended) as the ball comes inside the far distance and is gone inside the near one | 2 / 3.5 yd (6 / 10.5 ft) | "Pin hides the cup on short putts": raise both. "I lose the flag too early": lower both |
+| `BALL_TRUE_FROM_ZOOM` / `BALL_TRUE_FULL_ZOOM` | render/palette.ts:85-86 | Close up the ball eases from its exaggerated size to true size (true proportion to the cup) between these zooms, px per yard; never under `BALL_MIN_PX` (line 72, 3) | 40 / 110 | "Ball is too small on tap-ins": raise both or raise `BALL_MIN_PX`. "Ball looks too big next to the cup": lower both |
+| `HOLE_DROP_S` | render/palette.ts:88 | Seconds the ball takes to slide in and darken when it drops | 0.2 | "The drop is too quick to see": raise (0.3) |
+| `PUTT_PATH_PX` / `PUTT_STOP_PX` | render/palette.ts:142, 147 | Width of the predicted roll line and radius of its stop marker, CSS px | 1.5 / 4 | "Putt line is hard to see": raise the width (2) |
 | Capture radius | gen/tuning.ts:153 `CUP_RADIUS_YD` | Cup capture radius in yards. The sim uses the larger of this and `REAL_CUP_RADIUS_YD * CUP_RADIUS_MUL` (sim/tuning.ts:69, now 0.0885), so this is the one that counts | 0.09 | "Putts lip out too much": raise (0.11). "Too easy": lower, and lower `CUP_RADIUS_MUL` too |
 | `CUP_CAPTURE_SPEED` | sim/tuning.ts:70 | Fastest ball (through the middle) that still drops, yd/s | 1.1 | "Firm putts that hit the cup don't drop": raise (1.4) |
 | `CUP_EDGE_SPEED_FRAC` | sim/tuning.ts:71 | At the lip only this fraction of that speed drops | 0.55 | "Lip-outs feel unfair": raise |
@@ -101,9 +117,17 @@ the daily course change with it).
 | `FLIGHT_ANCHOR_Y` | render/tuning.ts:17 | Where the camera holds the ball's follow point in flight | 0.45 | "Ball disappears behind the controls in flight": lower |
 | `FLIGHT_LOOKAHEAD_S` | render/tuning.ts:18 | How far the camera leads the ball | 0.45 | "Camera runs ahead of the ball": lower |
 | `FLIGHT_ZOOM_OUT_PER_YD` | render/tuning.ts:19 | Zoom out as the ball climbs | 0.012 | "Flight is too zoomed out": lower |
-| `PUTT_FIT_SCALE` / `PUTT_MIN_FIT_YD` / `PUTT_MAX_FIT_YD` | render/tuning.ts:21-23 | Putting zoom | 1.6 / 14 / 45 | "Can't see the break": raise the scale |
-| `SMOOTH_RATE` / `SMOOTH_RATE_FLIGHT` | render/tuning.ts:26-27 | Camera easing speed | 4 / 6 | "Camera feels laggy": raise. "Jerky": lower |
-| `SLOPE_MARK_ALPHA` / `SLOPE_MARK_SPEED` | render/palette.ts:109, 120 | Green slope marks: strength and drift | 0.5 / 30 | "Can't read the slope": raise alpha |
+| `PUTT_CUP_Y` | render/tuning.ts:21 | Putting zoom puts the cup this far down the screen (fraction of height) with the ball at `BALL_ANCHOR_Y` | 0.2 | "Cup sits under the info strip": raise (0.24). "Putting view is too zoomed in": lower (0.15) |
+| `PUTT_MIN_FIT_YD` / `PUTT_MAX_FIT_YD` | render/tuning.ts:22-23 | Closest putting zoom (ball to cup spans this many yards, tap-ins) and furthest (very long putts) | 3 / 45 | "Tap-ins are zoomed in too far": raise the first (4). "Long putts: cup is a speck": lower the second (35), but the cup may then leave the frame |
+| `PUTT_FRAME_AIM_RAD` / `PUTT_SIDE_MARGIN` | render/tuning.ts:24-25 | The cup stays in frame, this far in from the sides (fraction of width), for any aim within this angle of it | 30 deg / 0.1 | "Cup slides off the side when I aim away": raise the angle. "View is zoomed out more than it needs": lower the angle (20 deg) |
+| `PUTT_BOTTOM_MARGIN` | render/tuning.ts:26 | While a putt rolls past, a cup behind the ball keeps this far above the bottom (fraction of height) | 0.1 | "Lose the cup when the putt runs past": raise |
+| `PUTT_RESULT_HOLD_S` | render/tuning.ts:27 | Seconds the close view holds after a putt drops, lips out or stops. It counts from the stop, alongside `SETTLE_S` (0.7) and `HOLED_SETTLE_S` (0.4), so the next putt's view starts about 0.3 s after the next putt is ready | 1.0 | "Can't see how the putt finished": raise (1.5). "Waiting on the camera after a miss": lower (0.7) |
+| `SMOOTH_RATE_PUTT_ROLL` | render/tuning.ts:29 | How tightly the camera follows a rolling putt, 1/s (the close-in zoom keeps `SMOOTH_RATE`) | 8 | "Camera lags behind the rolling putt": raise. "Rolling view feels jerky": lower |
+| `HOLE_FADE_S` | render/tuning.ts:30 | A new hole fades in from the backdrop and its zoom eases from the last view, seconds | 0.5 | "Hole change is too abrupt": raise |
+| `GREEN_BAKE_PX_PER_YD` / `GREEN_BAKE_MAX_PX` | render/tuning.ts:6-7 | Resolution of the sharp green image used in the putting view (drops to fit the max side) | 32 / 2048 | "Green looks soft or blocky close up": raise the first. "Pause when a new hole loads on an old phone": lower it (24) |
+| `SMOOTH_RATE` / `SMOOTH_RATE_FLIGHT` | render/tuning.ts:33-34 | Camera easing speed | 4 / 6 | "Camera feels laggy": raise. "Jerky": lower |
+| `SLOPE_MARK_ALPHA` / `SLOPE_MARK_SPEED_PX` | render/palette.ts:155, 165 | Green slope marks: peak strength and drift speed (CSS px per second per unit slope, 2% = 24 px/s) | 0.55 / 1200 | "Can't read the slope": raise the alpha. "Marks are busy": lower it, or raise `SLOPE_MARK_MIN_SLOPE` (line 158, 0.004) so gentle slopes show none |
+| `SLOPE_MARK_SPACING_PX` / `SLOPE_MARK_CLEAR_PX` | render/palette.ts:160, 168 | Marks sit about this far apart on screen; none within the second distance of the ball to cup line | 46 / 28 | "Green looks cluttered": raise the spacing. "Marks get in the way of the putt line": raise the clear distance |
 
 ## Pace of play
 
