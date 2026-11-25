@@ -261,6 +261,30 @@ export function cupLocatorWeight(zoom: number, captureYd: number): number {
   return 1 - smoothstep(P.CUP_LOCATOR_FADE_FROM, 1, (captureYd * zoom) / P.CUP_MIN_PX);
 }
 
+/** Cup enlargement target: CUP_APPROACH_MUL while playing to the green, true size (1) when putting. */
+export function cupApproachMul(putting: boolean): number {
+  return putting ? 1 : P.CUP_APPROACH_MUL;
+}
+
+/** How flat the cup is drawn: the ground's squash, but never flatter than CUP_SQUASH_MIN so it reads as a hole. */
+export function cupSquash(groundSquash: number): number {
+  return Math.max(P.CUP_SQUASH_MIN, groundSquash);
+}
+
+/**
+ * Pole length on screen, CSS px. From above it is a marker held between POLE_MIN_PX and POLE_MAX_PX;
+ * in the player view it stands at its true height so it grows as you close in, up to a share of the view.
+ */
+export function pinLengthPx(zoom: number, perspective: boolean, viewH: number): number {
+  const max = perspective ? Math.max(P.POLE_MAX_PX, viewH * P.POLE_MAX_VIEW_FRAC) : P.POLE_MAX_PX;
+  return Math.min(max, Math.max(P.POLE_MIN_PX, P.POLE_YD * zoom));
+}
+
+/** Pole width, CSS px: thickens with its length so a tall close-up pole is not a hairline. */
+export function pinWidthPx(lengthPx: number): number {
+  return Math.max(P.POLE_PX, lengthPx * P.POLE_WIDTH_FRAC);
+}
+
 /** Pin (pole and flag) alpha target: tended (0) when the ball is near the cup in the putting view, else 1. */
 export function pinTendTarget(distYd: number, putting: boolean): number {
   return putting ? smoothstep(P.PIN_TEND_NEAR_YD, P.PIN_TEND_FAR_YD, distYd) : 1;
@@ -306,6 +330,7 @@ const fx = {
   cupR: 1, // drawn cup radius, CSS px
   cupSq: 1, // how flat the cup is drawn (1 from above)
   cupMag: 1, // drawn cup size over its true size at this zoom (above 1 from far away)
+  cupMul: 1, // eased approach enlargement of the cup (see cupApproachMul)
   markA: 1, // marking strength 0..1: falls away while the ball turns too fast to read
 };
 const marks = makeMarks(); // which way up the ball is
@@ -477,12 +502,14 @@ export function drawCup(ctx: Ctx, cam: Camera, hole: Hole, ball: BallState, putt
   const locT = putting && !holed ? cupLocatorWeight(zoom, cap) : 0;
   fx.pinA = snap ? pinT : approach(fx.pinA, pinT, dt, P.PIN_FADE_PER_S);
   fx.locA = snap ? locT : approach(fx.locA, locT, dt, P.CUP_LOCATOR_FADE_PER_S);
+  const mulT = cupApproachMul(putting);
+  fx.cupMul = snap ? mulT : approach(fx.cupMul, mulT, dt, P.CUP_APPROACH_EASE_PER_S);
 
   const c = cam.worldToScreen(hole.cup, tmpB);
-  const R = cupDrawRadiusPx(zoom, cap);
+  const R = cupDrawRadiusPx(zoom, cap) * fx.cupMul;
   const sh = screenShadowDir(cam, shDir);
   const TAU = Math.PI * 2;
-  const sq = cam.squashAt(hole.cup);
+  const sq = cam.perspective ? cupSquash(cam.squashAt(hole.cup)) : 1;
   fx.cupX = hole.cup.x;
   fx.cupY = hole.cup.y;
   fx.cupSX = c.x;
@@ -551,7 +578,8 @@ export function drawPin(ctx: Ctx, cam: Camera, hole: Hole, time: number): void {
   const zoom = cam.scaleAt(hole.cup);
   ctx.globalAlpha = fx.pinA;
 
-  const L = Math.min(P.POLE_MAX_PX, Math.max(P.POLE_MIN_PX, P.POLE_YD * zoom));
+  const L = pinLengthPx(zoom, cam.perspective, cam.h);
+  const poleW = pinWidthPx(L);
   const rot = cam.pose.rot;
   // Pole shadow on the ground, along the sun direction (projected, so it lies flat in the player view).
   const k = (L * 0.75) / zoom;
@@ -559,7 +587,7 @@ export function drawPin(ctx: Ctx, cam: Camera, hole: Hole, time: number): void {
   tmpA.y = hole.cup.y + SUN_Y * k;
   const e = cam.worldToScreen(tmpA, tmpC);
   ctx.strokeStyle = P.POLE_SHADOW;
-  ctx.lineWidth = P.POLE_PX * 1.4;
+  ctx.lineWidth = poleW * 1.4;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(c.x, c.y);
@@ -567,7 +595,7 @@ export function drawPin(ctx: Ctx, cam: Camera, hole: Hole, time: number): void {
   ctx.stroke();
 
   ctx.strokeStyle = P.POLE;
-  ctx.lineWidth = P.POLE_PX;
+  ctx.lineWidth = poleW;
   ctx.beginPath();
   ctx.moveTo(c.x, c.y);
   ctx.lineTo(c.x, c.y - L);

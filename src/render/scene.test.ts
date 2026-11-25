@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   approach, ballRadiusPxFor, captureRadiusYd, cupDrawRadiusPx, cupLocatorWeight, pinTendTarget,
+  cupApproachMul, cupSquash, pinLengthPx, pinWidthPx,
   bayer8, buildSceneData, slopeMarkKeep,
 } from './scene';
 import { flatGreenHole, tiltedGreenHole } from '../sim/testing';
@@ -28,6 +29,32 @@ describe('cup size', () => {
       expect(r).toBeGreaterThanOrEqual(last);
       last = r;
     }
+  });
+});
+
+describe('pin and cup scale', () => {
+  it('stands the pole at true height in the player view as you close in', () => {
+    const viewH = 800;
+    expect(pinLengthPx(60, true, viewH)).toBeCloseTo(P.POLE_YD * 60);
+    expect(pinLengthPx(60, true, viewH)).toBeGreaterThan(P.POLE_MAX_PX);
+    expect(pinLengthPx(1000, true, viewH)).toBe(viewH * P.POLE_MAX_VIEW_FRAC);
+    expect(pinLengthPx(1, true, viewH)).toBe(P.POLE_MIN_PX);
+  });
+
+  it('keeps the top view pole as a capped marker', () => {
+    expect(pinLengthPx(60, false, 800)).toBe(P.POLE_MAX_PX);
+  });
+
+  it('thickens a tall pole but never thins below the base width', () => {
+    expect(pinWidthPx(P.POLE_MIN_PX)).toBe(P.POLE_PX);
+    expect(pinWidthPx(300)).toBeGreaterThan(P.POLE_PX);
+  });
+
+  it('enlarges the cup on approach and keeps true size when putting', () => {
+    expect(cupApproachMul(true)).toBe(1);
+    expect(cupApproachMul(false)).toBeGreaterThan(1);
+    expect(cupSquash(0.05)).toBe(P.CUP_SQUASH_MIN);
+    expect(cupSquash(0.6)).toBe(0.6);
   });
 });
 

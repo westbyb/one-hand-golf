@@ -145,8 +145,14 @@ export const PIN_FADE_PER_S = 2.5; // pin alpha change per second, so mode switc
 export const POLE = '#e9e6dc'; // pole
 export const POLE_PX = 1.5; // pole width, CSS px
 export const POLE_YD = 2.4; // pole height
-export const POLE_MIN_PX = 16; // pole length on screen [min, max]
+export const POLE_MIN_PX = 20; // pole length on screen [min, max] (max: top view only)
 export const POLE_MAX_PX = 56;
+export const POLE_MAX_VIEW_FRAC = 0.4; // player view: the pole stands at true height, up to this fraction of the screen height
+export const POLE_WIDTH_FRAC = 0.014; // pole width grows with its length (fraction of it), never under POLE_PX
+// Playing to the green the cup is drawn larger so it reads at a distance; putting it eases to true size.
+export const CUP_APPROACH_MUL = 1.8; // drawn cup radius multiple outside the putting view
+export const CUP_APPROACH_EASE_PER_S = 2.5; // change of that multiple per second when the view switches
+export const CUP_SQUASH_MIN = 0.25; // player view: the cup never flattens below this height to width ratio (the ground's floor is lower)
 export const POLE_SHADOW = 'rgba(10,20,5,0.25)'; // pole ground shadow
 export const FLAG = '#b8463b'; // muted red flag
 export const FLAG_LEN_FRAC = 0.42; // flag length as a fraction of pole length

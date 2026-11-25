@@ -236,7 +236,7 @@ no thick strokes, no bouncy animation, no faces on anything.
 | Water | `#3d6c88` to `#2f566f` gradient, slow drifting highlights |
 | Trees | Layered canopy blobs `#2f5730` / `#3b6a39`, soft ground shadow offset by the sun |
 | Ball | White, lit as a sphere, hairline dark rim, a printed line and two dots that turn as it rolls, shadow that separates from the ball with height |
-| Pin | Thin pole, small red flag that leans with the wind |
+| Pin | Thin pole, small red flag that leans with the wind; in the player view it stands at true height, so it grows as you close in. The cup is drawn larger while playing to the green and eases to true size when putting |
 | UI | Dark translucent panels, off-white text, one amber accent, system font |
 
 ### 8.2 Camera
