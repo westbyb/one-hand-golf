@@ -81,10 +81,22 @@ What the gesture produces:
 |---|---|---|
 | Power 0..1 | Backswing distance | Predictable and readable: this is the main dial. |
 | Tempo 0.8..1.0 multiplier on power | Flick speed | A lazy flick loses up to 20%. A committed flick gets all of it. |
-| Shape -1..1 | Angle of the flick against straight up | Inside a 5 degree dead zone it is straight. From 5 to 35 degrees it scales to full curve. The ball curves toward the side you flick to. |
+| Shape (curve) -1..1 and start line | The drawn shape of the up-stroke | Draw the flight you want, seen from behind. See below. |
 
-Thumbs naturally move in an arc, so a per-hand bias angle is subtracted before the dead zone. It
-is one tunable number per hand for v1. A calibration screen is future work.
+**Shot shape from the drawn stroke.** The up-stroke, from the bottom of the backswing to the
+release, is read as a ball flight seen from behind: a start line plus one smooth bend. A parabola
+is fitted through the stroke (`src/input/stroke.ts`), so wiggles, S-bends and jitter fall away and
+only the general idea survives. The turn from the fitted start direction to the end direction is
+the curve: inside a 12 degree dead zone there is none, at 60 degrees it is full. The start line is
+the stroke's chord less half the curve used, so the ball finishes roughly where the stroke points:
+inside 5 degrees it flies on the aim line, at 35 degrees it starts 2.5 degrees off it. So a straight
+flick up and to the right is a push, a stroke that starts straight and bends right is a fade from
+the aim line, and one that starts left and bends back is a left-to-right shot that comes back to
+the target. Strokes too short (under 30 px) or too sparse to show a bend read as straight lines.
+The readout names it: Straight, Slight right, Pulled left, Left to right, and so on.
+
+Thumbs naturally move in an arc, so a per-hand bias (one for the start line, one for the bend) is
+subtracted before the dead zones. A calibration screen is future work.
 
 **Putting** uses the same gesture. Power maps to putt distance, there is no curve, and the flick
 angle gives only a small push or pull.
