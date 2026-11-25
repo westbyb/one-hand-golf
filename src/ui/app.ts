@@ -551,7 +551,8 @@ export class Game {
   private refreshHud(): void {
     const r = this.round;
     const h = r.hole;
-    const onGreen = r.lie === Surface.Green && r.phase !== 'holed' && r.phase !== 'scoreCard';
+    // Feet on the green, and with the putter in hand off it (fringe putts), to match the ring.
+    const onGreen = (r.lie === Surface.Green || this.club.isPutter) &&r.phase !== 'holed' && r.phase !== 'scoreCard';
     const toCup = Math.hypot(h.cup.x - r.ball.x, h.cup.y - r.ball.y);
     const done = r.phase === 'holed' || r.phase === 'scoreCard';
     this.hud.setInfo({
