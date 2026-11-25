@@ -77,9 +77,45 @@ export const BALL_SHADOW_ALPHA = 0.35; // shadow alpha on the ground
 export const BALL_SHADOW_FADE_YD = 40; // shadow alpha halves by this height
 export const BALL_SHADOW_LEN = 0.6; // shadow offset per yard of height
 export const BALL_HIGH_YD = 9; // above this height the ball draws over tree canopies
+// Close up the ball eases from the exaggerated BALL_RADIUS_YD size to its true size so ball and
+// cup keep true proportion. Below FROM zoom: exaggerated (clamped MIN..MAX px). Above FULL zoom:
+// true size, never under BALL_MIN_PX. In between: smoothstep blend on zoom. Contrast on the green
+// (#7db35c, about 2.2:1 against the white fill) is carried by the hairline rim and the shadow.
+export const BALL_TRUE_RADIUS_YD = 0.0233; // a real ball is 1.68 in across
+export const BALL_TRUE_FROM_ZOOM = 40; // CSS px per yard where the blend to true size starts
+export const BALL_TRUE_FULL_ZOOM = 110; // CSS px per yard where the ball is drawn at true size
+// Holing: the ball slides to the cup centre, shrinks and darkens instead of vanishing.
+export const HOLE_DROP_S = 0.2; // seconds the drop takes
+export const HOLE_DROP_END_SCALE = 0.55; // ball radius at the end of the drop, fraction of normal
+export const HOLE_DROP_DARKEN = 0.85; // alpha of the cup-dark tint over the ball at the end of the drop
 
 // ---- Pin and cup ----
-export const CUP = 'rgba(20,25,15,0.85)'; // cup hole
+// The cup is drawn at the sim's capture radius (what you see is what catches the ball), but never
+// smaller than CUP_MIN_PX. Layers: a thin lighter turf rim, the lit far wall, then a soft dark
+// inner shadow pushed toward the sun side (two offset discs, clipped to the hole).
+export const CUP_MIN_PX = 5; // minimum drawn cup radius, CSS px (true size takes over above it, near 56 px/yd)
+export const CUP_WALL = 'rgb(66,62,44)'; // lit far wall of the hole (side away from the sun)
+export const CUP_DEEP = 'rgb(13,16,9)'; // shadowed interior
+export const CUP_SHADE_SOFT_A = 0.6; // alpha of the wider, softer shadow disc
+export const CUP_SHADE_OFFSET = 0.32; // hard shadow disc offset toward the sun, fraction of cup radius
+export const CUP_SHADE_SOFT_OFFSET = 0.16; // soft shadow disc offset toward the sun, fraction of cup radius
+export const CUP_RIM = 'rgba(214,232,178,0.5)'; // cut-turf rim just outside the hole
+export const CUP_RIM_FRAC = 0.14; // rim width, fraction of cup radius
+export const CUP_RIM_MIN_PX = 0.8; // rim width floor, CSS px
+// Far-away locator (putting view only, while the cup is held at CUP_MIN_PX): a soft pale ring
+// that breathes slowly. Fades out as the true cup size grows from LOCATOR_FADE_FROM x min to min.
+export const CUP_LOCATOR = 'rgba(244,242,228,1)'; // ring colour (alpha via globalAlpha)
+export const CUP_LOCATOR_ALPHA = 0.32; // peak ring alpha
+export const CUP_LOCATOR_RING_MUL = 2.4; // ring radius, multiple of the drawn cup radius
+export const CUP_LOCATOR_BREATH = 0.12; // ring radius swing, fraction of the ring radius
+export const CUP_LOCATOR_PERIOD_S = 2.6; // seconds per breath
+export const CUP_LOCATOR_PX = 1.2; // thin ring line width, CSS px (a 3x wider faint line under it softens it)
+export const CUP_LOCATOR_FADE_FROM = 0.7; // locator full below this true/min radius ratio, gone at 1
+export const CUP_LOCATOR_FADE_PER_S = 2.5; // locator alpha change per second (fades, never pops)
+// Tended pin (putting view only): pole and flag fade out as the ball comes within reach of the cup.
+export const PIN_TEND_NEAR_YD = 2; // ball this close (6 ft) or closer: pin fully tended (hidden)
+export const PIN_TEND_FAR_YD = 3.5; // ball this far (10.5 ft) or further: pin fully shown
+export const PIN_FADE_PER_S = 2.5; // pin alpha change per second, so mode switches fade too
 export const POLE = '#e9e6dc'; // pole
 export const POLE_PX = 1.5; // pole width, CSS px
 export const POLE_YD = 2.4; // pole height

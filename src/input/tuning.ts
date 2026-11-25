@@ -60,6 +60,13 @@ export interface AimTuning {
   nudgeDeg: number;
   tapSlopPx: number;
   endZonePx: number;
+  puttNudgeCups: number;
+  puttNudgeMinDeg: number;
+  puttNudgeMaxDeg: number;
+  puttDragRefNudgeDeg: number;
+  puttAtCupCups: number;
+  puttInchesMaxFt: number;
+  puttCupsWholeFrom: number;
 }
 
 export const AIM_TUNING: AimTuning = {
@@ -69,4 +76,12 @@ export const AIM_TUNING: AimTuning = {
   nudgeDeg: 1, // a tap on either end of the strip nudges the aim this much
   tapSlopPx: 8, // a press that moves less than this is a tap, not a drag
   endZonePx: 56, // width of the tappable nudge zone at each end of the strip
+  // Putter only (other clubs keep degPerPx, accelDegPerPx2 and nudgeDeg above). Distances are to the cup.
+  puttNudgeCups: 0.5, // putter tap nudge is this many cup widths at the cup's distance (cup width = 2 x hole.cupRadius)
+  puttNudgeMinDeg: 0.2, // putter nudge never goes below this (very long putts)
+  puttNudgeMaxDeg: 2, // putter nudge never goes above this (tap-ins)
+  puttDragRefNudgeDeg: 4, // putter drag scale = nudge degrees / this, so a 1 degree nudge drags 4x finer than a full shot
+  puttAtCupCups: 0.1, // readout says "At the cup" when the miss at the cup is under this many cup widths
+  puttInchesMaxFt: 2, // readout gives the miss in inches up to this many feet, then in cups
+  puttCupsWholeFrom: 10, // readout cups round to halves below this many cups, whole numbers from it
 };
