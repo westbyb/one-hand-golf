@@ -1,13 +1,11 @@
 // Turns a swing into the ball's starting state.
-import { Surface } from '../core/types';
-import type { BallState, Club, Rng, SwingResult, Vec2 } from '../core/types';
+import type { BallState, Club, Rng, Surface, SwingResult, Vec2 } from '../core/types';
 import { clamp } from '../core/vec';
 import { launchSpeedForCarry } from './flight';
-import { puttDistanceYd } from './putt';
+import { puttBall, puttDistanceYd } from './putt';
 import {
   BACKSPIN_PER_LOFT,
   LIES,
-  PUTTER_ROLL_DECEL,
   PUTTER_SPREAD_MUL,
   TEMPO_DISTANCE_LOSS,
   TEMPO_MIN,
@@ -50,6 +48,7 @@ export function launchBall(
   const angle = aimRad + rng.range(-1, 1) * l.angleSpread * spreadMul;
 
   const dist = targetDistance(club, swing.power, swing.tempo, lie, powerNoise, swing.puttRangeYd);
+  if (club.isPutter) return puttBall(from, angle, dist, lie, club.rollFactor);
   const dir = { x: Math.cos(angle), y: Math.sin(angle) };
   const ball: BallState = {
     pos: { x: from.x, y: from.y },
@@ -65,14 +64,6 @@ export function launchBall(
     inTree: -1,
   };
   if (dist <= 1e-6) return ball;
-
-  if (club.isPutter) {
-    const speed = Math.sqrt(2 * PUTTER_ROLL_DECEL * dist);
-    ball.vel = { x: dir.x * speed, y: dir.y * speed };
-    ball.phase = 'roll';
-    ball.fringePutt = lie !== Surface.Green; // putting from the fringe: see PUTT_FRINGE_DECEL
-    return ball;
-  }
 
   const speed = launchSpeedForCarry(dist, club.loftRad);
   const horiz = speed * Math.cos(club.loftRad);

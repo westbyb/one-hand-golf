@@ -97,6 +97,16 @@ export const PUTT_MARK_MAX_PULL = 0.75; // the cup mark sits at most this fracti
 export const PUTT_REACH_MAX_PULL = 0.9; // the uphill-equivalent roll to the cup needs at most this fraction of the pull (steep uphill putts get a longer range)
 export const PUTT_SLOPE_SAMPLES = 16; // green slope samples along the ball-to-cup line when estimating the uphill-equivalent roll
 
+// Putt read (sim/predict.ts, sim/putt.ts puttSetup): the putting view's predicted roll and the
+// plays-like distance both run the real launch and step at perfect execution (no spread, no push).
+export const PREDICT_MAX_STEPS = 20 * STEP_HZ; // sim steps one predicted roll may take (20 s; a putt on a generated green stops well inside it); a roll still moving then ends there
+export const PREDICT_SAMPLE_STEPS = 6; // the predicted path keeps one point every this many steps (20 per second of roll) plus the stop
+export const PLAYS_LIKE_ITERS = 6; // most sim rolls when finding the roll that reaches the cup (secant steps)
+export const PLAYS_LIKE_TOL_YD = 0.03; // that search stops once the roll comes to rest within this of its target along the line
+export const PLAYS_LIKE_MAX_YD = 2 * PUTT_MAX_YD; // the search never tries a flat-green roll longer than this
+export const PLAYS_LIKE_MIN_FRAC = 0.05; // a putt "plays like" another length (readout, moved cup mark) only when it differs from the flat distance by more than this fraction...
+export const PLAYS_LIKE_MIN_YD = 1 / 3; // ...and by more than this many yards (1 ft), so tap-ins on a flat green never show one
+
 // ---- Hazard backtracking ----
 export const CROSSING_STEP = 0.25; // yd; step used to walk back to the water or bounds edge
 export const CROSSING_MAX = 400; // yd; give up after walking back this far
