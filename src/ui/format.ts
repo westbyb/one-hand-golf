@@ -36,11 +36,20 @@ export function swingReadout(r: SwingResult, putt: boolean, puttFt?: number): st
     const p = r.push ?? 0;
     dir = Math.abs(p) < PUSH_STRAIGHT_RAD ? 'Straight' : p > 0 ? 'Pushed right' : 'Pulled left';
   } else {
-    const s = r.shape;
-    const side = s < 0 ? 'left' : 'right';
-    dir = s === 0 ? 'Straight' : Math.abs(s) < SLIGHT_SHAPE ? `Slight ${side}` : side === 'left' ? 'Left' : 'Right';
+    dir = shotShapeWords(r.shape, r.push ?? 0);
   }
   return `${pct} · ${dir}${r.tempo < SOFT_TEMPO ? ' · soft flick' : ''}`;
+}
+
+/** A full shot's shape in words: the curve ("Slight right"), the start line ("Pushed right"), or both ("Left to right"). */
+function shotShapeWords(shape: number, push: number): string {
+  const side = shape < 0 ? 'left' : 'right';
+  const curve = shape === 0 ? 'Straight' : Math.abs(shape) < SLIGHT_SHAPE ? `Slight ${side}` : side === 'left' ? 'Left' : 'Right';
+  if (Math.abs(push) < PUSH_STRAIGHT_RAD) return curve;
+  const start = push > 0 ? 'right' : 'left';
+  if (shape === 0) return push > 0 ? 'Pushed right' : 'Pulled left';
+  if (start !== side) return start === 'left' ? 'Left to right' : 'Right to left';
+  return push > 0 ? 'Pushed, curves right' : 'Pulled, curves left';
 }
 
 /** Aim offset from the suggested line: "On line", "3° R". offsetRad positive is clockwise (right). */
