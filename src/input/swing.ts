@@ -3,7 +3,7 @@
 
 import type { SwingResult } from '../core/types';
 import { readStroke, shotFromStroke } from './stroke';
-import { SWING_TUNING, type Hand, type SwingTuning } from './tuning';
+import { PRO_SWING, SWING_TUNING, type Hand, type SwingTuning } from './tuning';
 
 export type SwingPhase = 'idle' | 'backswing' | 'fired' | 'cancelled';
 
@@ -215,6 +215,16 @@ export class SwingRecognizer {
     const result: SwingResult = { power, tempo, shape, push };
     return { type: 'fired', result };
   }
+}
+
+/**
+ * Swing tuning fields that the pro tier tightens: pro values when pro, the normal ones otherwise.
+ * Assign it over a recogniser's tuning to switch without touching other live fields.
+ */
+export function precisionTuning(pro: boolean): Partial<SwingTuning> {
+  const out: Partial<SwingTuning> = {};
+  for (const k of Object.keys(PRO_SWING) as (keyof typeof PRO_SWING)[]) out[k] = pro ? PRO_SWING[k] : SWING_TUNING[k];
+  return out;
 }
 
 /** Raw flick angle (radians, positive right) to a putt's push in radians, after bias and the putt dead zone. */

@@ -25,6 +25,7 @@ Paths are relative to `src/`.
 | `startPushMaxDeg` | input/tuning.ts:52 | How far off the aim line the ball can start, degrees | 2.5 | "Pushes and pulls are too wild": lower. "Start line barely shows": raise (4) |
 | `curveDeadZoneDeg` | input/tuning.ts:53 | Bend of the drawn stroke (start to end direction) that still flies with no curve | 12 | "Every shot curves": raise (15-18). "My drawn curves don't curve": lower |
 | `curveFullDeg` | input/tuning.ts:54 | Bend of the drawn stroke that gives full curve | 60 | "Hard to hit a big hook": lower (45). "A little bend curves too much": raise |
+| `PRO_SWING` | input/tuning.ts:79 | Pro tier only: tighter start and curve windows and bigger misses for full swings | dead zones 2 and 6, full 25 and 45, push 4 | "Pro is impossible": widen the dead zones toward 5 and 12. "Pro feels like Hard": narrow them |
 | `curveMinTravelPx` | input/tuning.ts:55 | Up-strokes shorter than this cannot curve (too short to read a bend) | 30 | "Chips curve by accident": raise. "Short shots can't be shaped": lower |
 | `handBiasDeg.right` | input/tuning.ts:60 | Natural leftward drift of a right thumb, taken off the start line first | -4 | "My straight flicks start left": make more negative (-6). "They start right": move toward 0 |
 | `handBiasDeg.left` | input/tuning.ts:61 | Mirror for left-handed play | 4 | Mirror of the above |

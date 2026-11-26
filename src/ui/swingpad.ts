@@ -2,7 +2,7 @@
 // readout after the shot. Lifting without a flick cancels, and says so.
 import type { SwingResult } from '../core/types';
 import { attachSwing } from '../input/dom';
-import { SwingRecognizer, type SwingLive } from '../input/swing';
+import { precisionTuning, SwingRecognizer, type SwingLive } from '../input/swing';
 import { SWING_TUNING, type Hand } from '../input/tuning';
 import { el, setText, type Placer } from './dom';
 import { swingReadout } from './format';
@@ -80,6 +80,11 @@ export class SwingPad {
 
   setHand(hand: Hand): void {
     this.recognizer.hand = hand;
+  }
+
+  /** Pro tier: full swings read the stroke with tighter tolerances (input/tuning.ts PRO_SWING). */
+  setPro(pro: boolean): void {
+    Object.assign(this.recognizer.tuning, precisionTuning(pro));
   }
 
   /**

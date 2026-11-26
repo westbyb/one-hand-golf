@@ -55,7 +55,7 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 const isVec = (x: unknown): boolean => isObj(x) && isNum(x.x) && isNum(x.y);
 const PHASES = ['intro', 'aiming', 'swinging', 'ballMoving', 'penalty', 'holed', 'scoreCard'];
 const MODES = ['endless', 'seeded', 'daily'];
-const TIERS: readonly unknown[] = ['easy', 'medium', 'hard'] satisfies Tier[];
+const TIERS: readonly unknown[] = ['easy', 'medium', 'hard', 'pro'] satisfies Tier[];
 
 export function saveSettings(storage: KeyValueStorage, s: Settings): boolean {
   return write(storage, SAVE_KEY_SETTINGS, s);

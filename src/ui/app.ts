@@ -186,6 +186,7 @@ export class Game {
   /** Sync everything to the round as it stands (start, restore, new round). */
   private enterRound(): void {
     this.pad.abort();
+    this.pad.setPro(this.round.tier === 'pro'); // pro: tighter full swings for the whole round
     this.ensureHole();
     this.mapOn = this.greenOn = false;
     const r = this.round;
@@ -552,7 +553,8 @@ export class Game {
     } else if (r.phase === 'aiming' || r.phase === 'swinging') {
       mode = this.mapOn ? 'overview' : this.greenOn ? 'green' : this.club.isPutter ? 'putting' : 'aiming';
       showAim = true;
-      if (mode === 'putting' && this.pad.putt) puttPath = this.puttLine.path(r.hole, r.ball, r.lie, this.club, this.pad.putt, aimRad, r.phase === 'swinging' ? this.pad.recognizer.live.backswing : null);
+      // Pro reads the green alone: no predicted roll, only the straight aim line.
+      if (mode === 'putting' && this.pad.putt && r.tier !== 'pro') puttPath = this.puttLine.path(r.hole, r.ball, r.lie, this.club, this.pad.putt, aimRad, r.phase === 'swinging' ? this.pad.recognizer.live.backswing : null);
     } else if (r.phase === 'ballMoving') {
       const a = this.stoppedFor >= 0 ? 1 : this.loop.alpha;
       const p = this.prevBall;

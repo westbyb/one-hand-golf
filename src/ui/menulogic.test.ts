@@ -63,5 +63,7 @@ describe('difficulty tier labels', () => {
   it('notes a tier change that waits for the next round', () => {
     expect(tierNote('medium', 'medium')).toBe('');
     expect(tierNote('hard', 'easy')).toContain('Hard holes start with your next round');
+    expect(tierNote('pro', 'hard')).toContain('Pro holes start with your next round');
+    expect(courseLabel('endless', 'pro')).toBe('Endless, Pro');
   });
 });

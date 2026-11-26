@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readStroke, shotFromStroke, type StrokePoint } from './stroke';
+import { precisionTuning } from './swing';
 import { SWING_TUNING } from './tuning';
 
 const DEG = Math.PI / 180;
@@ -51,5 +52,26 @@ describe('shotFromStroke', () => {
     expect(s.shape).toBe(0);
     expect(s.push).toBeCloseTo(T.startPushMaxDeg * DEG, 9);
     expect(shotFromStroke({ chordRad: 0, curveRad: -150 * DEG }, 'left', T).shape).toBe(-1);
+  });
+});
+
+describe('pro tier precision', () => {
+  const PRO = { ...T, ...precisionTuning(true) };
+  it('a slightly crooked stroke flies straight normally but is punished on pro', () => {
+    const read = { chordRad: 5 * DEG, curveRad: 10 * DEG };
+    expect(shotFromStroke(read, 'right', T)).toEqual({ shape: 0, push: 0 });
+    const pro = shotFromStroke(read, 'right', PRO);
+    expect(pro.shape).toBeGreaterThan(0);
+    expect(pro.push).toBeGreaterThan(0);
+  });
+
+  it('full misses go further offline on pro, and switching back restores the normal tuning', () => {
+    const read = { chordRad: 50 * DEG, curveRad: 0 };
+    expect(shotFromStroke(read, 'right', PRO).push).toBeGreaterThan(shotFromStroke(read, 'right', T).push);
+    expect({ ...PRO, ...precisionTuning(false) }).toEqual(T);
+  });
+
+  it('a dead straight stroke still flies dead straight on pro', () => {
+    expect(shotFromStroke({ chordRad: 0, curveRad: 0 }, 'right', PRO)).toEqual({ shape: 0, push: 0 });
   });
 });
