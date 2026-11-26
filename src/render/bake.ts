@@ -2,7 +2,7 @@
 // canopies at ~4 px per yard over the whole hole, plus a sharper ground bake of the green area.
 // All texture noise is hashed from the hole seed and world position, so it never flickers.
 import { Surface, type Hole, type Vec2 } from '../core/types';
-import { fieldSlope } from '../gen/green';
+import { GreenShade } from './greenShade';
 import * as P from './palette';
 import * as T from './tuning';
 import { hash2, holeSeed } from './noise';
@@ -341,6 +341,8 @@ function texture(
   const coarse2 = new Lattice(seed + 2, x0, y0, w, h, (canopy ? 1.5 : T.NOISE_COARSE_YD) / 2.7);
   const g = hole.grid;
   const fineSeed = seed + Math.round(1 / sx); // separate speckle per resolution
+  const gb = bounds(hole.shapes.green.length ? hole.shapes.green : [hole.cup]);
+  const gs = new GreenShade(hole.green, { x: (gb.x0 + gb.x1) / 2, y: (gb.y0 + gb.y1) / 2 }, SUN_X, SUN_Y);
   for (let py = 0; py < H; py++) {
     const wy = y0 + (py + 0.5) * sy;
     const row = Math.min(g.rows - 1, Math.max(0, Math.floor(wy / g.cell))) * g.cols;
@@ -349,7 +351,7 @@ function texture(
       if (canopy && d[i + 3] === 0) continue;
       const wx = x0 + (px + 0.5) * sx;
       let fine: number, crs: number;
-      let shade = 1;
+      let sr = 1, sg = 1, sb = 1;
       if (canopy) {
         fine = P.CANOPY_NOISE_FINE;
         crs = P.CANOPY_NOISE_FINE;
@@ -360,16 +362,17 @@ function texture(
         fine = amp[0];
         crs = amp[1];
         if (surf === Surface.Green) {
-          const sl = fieldSlope(hole.green, { x: wx, y: wy });
-          shade = 1 - (sl.x * SUN_X + sl.y * SUN_Y) * P.GREEN_SLOPE_SHADE;
+          gs.at(wx, wy);
+          sr = gs.r;
+          sg = gs.g;
+          sb = gs.b;
         }
       }
-      const n = (hash2(fineSeed, px, py) * 2 - 1) * fine
+      const n = 1 + (hash2(fineSeed, px, py) * 2 - 1) * fine
         + (coarse.sample(wx, wy) * 0.65 + coarse2.sample(wx, wy) * 0.35) * crs;
-      const f = shade * (1 + n);
-      d[i] = d[i] * f;
-      d[i + 1] = d[i + 1] * f;
-      d[i + 2] = d[i + 2] * f;
+      d[i] = d[i] * sr * n;
+      d[i + 1] = d[i + 1] * sg * n;
+      d[i + 2] = d[i + 2] * sb * n;
     }
   }
   ctx.putImageData(img, 0, 0);
