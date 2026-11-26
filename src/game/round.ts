@@ -1,6 +1,6 @@
 ﻿// Round state machine (DESIGN 10.4): intro, aiming, swinging, ball moving, penalty, holed, score card.
 import { Surface } from '../core/types';
-import type { BallEvent, GenerateHole, Hole, Rng, Vec2 } from '../core/types';
+import type { BallEvent, GenerateHole, Hole, Rng, Tier, Vec2 } from '../core/types';
 import { createRng, hash } from '../core/rng';
 import { generateHole } from '../gen';
 import type { Mode } from './seed';
@@ -33,6 +33,7 @@ export interface RoundSnapshot {
   shotLie: Surface;
   penalty: PenaltyKind | null; // set while in the penalty phase
   result: HoleResult | null; // set from holed on
+  tier?: Tier; // hole difficulty tier; missing in saves from before tiers (easy)
 }
 
 export interface StartOptions {
@@ -40,6 +41,7 @@ export interface StartOptions {
   seed: number;
   card?: ScoreCard; // defaults to a fresh card
   generate?: GenerateHole; // defaults to the real generator
+  tier?: Tier; // hole difficulty tier, defaults to easy
 }
 
 const shotSalt = (holeIndex: number, strokes: number): number => holeIndex * 1000 + strokes;
@@ -47,6 +49,7 @@ const shotSalt = (holeIndex: number, strokes: number): number => holeIndex * 100
 export class Round {
   readonly mode: Mode;
   readonly seed: number;
+  readonly tier: Tier; // fixed for the round so a reload regenerates the same holes
   card: ScoreCard;
   holeIndex = 0;
   phase: RoundPhase = 'intro';
@@ -60,23 +63,24 @@ export class Round {
   private readonly generate: GenerateHole;
   private cached: Hole | null = null;
 
-  private constructor(mode: Mode, seed: number, card: ScoreCard, generate: GenerateHole) {
+  private constructor(mode: Mode, seed: number, card: ScoreCard, generate: GenerateHole, tier: Tier = 'easy') {
     this.mode = mode;
     this.seed = seed >>> 0;
+    this.tier = tier;
     this.card = card;
     this.generate = generate;
   }
 
   /** Starts hole 1 in the intro. */
   static start(opts: StartOptions): Round {
-    const r = new Round(opts.mode, opts.seed, opts.card ?? newCard(), opts.generate ?? generateHole);
+    const r = new Round(opts.mode, opts.seed, opts.card ?? newCard(), opts.generate ?? generateHole, opts.tier);
     r.setupHole(0);
     return r;
   }
 
   /** Rebuilds a round from a snapshot. */
   static restore(snap: RoundSnapshot, card: ScoreCard, generate: GenerateHole = generateHole): Round {
-    const r = new Round(snap.mode, snap.seed, card, generate);
+    const r = new Round(snap.mode, snap.seed, card, generate, snap.tier);
     r.holeIndex = snap.holeIndex;
     r.phase = snap.phase;
     r.ball = { ...snap.ball };
@@ -92,7 +96,7 @@ export class Round {
   /** The current hole, generated on demand. */
   get hole(): Hole {
     if (!this.cached || this.cached.index !== this.holeIndex) {
-      this.cached = this.generate(this.seed, this.holeIndex);
+      this.cached = this.generate(this.seed, this.holeIndex, this.tier);
     }
     return this.cached;
   }
@@ -215,6 +219,7 @@ export class Round {
       holeIndex: this.holeIndex,
       penalty: this.penalty,
       result: this.result ? { ...this.result } : null,
+      tier: this.tier,
     };
     if (this.phase === 'swinging') {
       return { ...base, phase: 'aiming', ball: { ...this.ball }, lie: this.lie, strokes: this.strokes, shotFrom: { ...this.shotFrom }, shotLie: this.shotLie };
