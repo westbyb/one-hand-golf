@@ -1,6 +1,6 @@
-﻿import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { newCard, recordHole } from '../game';
-import { roundInProgress, scoreRows, shareLink, summaryLines, totalLine } from './menulogic';
+import { courseLabel, roundInProgress, scoreRows, shareLink, summaryLines, tierNote, totalLine } from './menulogic';
 
 describe('score card rows', () => {
   it('lists holes with strokes, par and to-par, and a running total', () => {
@@ -53,3 +53,15 @@ describe('shareLink', () => {
   });
 });
 
+
+describe('difficulty tier labels', () => {
+  it('names the tier in the menu title only when it is not easy', () => {
+    expect(courseLabel('endless', 'easy')).toBe('Endless');
+    expect(courseLabel('daily', 'hard')).toBe('Daily, Hard');
+  });
+
+  it('notes a tier change that waits for the next round', () => {
+    expect(tierNote('medium', 'medium')).toBe('');
+    expect(tierNote('hard', 'easy')).toContain('Hard holes start with your next round');
+  });
+});

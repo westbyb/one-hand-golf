@@ -1,4 +1,5 @@
 ﻿// Pure logic behind the menu sheet (no DOM): score card rows, share, "round in progress".
+import type { Tier } from '../core/types';
 import type { Mode, NineSummary, ScoreCard } from '../game';
 import { formatToPar, scoreName } from './format';
 
@@ -34,6 +35,20 @@ export function roundInProgress(r: { strokes: number; holeIndex: number; played:
 
 export function modeLabel(mode: Mode): string {
   return mode === 'daily' ? 'Daily' : mode === 'seeded' ? 'Seeded' : 'Endless';
+}
+
+export function tierLabel(tier: Tier): string {
+  return tier === 'hard' ? 'Hard' : tier === 'medium' ? 'Medium' : 'Easy';
+}
+
+/** Menu title for a course: the mode, plus the tier when it is not easy. */
+export function courseLabel(mode: Mode, tier: Tier): string {
+  return tier === 'easy' ? modeLabel(mode) : `${modeLabel(mode)}, ${tierLabel(tier)}`;
+}
+
+/** Settings page note when the chosen tier differs from the round being played. */
+export function tierNote(chosen: Tier, playing: Tier): string {
+  return chosen === playing ? '' : `${tierLabel(chosen)} holes start with your next round.\nTap New round to play them now.`;
 }
 
 /** Text lines of the nine-hole summary card (DESIGN 7). */
