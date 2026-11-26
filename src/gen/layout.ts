@@ -2,6 +2,7 @@
 import type { Vec2 } from '../core/types';
 import type { Path } from './geom';
 import type { HalfWidths } from './shapes';
+import type { TierProfile } from './tuning';
 
 export interface Layout {
   par: 3 | 4 | 5;
@@ -19,4 +20,5 @@ export interface Layout {
   greenPoly: Vec2[];
   fringe: Vec2[];
   teePoly: Vec2[];
+  tier: TierProfile; // the player's difficulty tier
 }

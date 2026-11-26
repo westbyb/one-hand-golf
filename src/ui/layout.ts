@@ -84,6 +84,10 @@ export const LAYOUT = {
   setHand: colAt(0, 3, sheetRow(1)),
   setSound: colAt(1, 3, sheetRow(1)),
   setHaptics: colAt(2, 3, sheetRow(1)),
+  // Hole difficulty tier for new rounds (settings page, top row).
+  setTierEasy: colAt(0, 3, sheetRow(0)),
+  setTierMedium: colAt(1, 3, sheetRow(0)),
+  setTierHard: colAt(2, 3, sheetRow(0)),
   seedInput: { left: L(0, G), top: sheetRow(0), width: L(2 / 3, (-2 * G - 2 * GAP) * 2 / 3 + GAP), height: L(0, BTN), interactive: true },
   seedGo: colAt(2, 3, sheetRow(0)),
   seedEndless: colAt(0, 3, sheetRow(1)),

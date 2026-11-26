@@ -127,7 +127,9 @@ export interface Rng {
 }
 
 // Function signatures (implemented in gen/ and sim/).
-export type GenerateHole = (courseSeed: number, index: number) => Hole;
+/** Hole difficulty tier chosen by the player: easy is the original course, medium and hard play from longer tees. */
+export type Tier = 'easy' | 'medium' | 'hard';
+export type GenerateHole = (courseSeed: number, index: number, tier?: Tier) => Hole;
 export type SurfaceAt = (hole: Hole, p: Vec2) => Surface;
 /** Ground slope on the green at p; yards of fall per yard, pointing downhill. */
 export type GreenSlopeAt = (hole: Hole, p: Vec2) => Vec2;

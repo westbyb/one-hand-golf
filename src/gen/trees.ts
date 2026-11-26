@@ -56,7 +56,7 @@ export function placeTrees(rng: Rng, lay: Layout, grid: Grid): TreeObstacle[] {
   });
 
   // Rough clusters along the hole.
-  const clusters = intRange(rng, blend(T.TREE_CLUSTERS_EASY, T.TREE_CLUSTERS_HARD, lay.diff));
+  const clusters = intRange(rng, blend(T.TREE_CLUSTERS_EASY, T.TREE_CLUSTERS_HARD, lay.diff)) + lay.tier.treeBonus;
   for (let c = 0; c < clusters; c++) {
     const s = rng.range(T.TREE_START_YD, lay.path.length + T.TREE_PAST_GREEN_YD);
     const { p, t } = pathAt(lay.path, s);

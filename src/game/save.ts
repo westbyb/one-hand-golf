@@ -1,5 +1,5 @@
 ﻿// Saving and loading through an injected storage (localStorage-shaped), versioned.
-import type { GenerateHole } from '../core/types';
+import type { GenerateHole, Tier } from '../core/types';
 import { Round } from './round';
 import type { RoundSnapshot } from './round';
 import { newCard } from './scoring';
@@ -18,9 +18,10 @@ export interface Settings {
   sound: boolean;
   haptics: boolean;
   playerView: boolean; // camera: low behind the ball in perspective (true) or bird's eye from above (false)
+  tier: Tier; // hole difficulty for new rounds
 }
 
-export const DEFAULT_SETTINGS: Settings = { leftHanded: false, sound: true, haptics: true, playerView: false };
+export const DEFAULT_SETTINGS: Settings = { leftHanded: false, sound: true, haptics: true, playerView: false, tier: 'easy' };
 
 interface Envelope {
   v: number;
@@ -54,6 +55,7 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 const isVec = (x: unknown): boolean => isObj(x) && isNum(x.x) && isNum(x.y);
 const PHASES = ['intro', 'aiming', 'swinging', 'ballMoving', 'penalty', 'holed', 'scoreCard'];
 const MODES = ['endless', 'seeded', 'daily'];
+const TIERS: readonly unknown[] = ['easy', 'medium', 'hard'] satisfies Tier[];
 
 export function saveSettings(storage: KeyValueStorage, s: Settings): boolean {
   return write(storage, SAVE_KEY_SETTINGS, s);
@@ -65,8 +67,9 @@ export function loadSettings(storage: KeyValueStorage): Settings {
   const out = { ...DEFAULT_SETTINGS };
   if (!isObj(d)) return out;
   for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
-    if (typeof d[k] === 'boolean') out[k] = d[k] as boolean;
+    if (k !== 'tier' && typeof d[k] === 'boolean') out[k] = d[k] as boolean;
   }
+  if (TIERS.includes(d.tier)) out.tier = d.tier as Tier;
   return out;
 }
 
@@ -97,6 +100,7 @@ function validSnapshot(d: unknown): d is RoundSnapshot {
     PHASES.includes(d.phase as string) && isVec(d.ball) && isNum(d.lie) && isNum(d.strokes) && d.strokes >= 0 &&
     isVec(d.shotFrom) && isNum(d.shotLie) &&
     (d.penalty === null || d.penalty === 'water' || d.penalty === 'outOfBounds') &&
+    (d.tier === undefined || TIERS.includes(d.tier)) &&
     (d.result === null || (isObj(d.result) && isNum(d.result.strokes) && isNum(d.result.score) && typeof d.result.pickedUp === 'boolean'))
   );
 }

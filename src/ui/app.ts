@@ -126,7 +126,7 @@ export class Game {
       settings: () => this.settings,
       setSettings: (s) => this.applySettings(s),
       card: () => this.round.card,
-      course: () => ({ seed: this.round.seed, mode: this.round.mode, strokes: this.round.strokes, holeIndex: this.round.holeIndex }),
+      course: () => ({ seed: this.round.seed, mode: this.round.mode, strokes: this.round.strokes, holeIndex: this.round.holeIndex, tier: this.round.tier }),
       startCourse: (mode, seed) => this.startCourse(mode, seed),
       dismissSummary: () => {
         this.menuOpen = false; // the summary sheet set it; leaving it on would freeze the next hole
@@ -165,15 +165,15 @@ export class Game {
     const urlSeed = parseSeedParam(location.search);
     const saved = loadRound(this.storage);
     if (saved && (urlSeed === null || saved.seed === urlSeed)) return saved;
-    if (urlSeed !== null) return Round.start({ mode: 'seeded', seed: urlSeed, card: newCard(saved?.card.bests) });
-    return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests) });
+    if (urlSeed !== null) return Round.start({ mode: 'seeded', seed: urlSeed, card: newCard(saved?.card.bests), tier: this.settings.tier });
+    return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests), tier: this.settings.tier });
   }
 
   /** Endless (fresh seed), daily (today's seed) or a given seed; the URL follows the course. */
   private startCourse(mode: Mode, seed?: number): void {
     clearRound(this.storage);
     const s = mode === 'daily' ? dailySeed(dateKey(new Date())) : mode === 'seeded' ? (seed ?? freshSeed()) : freshSeed();
-    this.round = Round.start({ mode, seed: s, card: newCard(this.round.card.bests) });
+    this.round = Round.start({ mode, seed: s, card: newCard(this.round.card.bests), tier: this.settings.tier });
     const url = new URL(location.href);
     if (mode === 'seeded') url.searchParams.set(SEED_PARAM, String(s));
     else url.searchParams.delete(SEED_PARAM);

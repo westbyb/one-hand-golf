@@ -9,10 +9,24 @@ describe('save and load', () => {
   it('settings round trip and default merge', () => {
     const st = fakeStorage();
     expect(loadSettings(st)).toEqual(DEFAULT_SETTINGS);
-    saveSettings(st, { leftHanded: true, sound: false, haptics: true, playerView: true });
-    expect(loadSettings(st)).toEqual({ leftHanded: true, sound: false, haptics: true, playerView: true });
-    st.setItem(SAVE_KEY_SETTINGS, JSON.stringify({ v: SAVE_VERSION, data: { leftHanded: 'yes', sound: false } }));
+    saveSettings(st, { leftHanded: true, sound: false, haptics: true, playerView: true, tier: 'hard' });
+    expect(loadSettings(st)).toEqual({ leftHanded: true, sound: false, haptics: true, playerView: true, tier: 'hard' });
+    st.setItem(SAVE_KEY_SETTINGS, JSON.stringify({ v: SAVE_VERSION, data: { leftHanded: 'yes', sound: false, tier: 'brutal' } }));
     expect(loadSettings(st)).toEqual({ ...DEFAULT_SETTINGS, sound: false });
+  });
+
+  it('round tier survives a save, and old saves without one load as easy', () => {
+    const st = fakeStorage();
+    const r = Round.start({ mode: 'seeded', seed: 99, tier: 'medium', generate: () => Round.start({ mode: 'seeded', seed: 99 }).hole });
+    saveRound(st, r);
+    expect(loadRound(st)?.tier).toBe('medium');
+    const raw = JSON.parse(st.getItem(SAVE_KEY_ROUND)!);
+    delete raw.data.tier;
+    st.setItem(SAVE_KEY_ROUND, JSON.stringify(raw));
+    expect(loadRound(st)?.tier).toBe('easy');
+    raw.data.tier = 'brutal';
+    st.setItem(SAVE_KEY_ROUND, JSON.stringify(raw));
+    expect(loadRound(st)).toBeNull();
   });
 
   it('score card round trip', () => {

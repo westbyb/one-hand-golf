@@ -339,3 +339,143 @@ export const FALLBACK_TILT_PCT = 0.8;
 export const FALLBACK_WOBBLE_FRAC = 0.5;
 /** Max wind of the fallback hole in mph. */
 export const FALLBACK_WIND_MAX_MPH = 6;
+
+// ---- Difficulty tiers (player setting; tiers.ts) ----
+// Easy is the original course and must stay byte for byte the same: every easy value below is
+// neutral (scale 1, bonus 0, chance 0). Medium and hard borrow from real championship set-ups:
+// longer tees, narrower fairways and tighter out of bounds (US Open), small greens hemmed in by
+// sand (Pine Valley, Augusta 12), water down a whole side (Sawgrass 18, Doral 18), creeks
+// fronting greens (Augusta 13 and 15), pot and cross bunkers in the fairway (St Andrews' Hell
+// Bunker, Oakmont's Church Pews), tree-lined corridors and stronger wind (links golf).
+export interface TierProfile {
+  /** Difficulty never drops below this; the normal curve is squeezed into [floor, 1]. */
+  diffFloor: number;
+  /** Tee-to-cup length range per par [min, max]. */
+  parLengthYd: Readonly<Record<3 | 4 | 5, Range>>;
+  /** Added to the par 4 dogleg chance and the par 5 two-dogleg chance. */
+  doglegChanceBonus: number;
+  /** Multiplies the largest dogleg bend. */
+  doglegAngleScale: number;
+  /** Multiplies fairway width and its limits (par 3 aprons excepted). */
+  fairwayScale: number;
+  /** Multiplies the out-of-bounds distance from the centerline. */
+  corridorScale: number;
+  /** Multiplies green diameter. */
+  greenScale: number;
+  /** Extra green-side bunkers. */
+  greenBunkerBonus: number;
+  /** Half-angle in front of the green kept free of green-side bunkers. */
+  greenFrontClear: number;
+  /** Added to the chance of landing-zone bunkers. */
+  lzBunkerBonus: number;
+  /** Added to the chance a hole has water. */
+  waterBonus: number;
+  /** Share of par 3 water that is a pond in front of the green. */
+  frontPondShare: number;
+  /** Creeks keep this far short of the green (plus its radius). */
+  creekGreenClearYd: number;
+  /** Multiplies the max wind. */
+  windScale: number;
+  /** Extra rough tree clusters. */
+  treeBonus: number;
+  /** Chance of pot bunkers in the fairway past each landing zone and short of the green. */
+  potBunkerChance: number;
+  /** Chance of a long water hazard down one side of the hole. */
+  lateralWaterChance: number;
+}
+
+export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard', TierProfile>> = {
+  easy: {
+    diffFloor: 0,
+    parLengthYd: PAR_LENGTH_YD,
+    doglegChanceBonus: 0,
+    doglegAngleScale: 1,
+    fairwayScale: 1,
+    corridorScale: 1,
+    greenScale: 1,
+    greenBunkerBonus: 0,
+    greenFrontClear: GREEN_FRONT_CLEAR,
+    lzBunkerBonus: 0,
+    waterBonus: 0,
+    frontPondShare: FRONT_POND_SHARE,
+    creekGreenClearYd: CREEK_GREEN_CLEAR_YD,
+    windScale: 1,
+    treeBonus: 0,
+    potBunkerChance: 0,
+    lateralWaterChance: 0,
+  },
+  medium: {
+    diffFloor: 0.5,
+    parLengthYd: { 3: [130, 225], 4: [330, 460], 5: [490, 590] },
+    doglegChanceBonus: 0.1,
+    doglegAngleScale: 1.1,
+    fairwayScale: 0.92,
+    corridorScale: 0.9,
+    greenScale: 0.9,
+    greenBunkerBonus: 0,
+    greenFrontClear: 0.55,
+    lzBunkerBonus: 0.1,
+    waterBonus: 0.15,
+    frontPondShare: 0.55,
+    creekGreenClearYd: 22,
+    windScale: 1.2,
+    treeBonus: 1,
+    potBunkerChance: 0.3,
+    lateralWaterChance: 0.15,
+  },
+  hard: {
+    diffFloor: 1,
+    parLengthYd: { 3: [150, 240], 4: [370, 480], 5: [520, 610] },
+    doglegChanceBonus: 0.15,
+    doglegAngleScale: 1.2,
+    fairwayScale: 0.86,
+    corridorScale: 0.8,
+    greenScale: 0.8,
+    greenBunkerBonus: 1,
+    greenFrontClear: 0.4,
+    lzBunkerBonus: 0.15,
+    waterBonus: 0.3,
+    frontPondShare: 0.7,
+    creekGreenClearYd: 12,
+    windScale: 1.5,
+    treeBonus: 2,
+    potBunkerChance: 0.6,
+    lateralWaterChance: 0.35,
+  },
+};
+
+// ---- Pot and cross bunkers in the fairway (tiers.ts) ----
+/** Pot bunkers sit this far past a landing zone along the hole [min, max]. */
+export const POT_PAST_LZ_YD: Range = [24, 45];
+/** Pot bunkers sit this far short of the green edge on par 4s and 5s [min, max]. */
+export const POT_SHORT_OF_GREEN_YD: Range = [25, 55];
+/** Pot bunkers per group [min, max]. */
+export const POT_COUNT: Range = [1, 3];
+/** Pot bunker radius [min, max]. */
+export const POT_RADIUS_YD: Range = [2.5, 4.5];
+/** Pot bunker stretch [min, max]. */
+export const POT_ASPECT: Range = [1, 1.35];
+/** Pot bunkers in a group sit up to this fraction of the fairway half width off the line. */
+export const POT_LATERAL_FRAC = 0.85;
+/** Spacing along the hole between pots in one group [min, max]. */
+export const POT_STAGGER_YD: Range = [-7, 7];
+/** Pot bunkers keep this far from landing zones. */
+export const POT_LZ_CLEAR_YD = 16;
+/** Outline wobble of pot bunkers (rounder than other bunkers). */
+export const POT_IRREGULARITY = 0.1;
+
+// ---- Water down one side of the hole (tiers.ts) ----
+/** Lateral water starts this far along the hole, fraction of length [min, max]. */
+export const LATERAL_START_FRAC: Range = [0.3, 0.5];
+/** Lateral water ends this far short of the green centre [min, max]; negative runs alongside it. */
+export const LATERAL_END_SHORT_YD: Range = [-10, 30];
+/** Gap between the fairway edge and the water [min, max]. */
+export const LATERAL_GAP_YD: Range = [1, 5];
+/** Width of the water [min, max]. */
+export const LATERAL_WIDTH_YD: Range = [14, 26];
+/** Lateral water keeps this far from landing zones. */
+export const LATERAL_LZ_CLEAR_YD = 14;
+/** Lateral water keeps this far from the green edge. */
+export const LATERAL_GREEN_CLEAR_YD = 5;
+/** Tries to fit lateral water before giving up on it. */
+export const LATERAL_TRIES = 3;

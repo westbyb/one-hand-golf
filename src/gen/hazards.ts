@@ -11,7 +11,7 @@ import { atDiff, blend, intRange, range, side } from './util';
 export function landingBunkers(rng: Rng, lay: Layout): Vec2[][] {
   if (lay.plain) return [];
   const out: Vec2[][] = [];
-  const chance = atDiff(T.LZ_BUNKER_CHANCE, lay.diff);
+  const chance = atDiff(T.LZ_BUNKER_CHANCE, lay.diff) + lay.tier.lzBunkerBonus;
   for (const sLZ of lay.lzS) {
     if (rng.float() >= chance) continue;
     const first = side(rng);
@@ -39,13 +39,13 @@ export function landingBunkers(rng: Rng, lay: Layout): Vec2[][] {
 /** Bunkers around the green, leaving its front open. */
 export function greenBunkers(rng: Rng, lay: Layout): Vec2[][] {
   if (lay.plain) return [];
-  const count = intRange(rng, blend(T.GREEN_BUNKERS_EASY, T.GREEN_BUNKERS_HARD, lay.diff));
+  const count = intRange(rng, blend(T.GREEN_BUNKERS_EASY, T.GREEN_BUNKERS_HARD, lay.diff)) + lay.tier.greenBunkerBonus;
   const angles: number[] = [];
   const out: Vec2[][] = [];
   for (let i = 0; i < count; i++) {
     for (let tries = 0; tries < T.GREEN_BUNKER_TRIES; tries++) {
       // 0 is the back of the green, +/-pi the front.
-      const phi = rng.range(-Math.PI + T.GREEN_FRONT_CLEAR, Math.PI - T.GREEN_FRONT_CLEAR);
+      const phi = rng.range(-Math.PI + lay.tier.greenFrontClear, Math.PI - lay.tier.greenFrontClear);
       if (angles.some((a) => Math.abs(a - phi) < T.GREEN_BUNKER_SEPARATION)) continue;
       const dirAngle = lay.approach + phi;
       const dir = fromAngle(dirAngle);
@@ -101,7 +101,7 @@ function creek(rng: Rng, lay: Layout): Vec2[] | null {
     spans.push([lo, s - T.CREEK_LZ_CLEAR_YD]);
     lo = Math.max(lo, s + T.CREEK_LZ_CLEAR_YD);
   }
-  spans.push([lo, lay.path.length - lay.greenRadius - T.CREEK_GREEN_CLEAR_YD]);
+  spans.push([lo, lay.path.length - lay.greenRadius - lay.tier.creekGreenClearYd]);
   const open = spans.filter(([a, b]) => b > a);
   if (open.length === 0) return null;
   const [a, b] = rng.pick(open);
@@ -128,11 +128,11 @@ function creek(rng: Rng, lay: Layout): Vec2[] | null {
 
 /** Water for the hole: none, a pond beside the line, a creek across it, or a par 3 front pond. */
 export function water(rng: Rng, lay: Layout): Vec2[][] {
-  if (lay.plain || rng.float() >= atDiff(T.WATER_CHANCE, lay.diff)) return [];
+  if (lay.plain || rng.float() >= atDiff(T.WATER_CHANCE, lay.diff) + lay.tier.waterBonus) return [];
   const kindRoll = rng.float();
   for (let tries = 0; tries < T.WATER_TRIES; tries++) {
     let poly: Vec2[] | null;
-    if (lay.par === 3) poly = kindRoll < T.FRONT_POND_SHARE ? frontPond(rng, lay) : sidePond(rng, lay);
+    if (lay.par === 3) poly = kindRoll < lay.tier.frontPondShare ? frontPond(rng, lay) : sidePond(rng, lay);
     else poly = kindRoll < T.CREEK_SHARE ? creek(rng, lay) : sidePond(rng, lay);
     if (poly && waterFits(poly, lay)) return [poly];
   }

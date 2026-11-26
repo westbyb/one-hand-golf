@@ -1,16 +1,17 @@
 ﻿// Menu bottom sheet (DESIGN 4.1, 4.4, 7): main page, score card, settings, course seed and modes,
 // new-round confirmation and the nine-hole summary. Every control comes from the layout table.
+import type { Tier } from '../core/types';
 import type { Mode, NineSummary, ScoreCard, Settings } from '../game';
 import { buildSeedLink, seedFromText } from '../game';
 import { button, el, setText, show, type Placer } from './dom';
 import type { ControlId } from './layout';
-import { modeLabel, roundInProgress, scoreRows, shareLink, summaryLines, totalLine } from './menulogic';
+import { courseLabel, modeLabel, roundInProgress, scoreRows, shareLink, summaryLines, tierLabel, tierNote, totalLine } from './menulogic';
 
 export interface MenuHost {
   settings(): Settings;
   setSettings(s: Settings): void; // apply at once and save
   card(): ScoreCard;
-  course(): { seed: number; mode: Mode; strokes: number; holeIndex: number };
+  course(): { seed: number; mode: Mode; strokes: number; holeIndex: number; tier: Tier };
   startCourse(mode: Mode, seed?: number): void; // endless: fresh seed, daily: today's, seeded: seed
   dismissSummary(): void;
   onClose(): void;
@@ -30,6 +31,7 @@ export class Menu {
   private readonly handBtn: HTMLButtonElement;
   private readonly soundBtn: HTMLButtonElement;
   private readonly hapticsBtn: HTMLButtonElement;
+  private readonly tierBtns: [Tier, HTMLButtonElement][];
   private readonly pages = new Map<Page, HTMLElement[]>();
   private page: Page = 'main';
   private pending: { mode: Mode; seed?: number } | null = null;
@@ -59,6 +61,8 @@ export class Menu {
     this.handBtn = btn('setHand', '', () => this.change({ leftHanded: !this.host.settings().leftHanded }));
     this.soundBtn = btn('setSound', '', () => this.change({ sound: !this.host.settings().sound }));
     this.hapticsBtn = btn('setHaptics', '', () => this.change({ haptics: !this.host.settings().haptics }));
+    const tierBtn = (id: ControlId, tier: Tier): [Tier, HTMLButtonElement] => [tier, btn(id, '', () => this.change({ tier }))];
+    this.tierBtns = [tierBtn('setTierEasy', 'easy'), tierBtn('setTierMedium', 'medium'), tierBtn('setTierHard', 'hard')];
 
     this.input = placer.place(el('input', 'ohg-sheet-input', this.wrap), 'seedInput');
     this.input.type = 'text';
@@ -84,7 +88,7 @@ export class Menu {
 
     this.pages.set('main', [sc, se, nr, sd, this.closeBtn]);
     this.pages.set('card', [this.list, this.closeBtn]);
-    this.pages.set('settings', [this.handBtn, this.soundBtn, this.hapticsBtn, this.closeBtn]);
+    this.pages.set('settings', [...this.tierBtns.map(([, b]) => b), this.handBtn, this.soundBtn, this.hapticsBtn, this.closeBtn]);
     this.pages.set('seed', [this.input, go, en, da, sh, this.closeBtn]);
     this.pages.set('confirm', [no, yes]);
     this.pages.set('summary', [this.closeBtn]);
@@ -139,7 +143,7 @@ export class Menu {
     let body = '';
     let close = 'Back';
     if (page === 'main') {
-      title = `Menu  -  ${modeLabel(h.mode)}`;
+      title = `Menu  -  ${courseLabel(h.mode, h.tier)}`;
       close = 'Close';
     } else if (page === 'card') {
       const card = this.host.card();
@@ -147,6 +151,7 @@ export class Menu {
       this.fillList(card);
     } else if (page === 'settings') {
       title = 'Settings';
+      body = tierNote(this.host.settings().tier, h.tier);
       this.syncSettings();
     } else if (page === 'seed') {
       title = `Seed ${h.seed}  -  ${modeLabel(h.mode)}`;
@@ -195,6 +200,8 @@ export class Menu {
     set(this.handBtn, 'Hand', false, s.leftHanded ? 'Left' : 'Right');
     set(this.soundBtn, 'Sound', s.sound, s.sound ? 'On' : 'Off');
     set(this.hapticsBtn, 'Haptics', s.haptics, s.haptics ? 'On' : 'Off');
+    for (const [tier, b] of this.tierBtns) set(b, 'Holes', s.tier === tier, tierLabel(tier));
+    if (this.page === 'settings') setText(this.body, tierNote(s.tier, this.host.course().tier));
   }
 
   // ---------------------------------------------------------------- modes

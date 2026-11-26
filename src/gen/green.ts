@@ -47,10 +47,11 @@ export interface LocalGreen {
   bumps: GreenBump[];
 }
 
-export function buildGreen(rng: Rng, diff: number, plain: boolean): LocalGreen {
+/** sizeScale: difficulty tier shrink of the diameter (1 = none). */
+export function buildGreen(rng: Rng, diff: number, plain: boolean, sizeScale = 1): LocalGreen {
   const diameter = plain
     ? T.FALLBACK_GREEN_DIAMETER_YD
-    : range(rng, blend(T.GREEN_DIAMETER_EASY_YD, T.GREEN_DIAMETER_HARD_YD, diff));
+    : range(rng, blend(T.GREEN_DIAMETER_EASY_YD, T.GREEN_DIAMETER_HARD_YD, diff)) * sizeScale;
   const radius = diameter / 2;
   const aspect = plain ? 1 : range(rng, T.GREEN_ASPECT);
   const irregularity = T.GREEN_IRREGULARITY * (plain ? T.FALLBACK_WOBBLE_FRAC : 1);
