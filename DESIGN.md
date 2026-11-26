@@ -214,6 +214,15 @@ better. This is the guard that keeps "infinite" from meaning "sometimes broken".
 A difficulty value rises from 0 to 1 over the first 18 holes, then wobbles between 0.6 and 1.
 It narrows fairways, adds hazards, strengthens wind and steepens greens. Hole 1 is always gentle.
 
+On top of that curve the player picks a tier in Settings (Easy, Medium, Hard), kept with the round
+and applied from the next round. Easy is the curve above, unchanged. Medium and Hard lift the
+curve's floor (Hard starts at full difficulty on hole 1) and borrow from championship set-ups:
+longer tees (Hard: par 3 150-240 y, par 4 370-480 y, par 5 520-610 y), narrower fairways and
+tighter out of bounds, smaller greens with sand pinching the front, more water (front ponds on par
+3s, creeks just short of greens), pot bunkers in the fairway past the landing zone and short of the
+green (Hell Bunker, Church Pews), water hugging one side of the hole (Sawgrass 18), more trees and
+up to 1.5x the wind. The same fairness checks and bot playtest apply to every tier.
+
 ## 7. Modes, scoring, saving
 
 - **Endless** (default): hole after hole, running score against par. A summary card every 9 holes.
