@@ -3,7 +3,7 @@
 import type { BallState, Vec2 } from '../core/types';
 import * as T from './tuning';
 
-export type CameraMode = 'aiming' | 'flight' | 'putting' | 'overview';
+export type CameraMode = 'aiming' | 'flight' | 'putting' | 'overview' | 'green';
 
 /**
  * Which camera the player picked: 'top' looks straight down (bird's eye); 'player' stands behind the
@@ -26,6 +26,29 @@ export interface CameraPose {
 /** Screen rotation that turns world direction aimRad (0 = +x, clockwise) into screen up. */
 export function rotationForAim(aimRad: number): number {
   return -Math.PI / 2 - aimRad;
+}
+
+/**
+ * Bounds of points in the frame rotated by rot (as the screen shows it), grown by pad yards on
+ * every side: the centre back in world yards, the width across and the height up the screen.
+ */
+export function rotatedBounds(points: readonly Vec2[], rot: number, pad = 0): { cx: number; cy: number; w: number; h: number } {
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of points) {
+    const rx = p.x * c - p.y * s;
+    const ry = p.x * s + p.y * c;
+    if (rx < x0) x0 = rx;
+    if (rx > x1) x1 = rx;
+    if (ry < y0) y0 = ry;
+    if (ry > y1) y1 = ry;
+  }
+  if (!(x1 >= x0)) { x0 = x1 = y0 = y1 = 0; }
+  const mx = (x0 + x1) / 2;
+  const my = (y0 + y1) / 2;
+  // Back to world: inverse rotation.
+  return { cx: mx * c + my * s, cy: -mx * s + my * c, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
 }
 
 /** Zoom (px per yard) that puts a point fitYd ahead of the ball near the top of the view. */
@@ -109,6 +132,7 @@ export class Camera {
   private puttRolling = false; // a putt is rolling under the putting view
   private rollZoom = 0; // px per yard, putting zoom so far this roll (only closes in unless framing needs room)
   private holdLeft = 0; // seconds the finished putt's view still holds
+  private greenPts: readonly Vec2[] = []; // green outline, yards (green view)
 
   /** Drop any putt hold or roll state (new hole). */
   clearHold(): void {
@@ -124,26 +148,17 @@ export class Camera {
   /** Overview frame: rotate so dirRad points up and fit all points. Call once per hole. */
   setOverview(points: readonly Vec2[], dirRad: number): void {
     const rot = rotationForAim(dirRad);
-    const c = Math.cos(rot);
-    const s = Math.sin(rot);
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const p of points) {
-      const rx = p.x * c - p.y * s;
-      const ry = p.x * s + p.y * c;
-      if (rx < x0) x0 = rx;
-      if (rx > x1) x1 = rx;
-      if (ry < y0) y0 = ry;
-      if (ry > y1) y1 = ry;
-    }
-    if (!(x1 >= x0)) { x0 = x1 = y0 = y1 = 0; }
-    const mx = (x0 + x1) / 2;
-    const my = (y0 + y1) / 2;
-    // Back to world: inverse rotation.
-    this.ovCx = mx * c + my * s;
-    this.ovCy = -mx * s + my * c;
-    this.ovW = Math.max(1, x1 - x0);
-    this.ovH = Math.max(1, y1 - y0);
+    const b = rotatedBounds(points, rot);
+    this.ovCx = b.cx;
+    this.ovCy = b.cy;
+    this.ovW = Math.max(1, b.w);
+    this.ovH = Math.max(1, b.h);
     this.ovRot = rot;
+  }
+
+  /** Green outline for the green view. Call once per hole. */
+  setGreen(points: readonly Vec2[]): void {
+    this.greenPts = points;
   }
 
   /** Set the target pose for a mode. clubYd is the club's full distance. */
@@ -151,12 +166,12 @@ export class Camera {
     const rolling = ball.phase === 'roll' || ball.phase === 'flight';
     if (this.holdLeft > 0) {
       // A finished putt holds its view; the map or a new roll takes over at once.
-      if (mode === 'overview' || (mode === 'putting' && rolling)) this.holdLeft = 0;
+      if (mode === 'overview' || mode === 'green' || (mode === 'putting' && rolling)) this.holdLeft = 0;
       else return;
     }
     if (mode !== 'putting') this.puttRolling = false;
     this.mode = mode;
-    const persp = this.view === 'player' && mode !== 'overview';
+    const persp = this.view === 'player' && mode !== 'overview' && mode !== 'green';
     if (persp !== this.persp) {
       this.persp = persp;
       this.jump = true;
@@ -178,6 +193,10 @@ export class Camera {
       t.rot = this.ovRot;
       t.ax = w / 2;
       t.ay = top + m + availH / 2;
+      return;
+    }
+    if (mode === 'green') {
+      this.frameGreen(ball.pos, cup);
       return;
     }
     t.rot = rotationForAim(aimRad);
@@ -223,6 +242,29 @@ export class Camera {
       const out = Math.max(T.FLIGHT_MIN_ZOOM_FRAC, 1 - Math.max(0, ball.z) * T.FLIGHT_ZOOM_OUT_PER_YD);
       t.zoom = aimZoom * out;
     }
+  }
+
+  /**
+   * Green view target: top-down over the green from wherever the ball lies, the line from the ball
+   * to the cup pointing up, the whole green (plus a fringe) fitted into the display area above the
+   * thumb zone.
+   */
+  private frameGreen(from: Vec2, cup: Vec2): void {
+    const t = this.target;
+    const { w, h } = this;
+    const dx = cup.x - from.x;
+    const dy = cup.y - from.y;
+    if (dx * dx + dy * dy > 1e-6) t.rot = rotationForAim(Math.atan2(dy, dx));
+    const b = rotatedBounds(this.greenPts.length ? this.greenPts : [cup], t.rot, T.GREEN_VIEW_PAD_YD);
+    const m = T.OVERVIEW_MARGIN * Math.min(w, h);
+    const top = T.OVERVIEW_TOP_RESERVE * h;
+    const availW = Math.max(1, w - 2 * m);
+    const availH = Math.max(1, T.GREEN_VIEW_BOTTOM * h - top - 2 * m);
+    t.zoom = Math.min(availW / Math.max(1, b.w), availH / Math.max(1, b.h));
+    t.cx = b.cx;
+    t.cy = b.cy;
+    t.ax = w / 2;
+    t.ay = top + m + availH / 2;
   }
 
   /**

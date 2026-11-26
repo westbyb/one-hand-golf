@@ -26,7 +26,12 @@ export const FRINGE = '#8cbd6a'; // thin lighter fringe ring
 export const FRINGE_YD = 2; // fringe stroke width (half shows outside the green)
 export const GREEN_NOISE_FINE = 0.012; // green is smoother
 export const GREEN_NOISE_COARSE = 0.015; // green mottling
-export const GREEN_SLOPE_SHADE = 1.6; // brightness change per unit slope facing the sun (reads contours)
+export const GREEN_SLOPE_SHADE = 1.6; // whole-green tilt: brightness change per unit slope facing the sun
+export const GREEN_BUMP_SHADE_MAX = 0.17; // bump hillshade: most brightening/darkening on a sun-facing/away slope
+export const GREEN_BUMP_SHADE_SLOPE = 0.008; // bump slope (yd/yd) that gives ~63% of the max hillshade (soft knee lifts gentle rolls)
+export const GREEN_HEIGHT_SHADE = 0.35; // brightness change per yard above/below the green centre (high side lighter)
+export const GREEN_HEIGHT_MAX = 0.1; // cap on the height brightening/darkening
+export const GREEN_HEIGHT_WARM = 0.25; // warm/cool hue shift as a share of the height shade (crowns warmer, hollows cooler)
 
 export const SAND = '#d8c79a'; // bunker sand
 export const SAND_LIP_SHADOW = 'rgba(70,55,30,0.10)'; // one pass of the soft lip shadow

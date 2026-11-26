@@ -107,6 +107,8 @@
 .ohg-btn:active { background: var(--ohg-panel-press); }
 .ohg-map-btn { font-size: 15px; }
 .ohg-map-btn.on { background: var(--ohg-accent); color: #1c1a14; }
+.ohg-green-btn { font-size: 14px; }
+.ohg-green-btn.on { background: var(--ohg-accent); color: #1c1a14; }
 .ohg-view-btn { font-size: 15px; }
 .ohg-view-btn.on { background: var(--ohg-accent); color: #1c1a14; }
 .ohg-off { opacity: 0.4; pointer-events: none !important; }

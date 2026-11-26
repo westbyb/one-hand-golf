@@ -83,6 +83,7 @@ export class Game {
   private shownHole = ''; // seed:index the renderer holds
   private clubIndex = 0;
   private mapOn = false;
+  private greenOn = false; // green view: look at the green from wherever the ball lies
   private menuOpen = false;
   private phaseTime = 0; // seconds in the current round phase (or sub-step)
   private lastFrame = NaN;
@@ -108,6 +109,7 @@ export class Game {
     this.placer = new Placer(this.hand);
     this.hud = new Hud(hudParent, this.placer, {
       toggleMap: () => this.toggleMap(),
+      toggleGreen: () => this.toggleGreen(),
       toggleView: () => this.toggleView(),
       openMenu: () => this.setMenu(true),
       tap: () => this.tap(),
@@ -185,7 +187,7 @@ export class Game {
   private enterRound(): void {
     this.pad.abort();
     this.ensureHole();
-    this.mapOn = false;
+    this.mapOn = this.greenOn = false;
     const r = this.round;
     this.shotAim = Math.atan2(r.hole.cup.y - r.hole.tee.y, r.hole.cup.x - r.hole.tee.x);
     if (r.phase === 'swinging') r.cancelSwing(); // never restored, but be safe
@@ -219,7 +221,7 @@ export class Game {
     this.shotAim = s.aimRad;
     this.clubIndex = Math.max(0, CLUBS.indexOf(s.club));
     this.ball = restBall(this.round.ball);
-    this.mapOn = false;
+    this.mapOn = this.greenOn = false;
     this.pad.setPutt(padPutt(this.club, this.round.hole, this.round.ball));
   }
 
@@ -314,13 +316,21 @@ export class Game {
   private toggleMap(): void {
     if (this.round.phase !== 'aiming' || this.menuOpen) return;
     this.mapOn = !this.mapOn;
+    this.greenOn = false;
+  }
+
+  /** Green view on or off: the whole green from above, seen from the ball's side. */
+  private toggleGreen(): void {
+    if (this.round.phase !== 'aiming' || this.menuOpen) return;
+    this.greenOn = !this.greenOn;
+    this.mapOn = false;
   }
 
   /** Bird's eye or player-level camera; remembered with the settings. */
   private toggleView(): void {
     if (this.round.phase !== 'aiming' || this.menuOpen) return;
     this.applySettings({ ...this.settings, playerView: !this.settings.playerView });
-    this.mapOn = false; // show the chosen view, not the map
+    this.mapOn = this.greenOn = false; // show the chosen view, not the map
   }
 
   private setMenu(open: boolean): void {
@@ -352,7 +362,7 @@ export class Game {
   private beginSwing(): void {
     if (this.round.phase !== 'aiming') return;
     this.round.beginSwing();
-    this.mapOn = false;
+    this.mapOn = this.greenOn = false;
   }
 
   private cancelSwing(): void {
@@ -540,7 +550,7 @@ export class Game {
       clubYd = T.INTRO_FIT_YD;
       if (done) this.endIntro();
     } else if (r.phase === 'aiming' || r.phase === 'swinging') {
-      mode = this.mapOn ? 'overview' : this.club.isPutter ? 'putting' : 'aiming';
+      mode = this.mapOn ? 'overview' : this.greenOn ? 'green' : this.club.isPutter ? 'putting' : 'aiming';
       showAim = true;
       if (mode === 'putting' && this.pad.putt) puttPath = this.puttLine.path(r.hole, r.ball, r.lie, this.club, this.pad.putt, aimRad, r.phase === 'swinging' ? this.pad.recognizer.live.backswing : null);
     } else if (r.phase === 'ballMoving') {
@@ -587,6 +597,7 @@ export class Game {
     const c = this.club;
     this.aim.setPutt(c.isPutter ? toCup : null, h.cupRadius * 2); // putter aim steps scale with the distance to the cup
     this.hud.setMap(this.mapOn);
+    this.hud.setGreen(this.greenOn);
     this.hud.setView(this.settings.playerView);
     const aiming = r.phase === 'aiming' || r.phase === 'swinging';
     this.hud.setAimingEnabled(aiming && !this.menuOpen);

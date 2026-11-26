@@ -121,6 +121,9 @@ dot in the middle of the pad shows the spin. How much bites depends on the surfa
   Close or the dimmed course to keep the current one. Auto-selected each shot from the distance
   to target and the lie. Code: `ui/clubpicker.ts`.
 - **Map**: tap to toggle a whole-hole overview. Tap again to return.
+- **Green**: tap to toggle a green view from anywhere on the course: top-down over the whole
+  green, turned so the line from the ball to the cup points up, slope marks showing. Tap again to
+  return. Code: `render/camera.ts` (green mode), `ui/app.ts`.
 - **Menu**: bottom sheet with score card, settings (handedness, sound, haptics), new round, seed.
 
 ## 5. Shot model
@@ -262,6 +265,7 @@ no thick strokes, no bouncy animation, no faces on anything.
 - **Flight**: follows the ball with a little look-ahead, easing out as the ball climbs.
 - **Putting**: zooms in on the green. Slope is shown by small drifting marks that flow downhill.
 - **Overview**: fits the whole hole.
+- **Green**: fits the whole green above the thumb zone, always top-down.
 - **Two cameras** (as built): the **Low** button (bottom corner opposite the menu, mirrored for
   left hands) switches between the bird's eye view above and a player-level view, and the choice
   is saved with the settings. The player view stands behind the ball near eye height and looks
