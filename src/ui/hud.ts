@@ -4,6 +4,7 @@ import { el, button, setText, show, type Placer } from './dom';
 
 export interface HudActions {
   toggleMap(): void;
+  toggleGreen(): void; // green view on or off
   toggleView(): void; // bird's eye or player-level camera
   openMenu(): void;
   tap(): void; // tap catcher: skip or dismiss
@@ -31,6 +32,7 @@ export class Hud {
   private readonly arrow: HTMLSpanElement;
   private lastArrow = NaN;
   private readonly mapBtn: HTMLButtonElement;
+  private readonly greenBtn: HTMLButtonElement;
   private readonly viewBtn: HTMLButtonElement;
   private readonly aimingOnly: HTMLElement[];
   private readonly message: HTMLDivElement;
@@ -68,11 +70,13 @@ export class Hud {
 
     // Thumb zone controls.
     this.mapBtn = placer.place(button('ohg-map-btn', root, 'Map', a.toggleMap), 'mapButton');
+    this.greenBtn = placer.place(button('ohg-green-btn', root, 'Green', a.toggleGreen), 'greenButton');
+    this.greenBtn.setAttribute('aria-label', 'Green view');
     const menu = placer.place(button('ohg-menu-btn', root, '☰', a.openMenu), 'menuButton');
     menu.setAttribute('aria-label', 'Menu');
     this.viewBtn = placer.place(button('ohg-view-btn', root, 'Low', a.toggleView), 'viewButton');
     this.viewBtn.setAttribute('aria-label', 'Player level camera');
-    this.aimingOnly = [this.mapBtn, menu, this.viewBtn];
+    this.aimingOnly = [this.mapBtn, this.greenBtn, menu, this.viewBtn];
 
     // Tap catcher: the whole thumb zone while something can be skipped or dismissed.
     this.catcher = placer.place(el('div', 'ohg-catcher', root), 'tapCatcher');
@@ -96,6 +100,12 @@ export class Hud {
 
   setMap(on: boolean): void {
     this.mapBtn.classList.toggle('on', on);
+  }
+
+  /** Lit while the green view is on. */
+  setGreen(on: boolean): void {
+    this.greenBtn.classList.toggle('on', on);
+    this.greenBtn.setAttribute('aria-pressed', String(on));
   }
 
   /** Lit while the player-level camera is on. */

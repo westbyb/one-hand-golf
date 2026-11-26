@@ -30,6 +30,8 @@ export const SMOOTH_RATE_PUTT_ROLL = 8; // position easing while a putt rolls, 1
 export const HOLE_FADE_S = 0.5; // a new hole fades in from the backdrop over this many seconds, and its zoom eases from the last view's
 export const OVERVIEW_MARGIN = 0.06; // overview border, fraction of the smaller screen side
 export const OVERVIEW_TOP_RESERVE = 0.08; // overview keeps clear of the info strip (fraction of height)
+export const GREEN_VIEW_PAD_YD = 5; // green view: fringe shown around the green, yards on each side
+export const GREEN_VIEW_BOTTOM = 0.55; // green view fits the green above this line (fraction of height, the thumb zone top)
 export const SMOOTH_RATE = 4; // camera easing, 1/seconds (higher is snappier)
 export const SMOOTH_RATE_FLIGHT = 6; // easing while following the ball
 
