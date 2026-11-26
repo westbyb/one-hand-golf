@@ -384,6 +384,9 @@ export interface TierProfile {
   lateralWaterChance: number;
 }
 
+/** Holes the pro tier plays: pro's extra difficulty is in the swing and on the green, not the course. */
+export const PRO_HOLE_TIER = 'hard' as const;
+
 export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard', TierProfile>> = {
   easy: {
     diffFloor: 0,

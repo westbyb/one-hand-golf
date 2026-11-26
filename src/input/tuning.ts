@@ -72,6 +72,18 @@ export const SWING_TUNING: SwingTuning = {
   puttPushMaxDeg: 0.6, // putt mode: push or pull at puttFullPushDeg and beyond, in degrees off the aim line
 };
 
+/**
+ * Pro tier (DESIGN 6.4): full swings (driver, woods, irons, wedges) read the drawn stroke with
+ * less forgiveness. Putts keep their own tuning; pro's putting challenge is the missing putt line.
+ */
+export const PRO_SWING = {
+  startDeadZoneDeg: 2, // start line inside this flies dead on the aim line (5 on other tiers)
+  startFullDeg: 25, // start line that gives the full start offset (35 on other tiers)
+  startPushMaxDeg: 4, // start offset at startFullDeg, degrees (2.5 on other tiers; about 17 yd at 250)
+  curveDeadZoneDeg: 6, // fitted bend inside this flies with no curve (12 on other tiers)
+  curveFullDeg: 45, // fitted bend that gives full curve (60 on other tiers)
+} satisfies Partial<SwingTuning>;
+
 export interface AimTuning {
   degPerPx: number;
   accelDegPerPx2: number;

@@ -62,7 +62,7 @@ export class Menu {
     this.soundBtn = btn('setSound', '', () => this.change({ sound: !this.host.settings().sound }));
     this.hapticsBtn = btn('setHaptics', '', () => this.change({ haptics: !this.host.settings().haptics }));
     const tierBtn = (id: ControlId, tier: Tier): [Tier, HTMLButtonElement] => [tier, btn(id, '', () => this.change({ tier }))];
-    this.tierBtns = [tierBtn('setTierEasy', 'easy'), tierBtn('setTierMedium', 'medium'), tierBtn('setTierHard', 'hard')];
+    this.tierBtns = [tierBtn('setTierEasy', 'easy'), tierBtn('setTierMedium', 'medium'), tierBtn('setTierHard', 'hard'), tierBtn('setTierPro', 'pro')];
 
     this.input = placer.place(el('input', 'ohg-sheet-input', this.wrap), 'seedInput');
     this.input.type = 'text';

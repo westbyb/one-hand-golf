@@ -10,7 +10,8 @@ import type { TierProfile } from './tuning';
 import { intRange, range, side } from './util';
 
 /** Tuning profile of a tier; easy when none is given. */
-export const tierProfile = (tier: Tier = 'easy'): TierProfile => T.TIER_PROFILES[tier] ?? T.TIER_PROFILES.easy;
+export const tierProfile = (tier: Tier = 'easy'): TierProfile =>
+  T.TIER_PROFILES[tier === 'pro' ? T.PRO_HOLE_TIER : tier] ?? T.TIER_PROFILES.easy;
 
 /** The course difficulty curve (0..1) squeezed into [floor, 1]; easy (floor 0) leaves it unchanged. */
 export const tierDifficulty = (base: number, prof: TierProfile): number =>

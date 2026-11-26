@@ -38,7 +38,7 @@ export function modeLabel(mode: Mode): string {
 }
 
 export function tierLabel(tier: Tier): string {
-  return tier === 'hard' ? 'Hard' : tier === 'medium' ? 'Medium' : 'Easy';
+  return tier === 'pro' ? 'Pro' : tier === 'hard' ? 'Hard' : tier === 'medium' ? 'Medium' : 'Easy';
 }
 
 /** Menu title for a course: the mode, plus the tier when it is not easy. */
