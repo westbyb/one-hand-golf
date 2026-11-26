@@ -3,7 +3,7 @@
 // noise-free search over aim, power and club when a hazard is in the way or the ball is near the
 // pin. It always swings with perfect tempo and no shape. Pure: no DOM, no clock, no Math.random.
 import { Surface } from '../core/types';
-import type { BallEvent, Club, Hole, Rng, SwingResult, Vec2 } from '../core/types';
+import type { BallEvent, Club, Hole, Rng, SwingResult, Tier, Vec2 } from '../core/types';
 import { clamp } from '../core/vec';
 import { Round } from '../game/round';
 import type { RoundPhase } from '../game/round';
@@ -290,8 +290,8 @@ export function playHole(round: Round): HoleReport {
 }
 
 /** Plays holes 0..holes-1 of a course in order, the way a round does. */
-export function playCourse(courseSeed: number, holes: number): HoleReport[] {
-  const round = Round.start({ mode: 'seeded', seed: courseSeed });
+export function playCourse(courseSeed: number, holes: number, tier?: Tier): HoleReport[] {
+  const round = Round.start({ mode: 'seeded', seed: courseSeed, tier });
   const reports: HoleReport[] = [];
   for (let i = 0; i < holes; i++) {
     reports.push(playHole(round));

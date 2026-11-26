@@ -1,6 +1,6 @@
 // Procedural hole generator (DESIGN.md 6.2), with fairness retries and a plain fallback (6.3).
 import { createRng, hash } from '../core/rng';
-import type { GenerateHole, Hole, Rng, SurfaceAt, Vec2 } from '../core/types';
+import type { GenerateHole, Hole, Rng, SurfaceAt, Tier, Vec2 } from '../core/types';
 import { Surface } from '../core/types';
 import { add, clamp, fromAngle, norm, rotate, scale, sub } from '../core/vec';
 import { checkFairness } from './fairness';
@@ -11,8 +11,10 @@ import type { Layout } from './layout';
 import { fillPolygon, makeGrid, stampOutOfBounds, surfaceIn } from './raster';
 import { difficultyAt, parFor } from './sequence';
 import { type HalfWidths, ribbon, roundedRect } from './shapes';
+import { tierDifficulty, tierHazards, tierProfile } from './tiers';
 import { placeTrees } from './trees';
 import * as T from './tuning';
+import type { TierProfile } from './tuning';
 import { atDiff, range, side } from './util';
 
 type Par = 3 | 4 | 5;
@@ -32,7 +34,7 @@ interface Route {
 }
 
 /** Centerline with doglegs at landing distances (6.2.2), in a frame with the tee at origin. */
-function route(rng: Rng, par: Par, length: number, diff: number, plain: boolean): Route {
+function route(rng: Rng, par: Par, length: number, diff: number, plain: boolean, prof: TierProfile): Route {
   let heading = UP + (plain ? 0 : rng.range(-T.START_HEADING_JITTER, T.START_HEADING_JITTER));
   const way: Vec2[] = [{ x: 0, y: 0 }];
   if (par === 3) return { way, heading, rem: length };
@@ -44,8 +46,8 @@ function route(rng: Rng, par: Par, length: number, diff: number, plain: boolean)
   if (total > room) legs.forEach((_, i) => (legs[i] *= room / total));
 
   let bends: boolean[];
-  if (par === 4) bends = [rng.float() < atDiff(T.DOGLEG_CHANCE_PAR4, diff)];
-  else if (rng.float() < atDiff(T.TWO_DOGLEG_CHANCE_PAR5, diff)) bends = [true, true];
+  if (par === 4) bends = [rng.float() < atDiff(T.DOGLEG_CHANCE_PAR4, diff) + prof.doglegChanceBonus];
+  else if (rng.float() < atDiff(T.TWO_DOGLEG_CHANCE_PAR5, diff) + prof.doglegChanceBonus) bends = [true, true];
   else {
     const at = rng.int(0, 1);
     bends = [at === 0, at === 1];
@@ -58,7 +60,7 @@ function route(rng: Rng, par: Par, length: number, diff: number, plain: boolean)
     let turn = 0;
     if (plain) turn = 0;
     else if (bends[i]) {
-      turn = side(rng) * rng.range(T.DOGLEG_ANGLE_MIN, atDiff(T.DOGLEG_ANGLE_MAX, diff));
+      turn = side(rng) * rng.range(T.DOGLEG_ANGLE_MIN, atDiff(T.DOGLEG_ANGLE_MAX, diff) * prof.doglegAngleScale);
       if (Math.abs(heading + turn - UP) > T.MAX_HEADING_DEV) turn = -turn;
     } else turn = rng.range(-T.STRAIGHT_WOBBLE, T.STRAIGHT_WOBBLE);
     heading += turn;
@@ -67,9 +69,10 @@ function route(rng: Rng, par: Par, length: number, diff: number, plain: boolean)
 }
 
 /** Slowly varying fairway half widths along the path (6.2.4). */
-function fairwayHalfWidths(rng: Rng, par: Par, diff: number, plain: boolean): HalfWidths {
-  const [wMin, wMax] = T.FAIRWAY_WIDTH_LIMITS_YD;
-  let base = plain ? T.FALLBACK_FAIRWAY_WIDTH_YD : atDiff(T.FAIRWAY_BASE_WIDTH_YD, diff);
+function fairwayHalfWidths(rng: Rng, par: Par, diff: number, plain: boolean, prof: TierProfile): HalfWidths {
+  const k = plain ? 1 : prof.fairwayScale; // tier narrowing
+  const [wMin, wMax] = [T.FAIRWAY_WIDTH_LIMITS_YD[0] * k, T.FAIRWAY_WIDTH_LIMITS_YD[1] * k];
+  let base = plain ? T.FALLBACK_FAIRWAY_WIDTH_YD : atDiff(T.FAIRWAY_BASE_WIDTH_YD, diff) * k;
   let wobble = T.FAIRWAY_WIDTH_WOBBLE_YD * (plain ? T.FALLBACK_WOBBLE_FRAC : 1);
   let lo = wMin;
   let hi = wMax;
@@ -103,10 +106,11 @@ function buildHole(
   diff: number,
   rng: Rng,
   plain: boolean,
+  prof: TierProfile,
 ): Hole {
   // Routing and green in a local frame (tee at origin).
-  const r = route(rng.fork('route'), par, lengthYd, diff, plain);
-  const g = buildGreen(rng.fork('green'), diff, plain);
+  const r = route(rng.fork('route'), par, lengthYd, diff, plain, prof);
+  const g = buildGreen(rng.fork('green'), diff, plain, plain ? 1 : prof.greenScale);
   // Place the green so the cup is exactly `rem` from the last waypoint (lengthYd holds).
   const dir = fromAngle(r.heading);
   const last = r.way[r.way.length - 1];
@@ -116,7 +120,7 @@ function buildHole(
   const lineLocal = [...r.way, gcLocal];
 
   // Corridor bounds (6.2.3): the centerline padded by the widest corridor, origin top-left.
-  const [padMin, padMax] = T.CORRIDOR_PAD_YD;
+  const [padMin, padMax] = [T.CORRIDOR_PAD_YD[0] * prof.corridorScale, T.CORRIDOR_PAD_YD[1] * prof.corridorScale];
   const reach = padMax + T.BOUNDS_MARGIN_YD;
   const xs = lineLocal.map((p) => p.x);
   const ys = lineLocal.map((p) => p.y);
@@ -143,7 +147,7 @@ function buildHole(
   // Fairway ribbon (6.2.4) along the smoothed centerline.
   const path = smoothPath(centerline, T.CORNER_CUT_YD, T.CORNER_CUT_MAX_FRAC, T.CORNER_SAMPLES, T.PATH_STEP_YD);
   const fwRng = rng.fork('fairway');
-  const halfAt = fairwayHalfWidths(fwRng, par, diff, plain);
+  const halfAt = fairwayHalfWidths(fwRng, par, diff, plain, prof);
   const fwEnd = path.length - g.radius * T.FAIRWAY_INTO_GREEN_FRAC;
   let fwStart: number | null = null;
   if (par !== 3) fwStart = range(fwRng, T.FAIRWAY_START_YD);
@@ -179,12 +183,14 @@ function buildHole(
     greenPoly,
     fringe,
     teePoly,
+    tier: prof,
   };
 
   // Hazards (6.2.6).
   const bunkerRng = rng.fork('bunkers');
   const bunkers = [...landingBunkers(bunkerRng, lay), ...greenBunkers(bunkerRng, lay)];
   const ponds = water(rng.fork('water'), lay);
+  tierHazards(rng, lay, bunkers, ponds); // medium and hard only (tiers.ts)
 
   // Rasterise (6.2.8): later stamps win; out of bounds wins over everything.
   const grid = makeGrid(cols, rows, cell);
@@ -207,7 +213,7 @@ function buildHole(
 
   // Wind (6.2.7).
   const windRng = rng.fork('wind');
-  const windMax = plain ? T.FALLBACK_WIND_MAX_MPH : atDiff(T.WIND_MAX_MPH, diff);
+  const windMax = plain ? T.FALLBACK_WIND_MAX_MPH : atDiff(T.WIND_MAX_MPH, diff) * prof.windScale;
 
   return {
     courseSeed,
@@ -232,31 +238,33 @@ function buildHole(
 }
 
 /** Par, length and difficulty are fixed per hole; only the layout changes between attempts. */
-function holeBasics(courseSeed: number, index: number): { par: Par; lengthYd: number; diff: number; seed: number } {
+function holeBasics(courseSeed: number, index: number, prof: TierProfile): { par: Par; lengthYd: number; diff: number; seed: number } {
   const seed = hash(courseSeed, index); // 6.1: hole n comes from hash(courseSeed, n)
   const par = parFor(courseSeed, index);
-  const [lo, hi] = T.PAR_LENGTH_YD[par];
+  const [lo, hi] = prof.parLengthYd[par];
   const lengthYd = createRng(seed).fork('length').int(lo, hi);
-  return { par, lengthYd, diff: difficultyAt(courseSeed, index), seed };
+  return { par, lengthYd, diff: tierDifficulty(difficultyAt(courseSeed, index), prof), seed };
 }
 
 const attemptRng = (seed: number, attempt: number): Rng => createRng(hash(seed, ATTEMPT_SALT + attempt));
 
 /** The hole plus how many attempts it took (MAX_ATTEMPTS + 1 means the plain fallback). */
-export function generateHoleInfo(courseSeed: number, index: number): { hole: Hole; attempts: number } {
-  const { par, lengthYd, diff, seed } = holeBasics(courseSeed, index);
+export function generateHoleInfo(courseSeed: number, index: number, tier?: Tier): { hole: Hole; attempts: number } {
+  const prof = tierProfile(tier);
+  const { par, lengthYd, diff, seed } = holeBasics(courseSeed, index, prof);
   for (let attempt = 0; attempt < T.MAX_ATTEMPTS; attempt++) {
-    const hole = buildHole(courseSeed, index, par, lengthYd, diff, attemptRng(seed, attempt), false);
+    const hole = buildHole(courseSeed, index, par, lengthYd, diff, attemptRng(seed, attempt), false, prof);
     if (checkFairness(hole).length === 0) return { hole, attempts: attempt + 1 };
   }
-  return { hole: generateFallbackHole(courseSeed, index), attempts: T.MAX_ATTEMPTS + 1 };
+  return { hole: generateFallbackHole(courseSeed, index, tier), attempts: T.MAX_ATTEMPTS + 1 };
 }
 
 /** The plain, hazard-light template used after MAX_ATTEMPTS failed attempts. */
-export function generateFallbackHole(courseSeed: number, index: number): Hole {
-  const { par, lengthYd, diff, seed } = holeBasics(courseSeed, index);
-  return buildHole(courseSeed, index, par, lengthYd, diff, attemptRng(seed, T.MAX_ATTEMPTS), true);
+export function generateFallbackHole(courseSeed: number, index: number, tier?: Tier): Hole {
+  const prof = tierProfile(tier);
+  const { par, lengthYd, diff, seed } = holeBasics(courseSeed, index, prof);
+  return buildHole(courseSeed, index, par, lengthYd, diff, attemptRng(seed, T.MAX_ATTEMPTS), true, prof);
 }
 
 /** Hole `index` of course `courseSeed`; same inputs always give the same hole. */
-export const generateHole: GenerateHole = (courseSeed, index) => generateHoleInfo(courseSeed, index).hole;
+export const generateHole: GenerateHole = (courseSeed, index, tier) => generateHoleInfo(courseSeed, index, tier).hole;
