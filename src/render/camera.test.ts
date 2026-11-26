@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BallState } from '../core/types';
 import { Camera, fitZoom, puttZoom } from './camera';
 import {
-  AIM_TOP_MARGIN, BALL_ANCHOR_Y, PLAYER_HORIZON_Y, PUTT_BOTTOM_MARGIN, PUTT_CUP_Y, PUTT_MAX_FIT_YD, PUTT_MIN_FIT_YD,
+  AIM_TOP_MARGIN, BALL_ANCHOR_Y, GREEN_VIEW_BOTTOM, OVERVIEW_TOP_RESERVE, PLAYER_HORIZON_Y, PUTT_BOTTOM_MARGIN, PUTT_CUP_Y, PUTT_MAX_FIT_YD, PUTT_MIN_FIT_YD,
   PUTT_RESULT_HOLD_S, PUTT_SIDE_MARGIN,
 } from './tuning';
 
@@ -193,6 +193,31 @@ describe('Camera', () => {
       expect(s.x).toBeLessThanOrEqual(390 + 1e-6);
       expect(s.y).toBeGreaterThanOrEqual(-1e-6);
       expect(s.y).toBeLessThanOrEqual(844 + 1e-6);
+    }
+  });
+
+  it('green view fits the green above the thumb zone with the ball-to-cup line pointing up', () => {
+    const green = [{ x: 380, y: 30 }, { x: 410, y: 40 }, { x: 405, y: 70 }, { x: 375, y: 62 }];
+    const cup = { x: 392, y: 50 };
+    for (const from of [ball(100, 300), ball(400, 400), ball(390, 48)]) {
+      const cam = new Camera();
+      cam.setViewport(390, 844);
+      cam.view = 'player'; // the green view is always top-down
+      cam.setGreen(green);
+      cam.follow('green', from, 0, 160, cup);
+      cam.snap();
+      expect(cam.perspective).toBe(false);
+      for (const p of green) {
+        const s = cam.worldToScreen(p);
+        expect(s.x).toBeGreaterThanOrEqual(0);
+        expect(s.x).toBeLessThanOrEqual(390);
+        expect(s.y).toBeGreaterThanOrEqual(844 * OVERVIEW_TOP_RESERVE);
+        expect(s.y).toBeLessThanOrEqual(844 * GREEN_VIEW_BOTTOM);
+      }
+      const c = cam.worldToScreen(cup);
+      const b = cam.worldToScreen(from.pos);
+      expect(b.x).toBeCloseTo(c.x, 6); // ball straight below the cup on screen
+      expect(b.y).toBeGreaterThan(c.y);
     }
   });
 });

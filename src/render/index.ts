@@ -71,6 +71,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     for (const b of h.shapes.bunkers) pts.push(...b);
     for (const w of h.shapes.water) pts.push(...w);
     camera.setOverview(pts, Math.atan2(h.cup.y - h.tee.y, h.cup.x - h.tee.x));
+    camera.setGreen(h.shapes.green);
     camera.clearHold();
     softSnap = !needSnap; // a later hole fades in and eases its zoom; the first one just appears
     needSnap = true;
@@ -108,8 +109,10 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
 
     if (view.ball.phase !== 'roll' && view.ball.phase !== 'flight') {
       // Marks thin and clear for the putt at hand, and hold still while it rolls.
-      markRef.from.x = view.ball.pos.x;
-      markRef.from.y = view.ball.pos.y;
+      // The green view reads the whole green: no clear lane from a ball that may be far off.
+      const from = view.mode === 'green' ? hole.cup : view.ball.pos;
+      markRef.from.x = from.x;
+      markRef.from.y = from.y;
       markRef.zoom = camera.scaleAt(hole.cup);
     }
     markRef.to = hole.cup;
@@ -124,7 +127,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       layer(baked.ground);
       if (camera.pose.zoom >= GREEN_BAKE_MIN_ZOOM) layer(baked.green);
       drawWaterHighlights(ctx, scene, pattern, view.time);
-      if (view.mode === 'putting') drawSlopeMarks(ctx, scene, view.time, camera.pose.zoom, markRef);
+      if (view.mode === 'putting' || view.mode === 'green') drawSlopeMarks(ctx, scene, view.time, camera.pose.zoom, markRef);
 
       // Screen layers (CSS px).
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

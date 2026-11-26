@@ -39,6 +39,7 @@ const ROW3 = ROW2 + BTN + GAP; // swing pad starts here
 const MAP_FROM_RIGHT = G + BTN; // map button's left edge, px from the right
 const CLUB_ICON_W = 2 * BTN + GAP; // club icon button: picture plus name and carry
 const CLUB_ICON_FROM_RIGHT = MAP_FROM_RIGHT + GAP + CLUB_ICON_W; // club icon's left edge, px from the right
+const GREEN_FROM_RIGHT = CLUB_ICON_FROM_RIGHT + GAP + BTN; // green view button's left edge, px from the right
 const CLUB_COLS = 5; // columns in the club picker grid (3 rows hold 14 clubs and Close)
 const SHEET_ROWS = 3; // buttons in the menu sheet
 const SHEET_TITLE = 48; // sheet title band, CSS px
@@ -61,6 +62,8 @@ export const LAYOUT = {
   // Club icon: tap to open the club picker (clubpicker.ts).
   clubIcon: { left: L(1, -CLUB_ICON_FROM_RIGHT), top: L(Z, ROW2), width: L(0, CLUB_ICON_W), height: L(0, BTN), interactive: true },
   mapButton: { left: L(1, -MAP_FROM_RIGHT), top: L(Z, ROW2), width: L(0, BTN), height: L(0, BTN), interactive: true },
+  // Green view toggle: look at the green from wherever the ball lies (app.ts).
+  greenButton: { left: L(1, -GREEN_FROM_RIGHT), top: L(Z, ROW2), width: L(0, BTN), height: L(0, BTN), interactive: true },
   swingPad: { left: L(0), top: L(Z, ROW3), width: L(1), height: L(1 - Z, -ROW3), interactive: true },
   menuButton: { left: L(1, -(G + BTN)), top: L(1, -(G + BTN)), width: L(0, BTN), height: L(0, BTN), interactive: true },
   // Camera toggle (bird's eye or player level): the corner opposite the menu button.
