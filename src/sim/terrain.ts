@@ -1,7 +1,8 @@
-// Ground lookups on a Hole: surface under a point and green slope.
+// Ground lookups on a Hole: surface under a point, green slope, course height and slope.
 import { Surface } from '../core/types';
 import type { Hole, Vec2 } from '../core/types';
 import { fieldSlope } from '../gen/green';
+import { terrainHeight, terrainSlope } from '../gen/terrain';
 
 /** Surface at p. Anything outside the hole's bounds or grid is OutOfBounds. */
 export function surfaceAt(hole: Hole, p: Vec2): Surface {
@@ -20,4 +21,14 @@ export function surfaceAt(hole: Hole, p: Vec2): Surface {
  */
 export function greenSlopeAt(hole: Hole, p: Vec2): Vec2 {
   return fieldSlope(hole.green, p);
+}
+
+/** Ground height at p in yards (DESIGN 6.2.9); 0 on a hole without terrain. */
+export function groundHeightAt(hole: Hole, p: Vec2): number {
+  return terrainHeight(hole.terrain, p);
+}
+
+/** Slope of the course ground at p (not the green's own tilt): yards of fall per yard, downhill. */
+export function groundSlopeAt(hole: Hole, p: Vec2, out?: Vec2): Vec2 {
+  return terrainSlope(hole.terrain, p, out);
 }

@@ -3,7 +3,7 @@ import { Surface } from '../core/types';
 import type { BallEvent, BallState, Hole, Vec2 } from '../core/types';
 import { stepFlight, windVector } from './flight';
 import { spinAtContact, spinInFlight } from './spin';
-import { greenSlopeAt, surfaceAt } from './terrain';
+import { greenSlopeAt, groundSlopeAt, surfaceAt } from './terrain';
 import {
   CROSSING_MAX,
   CROSSING_STEP,
@@ -18,6 +18,7 @@ import {
   PUTT_FRINGE_DECEL,
   REST_SPEED,
   SLOPE_GAIN,
+  TERRAIN_SLOPE_GAIN,
   STEEPNESS_LOSS,
   TREE_DROP_VZ,
   TREE_SPEED_KEEP,
@@ -39,6 +40,8 @@ function walkBack(hole: Hole, p: Vec2, dir: Vec2, bad: Surface): Vec2 {
   }
   return { x: p.x, y: p.y };
 }
+
+const slopeTmp: Vec2 = { x: 0, y: 0 };
 
 function copy(p: Vec2): Vec2 {
   return { x: p.x, y: p.y };
@@ -80,20 +83,33 @@ function landingBounce(b: BallState, hole: Hole, events: BallEvent[]): void {
   if (checkHazard(b, hole, surf, b.vel, events)) return;
 
   const g = GROUND[surf];
-  const hs = Math.hypot(b.vel.x, b.vel.y);
-  const vzIn = -b.vz;
-  const steep = hs > 1e-6 ? vzIn / hs : 10; // tan of the descent angle
+  // Contact frame: the ground's normal n (straight up on flat ground). Speed along n is what
+  // bounces; the rest runs along the ground, so a ball kicks forward off a downslope and checks
+  // up on an upslope.
+  const sl = groundSlopeAt(hole, b.pos, slopeTmp); // downhill fall per yard
+  const k = 1 / Math.sqrt(1 + sl.x * sl.x + sl.y * sl.y);
+  const nx = sl.x * k;
+  const ny = sl.y * k;
+  const vn = b.vel.x * nx + b.vel.y * ny + b.vz * k; // negative: into the ground
+  const tx = b.vel.x - vn * nx;
+  const ty = b.vel.y - vn * ny;
+  const tz = b.vz - vn * k;
+  const hs = Math.hypot(tx, ty, tz);
+  const vzIn = -vn;
+  const steep = hs > 1e-6 ? vzIn / hs : 10; // tan of the descent angle to the ground
   const keep = Math.min(MAX_KEEP_HORIZONTAL, g.keepHorizontal * (b.rollFactor ?? 1)) / (1 + STEEPNESS_LOSS * steep);
-  b.vel.x *= keep;
-  b.vel.y *= keep;
   const vzOut = vzIn * g.restitution;
   b.z = 0;
   if (vzOut < MIN_BOUNCE_VZ) {
+    b.vel.x = tx * keep;
+    b.vel.y = ty * keep;
     b.vz = 0;
     b.phase = 'roll';
   } else {
-    b.vz = vzOut;
-    const speed = Math.sqrt(b.vel.x ** 2 + b.vel.y ** 2 + vzOut ** 2);
+    b.vel.x = tx * keep + vzOut * nx;
+    b.vel.y = ty * keep + vzOut * ny;
+    b.vz = tz * keep + vzOut * k;
+    const speed = Math.sqrt(b.vel.x ** 2 + b.vel.y ** 2 + b.vz ** 2);
     events.push({ type: 'bounced', pos: copy(b.pos), surface: surf, speed });
   }
   spinAtContact(b, surf);
@@ -128,7 +144,7 @@ function treeHitInFlight(b: BallState, hole: Hole, launching: boolean, events: B
 function stepAirborne(b: BallState, hole: Hole, dt: number, events: BallEvent[]): void {
   const launching = (b.age ?? 0) === 0;
   spinInFlight(b, dt);
-  const grounded = stepFlight(b, windVector(hole), dt);
+  const grounded = stepFlight(b, windVector(hole), dt, hole.terrain);
   treeHitInFlight(b, hole, launching, events);
   if (grounded) landingBounce(b, hole, events);
 }
@@ -153,6 +169,12 @@ function stepRolling(b: BallState, hole: Hole, dt: number, events: BallEvent[]):
     const s = greenSlopeAt(hole, b.pos);
     ax = GRAVITY * SLOPE_GAIN * s.x;
     ay = GRAVITY * SLOPE_GAIN * s.y;
+  }
+  if (hole.terrain) {
+    // The course's own hills (flat under the green, so putts read only the green above).
+    const s = groundSlopeAt(hole, b.pos, slopeTmp);
+    ax += GRAVITY * TERRAIN_SLOPE_GAIN * s.x;
+    ay += GRAVITY * TERRAIN_SLOPE_GAIN * s.y;
   }
   let vx = b.vel.x + ax * dt;
   let vy = b.vel.y + ay * dt;

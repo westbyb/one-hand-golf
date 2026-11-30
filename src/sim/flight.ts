@@ -1,5 +1,6 @@
 // Airborne physics shared by stepBall and the launch calibration.
-import type { BallState, Hole, Vec2 } from '../core/types';
+import type { BallState, Hole, HoleTerrain, Vec2 } from '../core/types';
+import { terrainHeight } from '../gen/terrain';
 import {
   DRAG_K,
   DT,
@@ -28,9 +29,10 @@ export function windHeightFactor(z: number): number {
 /**
  * One airborne step: gravity, drag against the moving air, shape push.
  * Returns true if the ball reached the ground this step; the ball is then moved to the exact
- * ground contact point (z = 0) with its velocity at impact.
+ * ground contact point (z = 0) with its velocity at impact. z stays height above the ground under
+ * the ball, so over terrain it also changes as the ground rises or falls beneath the flight.
  */
-export function stepFlight(b: BallState, wind: Vec2, dt: number): boolean {
+export function stepFlight(b: BallState, wind: Vec2, dt: number, terrain?: HoleTerrain): boolean {
   const hf = windHeightFactor(b.z);
   const rx = b.vel.x - wind.x * hf;
   const ry = b.vel.y - wind.y * hf;
@@ -56,8 +58,13 @@ export function stepFlight(b: BallState, wind: Vec2, dt: number): boolean {
   b.vel.y += ay * dt;
   b.vz += az * dt;
 
-  const nz = b.z + b.vz * dt;
-  if (nz <= 0 && b.vz < 0) {
+  // Ground under the ball at the end of the step, relative to here (linear along the step). The
+  // launch step ignores it, so a ball struck off a slope always gets airborne first.
+  const rise = terrain && age > 0
+    ? terrainHeight(terrain, { x: b.pos.x + b.vel.x * dt, y: b.pos.y + b.vel.y * dt }) - terrainHeight(terrain, b.pos)
+    : 0;
+  const nz = b.z + b.vz * dt - rise;
+  if (nz <= 0 && nz < b.z) {
     const f = b.z / (b.z - nz); // fraction of the step until the ground
     b.pos.x += b.vel.x * dt * f;
     b.pos.y += b.vel.y * dt * f;
