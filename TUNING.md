@@ -124,6 +124,13 @@ Paths are relative to `src/`.
 | `LZ_BUNKER_CHANCE` | gen/tuning.ts:157 | Bunkers at landing zones [easy, hard] | [0.2, 0.75] | "Too many bunkers": lower |
 | `TREE_CLUSTERS_HARD` | gen/tuning.ts:251 | Tree clusters per hard hole | [3, 6] | "Too many trees": lower |
 | `CORRIDOR_PAD_YD` | gen/tuning.ts:53 | Out of bounds this far from the centreline | [60, 80] | "Too many out-of-bounds": raise |
+| `TERRAIN_CLIMB_EASY_YD` / `_HARD_YD` | gen/tuning.ts:500-502 | Height change of a hole's shape (climb, drop, valley, crest, terrace step) | [3,7] / [7,14] | "Courses feel flat": raise both. "Uphill holes too long": lower the hard range |
+| `TERRAIN_KIND_WEIGHTS` | gen/tuning.ts:491 | How often each hole shape is picked | rolling 1.5, up 2, down 2, valley 1.5, crest 1, terrace 1.5 | "Too many uphill holes": lower `uphill` |
+| `TERRAIN_MOUND_YD` | gen/tuning.ts:518 | Mounds in the rough [easy, hard] | [1.1, 2.4] | "Rough is too bumpy": lower |
+| `TERRAIN_PLATEAU_CHANCE` | gen/tuning.ts:532 | Chance of a raised green [easy, hard] | [0.25, 0.5] | "Too many shots roll back off the green's bank": lower |
+| `TERRAIN_PAD_MAX_GRADE` | gen/tuning.ts:544 | Steepest bank around raised greens and tees | 0.35 | "Banks too steep": lower (longer, gentler banks) |
+| `TERRAIN_SLOPE_GAIN` | sim/tuning.ts:69 | How hard hills pull a rolling ball off the green | 1 | "Hills barely matter": raise (1.5). "Ball runs away on every slope": lower |
+| `HILLSHADE_EXAGGERATION` | render/palette.ts:33 | How strongly hills are shaded from above | 2.4 | "Can't see the hills": raise. "Looks crumpled": lower |
 
 Changing anything in gen/tuning.ts changes which course a given seed makes (old share links and
 the daily course change with it).
