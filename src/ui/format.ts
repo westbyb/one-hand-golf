@@ -1,6 +1,6 @@
 // Text shown in the HUD. Pure, so it can be tested without a browser.
 import type { Club, SwingResult } from '../core/types';
-import { FEET_PER_YD, PUSH_STRAIGHT_RAD, SHORT_NAME_MAX, SLIGHT_SHAPE, SOFT_TEMPO } from './tuning';
+import { FEET_PER_YD, PUSH_STRAIGHT_RAD, RISE_MIN_SHOWN_YD, SHORT_NAME_MAX, SLIGHT_SHAPE, SOFT_TEMPO } from './tuning';
 
 /** Score to par: E, +2, -1. */
 export function formatToPar(n: number): string {
@@ -10,6 +10,13 @@ export function formatToPar(n: number): string {
 /** Distance: yards, or feet when short and on the green. */
 export function formatDistance(yd: number, feet: boolean): string {
   return feet ? `${Math.max(1, Math.round(yd * FEET_PER_YD))} ft` : `${Math.round(yd)} y`;
+}
+
+/** Height of the pin above (up arrow) or below (down arrow) the ball, with a leading space; '' when about level. */
+export function formatRise(yd: number): string {
+  const n = Math.round(Math.abs(yd));
+  if (Math.abs(yd) < RISE_MIN_SHOWN_YD || n === 0) return '';
+  return ` ${yd > 0 ? '↑' : '↓'}${n}`;
 }
 
 /** Club name that fits the stepper. */

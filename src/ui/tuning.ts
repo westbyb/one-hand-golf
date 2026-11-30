@@ -41,5 +41,6 @@ export const PUTT_LABEL_GAP_PX = 17; // feet labels sit this far outside the rin
 export const PUTT_CUP_MARK_PX = 6; // radius of the cup mark: a dark hole on the ring at the pull that rolls to the cup plus PUTT_MARK_PAST_YD (on a sloped putt, the pull the sim says does: see PLAYS_LIKE_MIN_FRAC)
 export const PUTT_PLAYS_DY_PX = 17; // the distance readout ("18 ft, plays 21") sits this far below the live feet figure in the ring
 export const FEET_PER_YD = 3; // putts are shown in feet
+export const RISE_MIN_SHOWN_YD = 1.5; // yards; the pin's height above or below the ball shows next to its distance from this much
 export const SHORT_NAME_MAX = 8; // club names longer than this use the short id (PW, GW, ...)
 // Haptic timings live in src/audio/tuning.ts.

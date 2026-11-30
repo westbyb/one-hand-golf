@@ -7,4 +7,4 @@ export { PuttPredictor, NO_SPREAD } from './predict';
 export { simulateShot, takeShot, cloneBall } from './shot';
 export type { PathPoint, ShotResult, SimulateOptions } from './shot';
 export { surfaceAt, greenSlopeAt, groundHeightAt, groundSlopeAt } from './terrain';
-export { carryForSpeed, launchSpeedForCarry } from './flight';
+export { carryForSpeed, descentTanForCarry, launchSpeedForCarry } from './flight';

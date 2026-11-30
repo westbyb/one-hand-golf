@@ -65,6 +65,7 @@ export const SLOPE_GAIN = 1.5; // multiplier on gravity pull along the green slo
 // The green's shape (tilt and bumps) comes from src/gen; its slope formula lives in gen/green.ts.
 
 // ---- Course terrain (DESIGN 6.2.9) ----
+export const MIN_DESCENT_TAN = 0.2; // plays-like distances treat no landing as flatter than this (tan of the descent angle), so a low shot's estimate stays sane
 export const TERRAIN_SLOPE_GAIN = 1; // multiplier on gravity pull along the course's hills off the green (game feel knob)
 
 // ---- Cup (DESIGN 5.2) ----

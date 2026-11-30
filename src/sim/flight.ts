@@ -5,6 +5,7 @@ import {
   DRAG_K,
   DT,
   GRAVITY,
+  MIN_DESCENT_TAN,
   MPH_TO_YDS,
   SHAPE_ACCEL,
   SHAPE_FADE_SEC,
@@ -107,4 +108,32 @@ export function launchSpeedForCarry(carryYd: number, loftRad: number): number {
     else hi = mid;
   }
   return (lo + hi) / 2;
+}
+
+const descentMemo = new Map<string, number>();
+
+/**
+ * Tan of the angle a straight, windless shot of this carry and launch angle comes down at on flat
+ * ground (memoised per carry and loft). A landing spot dh yards higher then comes about
+ * dh / this yards sooner, a lower one later (DESIGN 6.2.9).
+ */
+export function descentTanForCarry(carryYd: number, loftRad: number): number {
+  const key = `${carryYd.toFixed(2)}|${loftRad}`;
+  const hit = descentMemo.get(key);
+  if (hit !== undefined) return hit;
+  const speed = launchSpeedForCarry(carryYd, loftRad);
+  const b: BallState = {
+    pos: { x: 0, y: 0 },
+    z: 0,
+    vel: { x: speed * Math.cos(loftRad), y: 0 },
+    vz: speed * Math.sin(loftRad),
+    spin: 0,
+    phase: 'flight',
+  };
+  for (let i = 0; i < 100000; i++) {
+    if (stepFlight(b, NO_WIND, DT)) break;
+  }
+  const tan = Math.max(MIN_DESCENT_TAN, -b.vz / Math.max(1e-6, b.vel.x));
+  descentMemo.set(key, tan);
+  return tan;
 }
