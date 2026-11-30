@@ -25,6 +25,7 @@ export const LIE_FACTOR: Partial<Record<Surface, number>> = {
   [Surface.Rough]: 0.85, // DESIGN 5.3
   [Surface.Sand]: 0.7, // DESIGN 5.3
 };
+export const CARRY_OVER_GROUND_ITERS = 6; // steps used to find where a shot over hills comes down (aim ring)
 export const SAND_WEDGE_FACTOR = 0.9; // fraction of carry wedges keep from sand
 export const WEDGE_IDS: readonly string[] = ['pw', 'gw', 'sw', 'lw']; // clubs that get the wedge sand factor
 

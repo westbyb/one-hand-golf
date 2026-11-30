@@ -482,3 +482,87 @@ export const LATERAL_LZ_CLEAR_YD = 14;
 export const LATERAL_GREEN_CLEAR_YD = 5;
 /** Tries to fit lateral water before giving up on it. */
 export const LATERAL_TRIES = 3;
+
+// ---- Terrain: ground height over the whole hole (6.2.9, terrain.ts) ----
+/** Yards between height samples (bilinear between them). */
+export const TERRAIN_CELL_YD = 4;
+/** The hole's overall shape tee to green, and how often each is picked (relative weights). */
+export type TerrainKind = 'rolling' | 'uphill' | 'downhill' | 'valley' | 'crest' | 'terrace';
+export const TERRAIN_KIND_WEIGHTS: Readonly<Record<TerrainKind, number>> = {
+  rolling: 1.5, // no overall climb, just swells and mounds
+  uphill: 2, // the green sits above the tee
+  downhill: 2, // the green sits below the tee
+  valley: 1.5, // the ground dips between tee and green (carry over a hollow)
+  crest: 1, // the ground rises mid-hole and falls to the green (a blind-ish ridge)
+  terrace: 1.5, // one steep step up or down across the hole
+};
+/** Height change of the hole's shape at difficulty 0 [min, max]: climb, dip, crest or step. */
+export const TERRAIN_CLIMB_EASY_YD: Range = [3, 7];
+/** Same at difficulty 1 [min, max]. */
+export const TERRAIN_CLIMB_HARD_YD: Range = [7, 14];
+/** Par 3s use this fraction of the climb (one shot has less room to recover). */
+export const TERRAIN_PAR3_CLIMB_MUL = 0.75;
+/** A terrace step sits this far along the hole, fraction of its length [min, max]. */
+export const TERRAIN_TERRACE_AT: Range = [0.45, 0.78];
+/** Half the length of the terrace's face [min, max]; shorter is steeper. */
+export const TERRAIN_TERRACE_HALF_YD: Range = [14, 24];
+/** A terrace step is this fraction of the hole's climb (a step is steep, so it needs less). */
+export const TERRAIN_TERRACE_MUL = 0.6;
+/** Extra tee-to-green tilt added to every shape [min, max]. */
+export const TERRAIN_DRIFT_YD: Range = [-2, 2];
+/** Broad swells everywhere: amplitude [easy, hard]. */
+export const TERRAIN_SWELL_YD: Range = [0.8, 1.6];
+/** Spacing of the swell lattice. */
+export const TERRAIN_SWELL_WAVE_YD = 55;
+/** Mounds in the rough: amplitude [easy, hard]. */
+export const TERRAIN_MOUND_YD: Range = [1.1, 2.4];
+/** Spacing of the mound lattice. */
+export const TERRAIN_MOUND_WAVE_YD = 24;
+/** Share of the rough mounds left on the fairway (fairways are smoother). */
+export const TERRAIN_FAIRWAY_MOUND_FRAC = 0.25;
+/** Rough banks beside the fairway rise this much [min, max]; negative puts the fairway on a ridge. */
+export const TERRAIN_FLANK_YD: Range = [-1.2, 3.5];
+/** The banks reach their full rise this far past the fairway edge. */
+export const TERRAIN_FLANK_RAMP_YD = 22;
+/** Cross tilt of the whole corridor, fall per yard [easy, hard]; the side is random. */
+export const TERRAIN_CAMBER: Range = [0.012, 0.03];
+/** The cross tilt stops growing this far off the centreline. */
+export const TERRAIN_CAMBER_REACH_YD = 45;
+/** Chance the green sits up on a plateau [easy, hard]. */
+export const TERRAIN_PLATEAU_CHANCE: Range = [0.25, 0.5];
+/** Chance the green sits down in a bowl that gathers the ball (checked after the plateau). */
+export const TERRAIN_BOWL_CHANCE = 0.25;
+/** Plateau height above its surroundings [min, max]. */
+export const TERRAIN_PLATEAU_YD: Range = [1.4, 3];
+/** Bowl depth below its surroundings [min, max] (negative). */
+export const TERRAIN_BOWL_YD: Range = [-2.2, -0.8];
+/** Green, fringe and collar are dead flat this far past the green edge (covers the fringe plus a sample cell). */
+export const TERRAIN_GREEN_FLAT_YD = 8.5;
+/** From there the ground blends back to the course over this far [min, max]. */
+export const TERRAIN_GREEN_RAMP_YD: Range = [9, 14];
+/** Pad banks (green and tee) are lengthened so their steepest grade stays under this (fall per yard)... */
+export const TERRAIN_PAD_MAX_GRADE = 0.35;
+/** ...but never past this long. */
+export const TERRAIN_PAD_RAMP_MAX_YD = 30;
+/** The tee box sits this much above the ground around it [min, max]. */
+export const TERRAIN_TEE_LIFT_YD: Range = [0.3, 2];
+/** The tee pad is flat this far past the tee box edge. */
+export const TERRAIN_TEE_FLAT_YD = 6;
+/** From there it blends back to the course over this far. */
+export const TERRAIN_TEE_RAMP_YD = 7;
+/** Bunkers sit this much below the ground around them. */
+export const TERRAIN_BUNKER_DEPTH_YD = 0.8;
+/** Bunkers reach that depth this far inside their edge. */
+export const TERRAIN_BUNKER_RAMP_YD = 2.5;
+/** Water sits this much below the ground around it, so banks lean toward it. */
+export const TERRAIN_WATER_DROP_YD = 1;
+/** The banks fall toward the water over this far outside its edge. */
+export const TERRAIN_WATER_BANK_YD = 6;
+/** The centreline is followed in steps of about this many yards when measuring offsets. */
+export const TERRAIN_LINE_STEP_YD = 10;
+/** Blur radius that smooths the seams where two dogleg legs are equally near. */
+export const TERRAIN_SEAM_BLUR_YD = 6;
+/** Box blur passes for those seams (two passes are close to a soft bell). */
+export const TERRAIN_SEAM_BLUR_PASSES = 2;
+/** Plain fallback holes keep this fraction of every height feature. */
+export const TERRAIN_PLAIN_MUL = 0.4;

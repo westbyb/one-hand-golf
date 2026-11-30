@@ -1,5 +1,6 @@
 // Renderer API for the game: createRenderer(canvas), setHole(hole), draw(view).
 import type { BallState, Hole, Vec2 } from '../core/types';
+import { terrainHeight } from '../gen/terrain';
 import { bakeHole, type BakedHole, type BakedLayer } from './bake';
 import { Camera, type CameraMode } from './camera';
 import * as P from './palette';
@@ -72,6 +73,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     for (const w of h.shapes.water) pts.push(...w);
     camera.setOverview(pts, Math.atan2(h.cup.y - h.tee.y, h.cup.x - h.tee.x));
     camera.setGreen(h.shapes.green);
+    const terrain = h.terrain;
+    camera.setGround(terrain ? (p) => terrainHeight(terrain, p) : null);
     camera.clearHold();
     softSnap = !needSnap; // a later hole fades in and eases its zoom; the first one just appears
     needSnap = true;

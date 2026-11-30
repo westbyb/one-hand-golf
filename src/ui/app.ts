@@ -2,18 +2,18 @@
 // requestAnimationFrame render with interpolation (DESIGN 10.4), behind the one-thumb HUD.
 import { Surface, type BallEvent, type BallState, type Club, type SwingResult, type Vec2 } from '../core/types';
 import {
-  Round, clearRound, dailySeed, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseSeedParam, saveRound, saveSettings,
+  Round, carryOverGround, clearRound, dailySeed, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseSeedParam, saveRound, saveSettings,
   type KeyValueStorage, type Mode, type Settings, type ShotOutcome,
 } from '../game';
 import { AimControl, wrapAngle } from '../input/aim';
 import type { Hand } from '../input/tuning';
 import { createRenderer, type CameraMode, type PuttPathView, type Renderer } from '../render';
-import { CLUBS, launchBall, stepBall } from '../sim';
+import { CLUBS, groundHeightAt, launchBall, stepBall } from '../sim';
 import { createAudio } from '../audio';
 import { DT, MAX_SHOT_SECONDS } from '../sim/tuning';
 import { Placer } from './dom';
 import { attachCourseAim } from './courseaim';
-import { formatDistance, formatToPar, scoreName, shortClubName } from './format';
+import { formatDistance, formatRise, formatToPar, scoreName, shortClubName } from './format';
 import { Hud, type MessageText } from './hud';
 import { ClubPicker } from './clubpicker';
 import { FixedStep } from './loop';
@@ -525,7 +525,8 @@ export class Game {
   private aimLength(): number {
     const c = this.club;
     const putt = this.pad.putt;
-    if (!c.isPutter || !putt) return effectiveCarry(c, this.round.lie);
+    // Full swings: where the shot comes down once the hills are counted (DESIGN 6.2.9).
+    if (!c.isPutter || !putt) return carryOverGround(this.round.hole, this.round.ball, this.aim.aimRad, c, this.round.lie);
     return puttAimYd(putt, this.round.phase === 'swinging' ? this.pad.recognizer.live.backswing : null);
   }
 
@@ -594,7 +595,7 @@ export class Game {
       toPar: formatToPar(r.toPar),
       wind: `Wind ${Math.round(h.wind.speedMph)} mph`,
       windArrowRad: wrapAngle(h.wind.dir - this.viewAim),
-      pin: done ? 'Holed' : `Pin ${formatDistance(toCup, onGreen)}`,
+      pin: done ? 'Holed' : `Pin ${formatDistance(toCup, onGreen)}${onGreen ? '' : formatRise(groundHeightAt(h, h.cup) - groundHeightAt(h, r.ball))}`,
     });
     const c = this.club;
     this.aim.setPutt(c.isPutter ? toCup : null, h.cupRadius * 2); // putter aim steps scale with the distance to the cup

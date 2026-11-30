@@ -31,6 +31,18 @@ export interface GreenBump {
   height: number; // yards, peak height (negative for a dip)
 }
 
+/**
+ * Ground height over the whole hole: samples on a square lattice from the bounds' top-left corner,
+ * bilinear between them (gen/terrain.ts terrainHeight). The green and tee sit on flat pads, so the
+ * green's own tilt and bumps (Hole.green) still give all the putting slope.
+ */
+export interface HoleTerrain {
+  cell: number; // yards between samples
+  cols: number; // samples across (x)
+  rows: number; // samples down (y)
+  data: Float32Array; // yards of height per sample, row-major, length cols*rows
+}
+
 export interface Hole {
   courseSeed: number; // integer seed of the course
   index: number; // hole number within the course, 0-based
@@ -64,6 +76,7 @@ export interface Hole {
     dir: number; // radians, direction the wind blows toward
     speedMph: number; // miles per hour
   };
+  terrain?: HoleTerrain; // ground height off the green; absent = flat (hand-built holes)
 }
 
 export interface Club {

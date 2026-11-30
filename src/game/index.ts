@@ -2,7 +2,7 @@
 export type { HoleResult, PenaltyKind, RoundPhase, RoundSnapshot, StartOptions } from './round';
 export { applyShot, findDropSpot, strokeCap } from './rules';
 export type { OutcomeKind, ShotOutcome } from './rules';
-export { suggestShot, pickClub, effectiveCarry } from './suggest';
+export { suggestShot, pickClub, effectiveCarry, carryOverGround } from './suggest';
 export type { ShotSuggestion } from './suggest';
 export { emptyBests, newCard, nineSummary, recordHole, runningToPar } from './scoring';
 export type { Bests, HoleScore, NineSummary, ScoreCard } from './scoring';

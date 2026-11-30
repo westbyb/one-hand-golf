@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getClub } from '../sim/clubs';
-import { formatDistance, formatToPar, scoreName, shortClubName, swingReadout } from './format';
+import { formatDistance, formatRise, formatToPar, scoreName, shortClubName, swingReadout } from './format';
 
 describe('HUD text', () => {
   it('formats score to par and distances', () => {
@@ -37,5 +37,12 @@ describe('HUD text', () => {
   it('shortens long club names', () => {
     expect(shortClubName(getClub('pw'))).toBe('PW');
     expect(shortClubName(getClub('7i'))).toBe('7 Iron');
+  });
+
+  it('shows the pin above or below the ball only when it matters', () => {
+    expect(formatRise(0.4)).toBe('');
+    expect(formatRise(-1.2)).toBe('');
+    expect(formatRise(6.4)).toBe(' ↑6');
+    expect(formatRise(-11.6)).toBe(' ↓12');
   });
 });

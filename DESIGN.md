@@ -143,7 +143,13 @@ The ball has a ground position, a height, and velocity for each. Fixed 120 Hz st
   Wind pushes the ball while it is airborne, more the higher it is. Shape adds a sideways
   acceleration that fades through the flight.
 - **Landing**: bounce with restitution and energy loss per surface, then roll.
-- **Roll**: friction per surface. On the green the local slope accelerates the ball downhill.
+- **Roll**: friction per surface. On the green the local slope accelerates the ball downhill;
+  off it the course terrain (6.2.9) does the same.
+- **Terrain**: the ball's height is measured above the ground under it, so an uphill shot comes
+  down sooner and a downhill one carries on. Bounces push off the ground's normal: a ball kicks
+  forward off a downslope and checks up on an upslope. The aim ring sits where a full straight
+  shot comes down on the hills, the club pick counts the target's rise, and the HUD shows the
+  pin's height above or below the ball (Pin 152 y ↑6).
 - **Cup**: the ball drops if it reaches the cup slower than a capture speed. Capture radius is a
   little generous (about 1.5x real) because a thumb is not a putter.
 
@@ -196,6 +202,14 @@ never used there.
 7. **Wind**: direction and 0-15 mph per hole.
 8. **Rasterise**: stamp all shapes into a surface grid (1 y cells) for O(1) "what am I on"
    lookups. The renderer and the physics both read this grid, so they can never disagree.
+9. **Terrain** (gen/terrain.ts): a height field over the whole hole, 4 y samples read bilinearly.
+   Each hole gets one shape tee to green (rolling, uphill, downhill, a valley to carry, a crest,
+   or a terrace step), 3-14 y of change growing with difficulty, plus broad swells, mounds in the
+   rough, banks beside the fairway (rising to frame it, or falling away from a ridge) and a cross
+   tilt. The tee sits on a slightly raised flat pad; the green on a flat pad that is flush, raised
+   on a plateau or sunk in a bowl, with banks kept under 35%. The green's own tilt and bumps ride
+   on its pad, so putting is unchanged. Sand and water sit in shallow hollows. Built only for the
+   attempt that passes the fairness checks, from its own stream, so the layout never shifts.
 
 ### 6.3 Fairness checks
 
@@ -280,7 +294,12 @@ no thick strokes, no bouncy animation, no faces on anything.
   proportion to the club so the landing ring sits at the same height for every club; putting
   crouches closer and lower; in flight the eye rises with the ball. The map is always top-down.
   Canvas 2D has no perspective transform, so the baked ground is drawn in thin horizontal strips,
-  each under the affine map that is exact along its middle row (render/player.ts).
+  each under the affine map that is exact along its middle row (render/player.ts). Over terrain
+  each strip is lifted by the ground's height along the middle of the view (relative to the ball),
+  and trees, pin and ball with it, nearer strips over farther ones so a crest hides what is
+  beyond. Hills to the side show only in the shading.
+- **Hills from above**: the ground bake is hill-shaded from the sun's side (sunlit faces warm,
+  far faces cool) with high ground a touch lighter than low ground (render/hillshade.ts).
 
 ### 8.3 Drawing cost
 
@@ -366,7 +385,7 @@ penalty, holed, score card. Only "aiming" accepts input other than skip.
 **In**: everything above, one parkland look, endless/seeded/daily modes, save and resume,
 sound and haptics, installable PWA.
 
-**Out for now**: terrain elevation off the green, shot types (chip, flop, punch),
+**Out for now**: shot types (chip, flop, punch),
 multiple course themes, thumb-arc calibration screen, multiplayer, leaderboards, accounts,
 replays, landscape orientation, desktop mouse polish beyond "it works for testing".
 

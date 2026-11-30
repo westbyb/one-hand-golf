@@ -1,9 +1,11 @@
 // Airborne physics shared by stepBall and the launch calibration.
-import type { BallState, Hole, Vec2 } from '../core/types';
+import type { BallState, Hole, HoleTerrain, Vec2 } from '../core/types';
+import { terrainHeight } from '../gen/terrain';
 import {
   DRAG_K,
   DT,
   GRAVITY,
+  MIN_DESCENT_TAN,
   MPH_TO_YDS,
   SHAPE_ACCEL,
   SHAPE_FADE_SEC,
@@ -28,9 +30,10 @@ export function windHeightFactor(z: number): number {
 /**
  * One airborne step: gravity, drag against the moving air, shape push.
  * Returns true if the ball reached the ground this step; the ball is then moved to the exact
- * ground contact point (z = 0) with its velocity at impact.
+ * ground contact point (z = 0) with its velocity at impact. z stays height above the ground under
+ * the ball, so over terrain it also changes as the ground rises or falls beneath the flight.
  */
-export function stepFlight(b: BallState, wind: Vec2, dt: number): boolean {
+export function stepFlight(b: BallState, wind: Vec2, dt: number, terrain?: HoleTerrain): boolean {
   const hf = windHeightFactor(b.z);
   const rx = b.vel.x - wind.x * hf;
   const ry = b.vel.y - wind.y * hf;
@@ -56,8 +59,13 @@ export function stepFlight(b: BallState, wind: Vec2, dt: number): boolean {
   b.vel.y += ay * dt;
   b.vz += az * dt;
 
-  const nz = b.z + b.vz * dt;
-  if (nz <= 0 && b.vz < 0) {
+  // Ground under the ball at the end of the step, relative to here (linear along the step). The
+  // launch step ignores it, so a ball struck off a slope always gets airborne first.
+  const rise = terrain && age > 0
+    ? terrainHeight(terrain, { x: b.pos.x + b.vel.x * dt, y: b.pos.y + b.vel.y * dt }) - terrainHeight(terrain, b.pos)
+    : 0;
+  const nz = b.z + b.vz * dt - rise;
+  if (nz <= 0 && nz < b.z) {
     const f = b.z / (b.z - nz); // fraction of the step until the ground
     b.pos.x += b.vel.x * dt * f;
     b.pos.y += b.vel.y * dt * f;
@@ -100,4 +108,32 @@ export function launchSpeedForCarry(carryYd: number, loftRad: number): number {
     else hi = mid;
   }
   return (lo + hi) / 2;
+}
+
+const descentMemo = new Map<string, number>();
+
+/**
+ * Tan of the angle a straight, windless shot of this carry and launch angle comes down at on flat
+ * ground (memoised per carry and loft). A landing spot dh yards higher then comes about
+ * dh / this yards sooner, a lower one later (DESIGN 6.2.9).
+ */
+export function descentTanForCarry(carryYd: number, loftRad: number): number {
+  const key = `${carryYd.toFixed(2)}|${loftRad}`;
+  const hit = descentMemo.get(key);
+  if (hit !== undefined) return hit;
+  const speed = launchSpeedForCarry(carryYd, loftRad);
+  const b: BallState = {
+    pos: { x: 0, y: 0 },
+    z: 0,
+    vel: { x: speed * Math.cos(loftRad), y: 0 },
+    vz: speed * Math.sin(loftRad),
+    spin: 0,
+    phase: 'flight',
+  };
+  for (let i = 0; i < 100000; i++) {
+    if (stepFlight(b, NO_WIND, DT)) break;
+  }
+  const tan = Math.max(MIN_DESCENT_TAN, -b.vz / Math.max(1e-6, b.vel.x));
+  descentMemo.set(key, tan);
+  return tan;
 }

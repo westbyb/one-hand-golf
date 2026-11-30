@@ -64,6 +64,10 @@ export const REST_SPEED = 0.02; // yd/s; below this, and not pushed by a slope, 
 export const SLOPE_GAIN = 1.5; // multiplier on gravity pull along the green slope (game feel knob)
 // The green's shape (tilt and bumps) comes from src/gen; its slope formula lives in gen/green.ts.
 
+// ---- Course terrain (DESIGN 6.2.9) ----
+export const MIN_DESCENT_TAN = 0.2; // plays-like distances treat no landing as flatter than this (tan of the descent angle), so a low shot's estimate stays sane
+export const TERRAIN_SLOPE_GAIN = 1; // multiplier on gravity pull along the course's hills off the green (game feel knob)
+
 // ---- Cup (DESIGN 5.2) ----
 export const REAL_CUP_RADIUS_YD = 0.059; // a real cup is 4.25 in across
 export const CUP_RADIUS_MUL = 1.5; // capture radius is at least this times a real cup (a thumb is not a putter)

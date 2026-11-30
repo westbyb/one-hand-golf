@@ -311,4 +311,28 @@ describe('Camera player view', () => {
     cam.follow('aiming', ball(100, 300), 0, 160, { x: 0, y: 0 });
     expect(cam.perspective).toBe(false);
   });
+
+  it('player view lifts ground and things on it by the terrain ahead, never the ball', () => {
+    const playerCam = (ground: ((p: { x: number; y: number }) => number) | null): Camera => {
+      const cam = new Camera();
+      cam.setViewport(390, 844);
+      cam.view = 'player';
+      cam.setGround(ground);
+      cam.follow('aiming', ball(100, 300), -Math.PI / 2, 160, { x: 0, y: 0 });
+      cam.snap();
+      return cam;
+    };
+    // Ground climbs 1 yard per 10 yards up the screen (toward -y), level at the ball.
+    const flat = playerCam(null);
+    const hill = playerCam((p) => (300 - p.y) / 10);
+    const atBall = { x: 100, y: 300 };
+    const ahead = { x: 100, y: 150 };
+    expect(hill.worldToScreen(atBall).y).toBeCloseTo(flat.worldToScreen(atBall).y, 6);
+    expect(hill.liftAt(hill.depthAt(ahead))).toBeCloseTo(15, 0);
+    expect(hill.worldToScreen(ahead).y).toBeLessThan(flat.worldToScreen(ahead).y - 10);
+    // Top view ignores terrain.
+    const top = new Camera();
+    top.setGround((p) => p.y);
+    expect(top.liftAt(50)).toBe(0);
+  });
 });
