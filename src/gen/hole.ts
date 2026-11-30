@@ -1,6 +1,6 @@
 // Procedural hole generator (DESIGN.md 6.2), with fairness retries and a plain fallback (6.3).
 import { createRng, hash } from '../core/rng';
-import type { GenerateHole, Hole, Rng, SurfaceAt, Tier, Vec2 } from '../core/types';
+import type { GenerateHole, Hole, HoleTerrain, Rng, SurfaceAt, Tier, Vec2 } from '../core/types';
 import { Surface } from '../core/types';
 import { add, clamp, fromAngle, norm, rotate, scale, sub } from '../core/vec';
 import { checkFairness } from './fairness';
@@ -12,6 +12,7 @@ import { fillPolygon, makeGrid, stampOutOfBounds, surfaceIn } from './raster';
 import { difficultyAt, parFor } from './sequence';
 import { type HalfWidths, ribbon, roundedRect } from './shapes';
 import { tierDifficulty, tierHazards, tierProfile } from './tiers';
+import { buildTerrain } from './terrain';
 import { placeTrees } from './trees';
 import * as T from './tuning';
 import type { TierProfile } from './tuning';
@@ -97,6 +98,12 @@ function fairwayHalfWidths(rng: Rng, par: Par, diff: number, plain: boolean, pro
   };
 }
 
+/** One candidate hole, and its ground heights (built only for the attempt that passes, 6.2.9). */
+interface Candidate {
+  hole: Hole;
+  terrain: () => HoleTerrain;
+}
+
 /** Builds one candidate hole from an attempt stream. */
 function buildHole(
   courseSeed: number,
@@ -107,7 +114,7 @@ function buildHole(
   rng: Rng,
   plain: boolean,
   prof: TierProfile,
-): Hole {
+): Candidate {
   // Routing and green in a local frame (tee at origin).
   const r = route(rng.fork('route'), par, lengthYd, diff, plain, prof);
   const g = buildGreen(rng.fork('green'), diff, plain, plain ? 1 : prof.greenScale);
@@ -215,7 +222,7 @@ function buildHole(
   const windRng = rng.fork('wind');
   const windMax = plain ? T.FALLBACK_WIND_MAX_MPH : atDiff(T.WIND_MAX_MPH, diff) * prof.windScale;
 
-  return {
+  const hole: Hole = {
     courseSeed,
     index,
     par,
@@ -235,6 +242,13 @@ function buildHole(
     },
     wind: { dir: windRng.range(0, TAU), speedMph: Math.round(windRng.range(0, windMax)) },
   };
+  return { hole, terrain: () => buildTerrain(rng.fork('terrain'), lay, hole.width, hole.height, bunkers, ponds) };
+}
+
+/** The candidate with its ground heights filled in. */
+function finish(c: Candidate): Hole {
+  c.hole.terrain = c.terrain();
+  return c.hole;
 }
 
 /** Par, length and difficulty are fixed per hole; only the layout changes between attempts. */
@@ -253,8 +267,8 @@ export function generateHoleInfo(courseSeed: number, index: number, tier?: Tier)
   const prof = tierProfile(tier);
   const { par, lengthYd, diff, seed } = holeBasics(courseSeed, index, prof);
   for (let attempt = 0; attempt < T.MAX_ATTEMPTS; attempt++) {
-    const hole = buildHole(courseSeed, index, par, lengthYd, diff, attemptRng(seed, attempt), false, prof);
-    if (checkFairness(hole).length === 0) return { hole, attempts: attempt + 1 };
+    const c = buildHole(courseSeed, index, par, lengthYd, diff, attemptRng(seed, attempt), false, prof);
+    if (checkFairness(c.hole).length === 0) return { hole: finish(c), attempts: attempt + 1 };
   }
   return { hole: generateFallbackHole(courseSeed, index, tier), attempts: T.MAX_ATTEMPTS + 1 };
 }
@@ -263,7 +277,7 @@ export function generateHoleInfo(courseSeed: number, index: number, tier?: Tier)
 export function generateFallbackHole(courseSeed: number, index: number, tier?: Tier): Hole {
   const prof = tierProfile(tier);
   const { par, lengthYd, diff, seed } = holeBasics(courseSeed, index, prof);
-  return buildHole(courseSeed, index, par, lengthYd, diff, attemptRng(seed, T.MAX_ATTEMPTS), true, prof);
+  return finish(buildHole(courseSeed, index, par, lengthYd, diff, attemptRng(seed, T.MAX_ATTEMPTS), true, prof));
 }
 
 /** Hole `index` of course `courseSeed`; same inputs always give the same hole. */
