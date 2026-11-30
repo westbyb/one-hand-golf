@@ -3,6 +3,7 @@
 // All texture noise is hashed from the hole seed and world position, so it never flickers.
 import { Surface, type Hole, type Vec2 } from '../core/types';
 import { GreenShade } from './greenShade';
+import { hillshadePixels } from './hillshade';
 import * as P from './palette';
 import * as T from './tuning';
 import { hash2, holeSeed } from './noise';
@@ -128,9 +129,24 @@ function drawGround(ctx: Ctx, hole: Hole): void {
   ctx.fillStyle = P.GREEN;
   ctx.fill();
 
+  drawHillshade(ctx, hole);
   for (const b of s.bunkers) drawBunker(ctx, b);
   for (const w of s.water) drawWater(ctx, w);
   drawTreeShadows(ctx, hole);
+}
+
+/** Hill shading of the course terrain, one pixel per height sample upscaled with smoothing. */
+function drawHillshade(ctx: Ctx, hole: Hole): void {
+  const t = hole.terrain;
+  if (!t || t.cols < 2 || t.rows < 2) return;
+  const tmp = makeCanvas(t.cols, t.rows);
+  const tctx = tmp.getContext('2d')!;
+  const img = tctx.createImageData(t.cols, t.rows);
+  img.data.set(hillshadePixels(t, SUN_X, SUN_Y));
+  tctx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  // Pixel centres sit on the samples.
+  ctx.drawImage(tmp, -t.cell / 2, -t.cell / 2, t.cols * t.cell, t.rows * t.cell);
 }
 
 /** Out-of-bounds cells as a soft darker overlay (grid upscaled with smoothing). */

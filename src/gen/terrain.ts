@@ -57,23 +57,45 @@ export function terrainSlope(t: HoleTerrain | undefined, p: Vec2, out: Vec2 = { 
   return out;
 }
 
-/** Smooth value noise in -1..1 on a square lattice of the given spacing. */
+/** 2D gradient noise peaks near +-sqrt(1/2); this scales it to about -1..1. */
+const NOISE_NORM = Math.SQRT2;
+
+/**
+ * Smooth gradient (Perlin style) noise in about -1..1 with features about `step` yards apart, on a
+ * lattice turned to a random angle so no hill lines up with the hole's axes.
+ */
 function lattice(rng: Rng, w: number, h: number, step: number): (x: number, y: number) => number {
-  const nx = Math.ceil(w / step) + 2;
-  const ny = Math.ceil(h / step) + 2;
-  const v = new Float32Array(nx * ny);
-  for (let i = 0; i < v.length; i++) v[i] = rng.range(-1, 1);
+  const n = Math.ceil(Math.hypot(w, h) / step) + 3;
+  const gx = new Float32Array(n * n);
+  const gy = new Float32Array(n * n);
+  for (let i = 0; i < gx.length; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    gx[i] = Math.cos(a);
+    gy[i] = Math.sin(a);
+  }
+  const turn = rng.range(0, Math.PI * 2);
+  const c = Math.cos(turn) / step;
+  const sn = Math.sin(turn) / step;
+  const half = n / 2;
+  const fade = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
   return (x, y) => {
-    const fx = clampNum(x / step, 0, nx - 1.001);
-    const fy = clampNum(y / step, 0, ny - 1.001);
+    const dx = x - w / 2;
+    const dy = y - h / 2;
+    const fx = clampNum(c * dx - sn * dy + half, 0, n - 1.001);
+    const fy = clampNum(sn * dx + c * dy + half, 0, n - 1.001);
     const ix = Math.floor(fx);
     const iy = Math.floor(fy);
-    const u = smoothstep(0, 1, fx - ix);
-    const t = smoothstep(0, 1, fy - iy);
-    const k = iy * nx + ix;
-    const a = v[k] + (v[k + 1] - v[k]) * u;
-    const b = v[k + nx] + (v[k + nx + 1] - v[k + nx]) * u;
-    return a + (b - a) * t;
+    const u = fx - ix;
+    const v = fy - iy;
+    const k = iy * n + ix;
+    const d00 = gx[k] * u + gy[k] * v;
+    const d10 = gx[k + 1] * (u - 1) + gy[k + 1] * v;
+    const d01 = gx[k + n] * u + gy[k + n] * (v - 1);
+    const d11 = gx[k + n + 1] * (u - 1) + gy[k + n + 1] * (v - 1);
+    const fu = fade(u);
+    const a = d00 + (d10 - d00) * fu;
+    const b = d01 + (d11 - d01) * fu;
+    return NOISE_NORM * (a + (b - a) * fade(v));
   };
 }
 

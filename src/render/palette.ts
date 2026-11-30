@@ -28,6 +28,16 @@ export const GREEN_NOISE_FINE = 0.012; // green is smoother
 export const GREEN_NOISE_COARSE = 0.015; // green mottling
 export const GREEN_SLOPE_SHADE = 1.6; // whole-green tilt: brightness change per unit slope facing the sun
 export const GREEN_BUMP_SHADE_MAX = 0.17; // bump hillshade: most brightening/darkening on a sun-facing/away slope
+// Course hills (render/hillshade.ts): sun-facing slopes take a warm light, the far sides a cool shade.
+export const HILLSHADE_SUN_ELEV_RAD = 0.7; // how high the sun stands for hill shading, radians above the ground (lower = longer shading)
+export const HILLSHADE_EXAGGERATION = 2.4; // slopes are shaded as if this many times steeper, so gentle swells still read from above
+export const HILLSHADE_LIGHT = 0.75; // overlay alpha per unit of extra light on a sun-facing slope
+export const HILLSHADE_DARK = 1.1; // overlay alpha per unit of lost light on a slope facing away
+export const HILLSHADE_HEIGHT_TINT = 0.014; // extra light per yard above the hole's mean height (darker below it)
+export const HILLSHADE_HEIGHT_SPAN_YD = 9; // the height tint stops growing this far above or below the mean
+export const HILLSHADE_MAX_ALPHA = 0.42; // never more overlay than this, even on the steepest bank
+export const HILLSHADE_LIGHT_RGB: readonly [number, number, number] = [236, 238, 196]; // warm sunlit tint
+export const HILLSHADE_SHADE_RGB: readonly [number, number, number] = [14, 32, 26]; // cool shade tint
 export const GREEN_BUMP_SHADE_SLOPE = 0.008; // bump slope (yd/yd) that gives ~63% of the max hillshade (soft knee lifts gentle rolls)
 export const GREEN_HEIGHT_SHADE = 0.35; // brightness change per yard above/below the green centre (high side lighter)
 export const GREEN_HEIGHT_MAX = 0.1; // cap on the height brightening/darkening

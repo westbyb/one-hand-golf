@@ -517,7 +517,7 @@ export const TERRAIN_SWELL_WAVE_YD = 55;
 /** Mounds in the rough: amplitude [easy, hard]. */
 export const TERRAIN_MOUND_YD: Range = [1.1, 2.4];
 /** Spacing of the mound lattice. */
-export const TERRAIN_MOUND_WAVE_YD = 17;
+export const TERRAIN_MOUND_WAVE_YD = 24;
 /** Share of the rough mounds left on the fairway (fairways are smoother). */
 export const TERRAIN_FAIRWAY_MOUND_FRAC = 0.25;
 /** Rough banks beside the fairway rise this much [min, max]; negative puts the fairway on a ridge. */
