@@ -18,6 +18,22 @@ const sm: number[] = [1, 0, 0, 1, 0, 0];
 const tmp: Vec2 = { x: 0, y: 0 };
 const corner: Vec2 = { x: 0, y: 0 };
 
+// Ground strips of the current frame (device rows and terrain shift), reused frame to frame.
+let stripTop = new Int32Array(256);
+let stripBot = new Int32Array(256);
+let stripShift = new Int32Array(256);
+
+function growStrips(): void {
+  const grow = (a: Int32Array<ArrayBuffer>): Int32Array<ArrayBuffer> => {
+    const b = new Int32Array(a.length * 2);
+    b.set(a);
+    return b;
+  };
+  stripTop = grow(stripTop);
+  stripBot = grow(stripBot);
+  stripShift = grow(stripShift);
+}
+
 // Gradients are rebuilt only when the rows they span move.
 let skyGrad: CanvasGradient | null = null;
 let skyKey = '';
@@ -65,6 +81,9 @@ export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: n
 
   const [gLo, gHi] = layerDepths(cam, baked.green);
   const W = ctx.canvas.width;
+  // Strips far to near: device rows d0..d1 of flat ground, and how far terrain moves them (device
+  // px, negative = up). Nearer strips draw over farther ones, so a crest hides the ground beyond.
+  let n = 0;
   let y = Math.max(0, cam.rowForDepth(T.PLAYER_FAR_YD));
   while (y < h) {
     const y1 = Math.min(h, y + Math.max(T.PLAYER_STRIP_MIN_PX, T.PLAYER_STRIP_FRAC * (y - hy)));
@@ -72,20 +91,36 @@ export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: n
     const d0 = Math.round(y * dpr);
     const d1 = Math.round(y1 * dpr);
     if (d1 > d0) {
-      const ym = (d0 + d1) / (2 * dpr);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, d0, W, d1 - d0);
-      ctx.clip();
-      cam.stripMatrix(ym, dpr, sm);
-      ctx.setTransform(sm[0], sm[1], sm[2], sm[3], sm[4], sm[5]);
-      drawLayer(ctx, baked.ground);
-      // The sharp green bake, only on strips that can reach it.
-      if (cam.depthForRow(d0 / dpr) >= gLo && cam.depthForRow(d1 / dpr) <= gHi) drawLayer(ctx, baked.green);
-      ctx.restore();
+      if (n >= stripTop.length) growStrips();
+      const fz = cam.depthForRow((d0 + d1) / (2 * dpr));
+      stripTop[n] = d0;
+      stripBot[n] = d1;
+      stripShift[n] = Math.round(-cam.liftAt(fz) * cam.scaleAtDepth(fz) * dpr);
+      n++;
     }
     y = y1;
+  }
+  for (let k = 0; k < n; k++) {
+    const d0 = stripTop[k];
+    const d1 = stripBot[k];
+    const shift = stripShift[k];
+    // Where the ground climbs toward the view, stretch this strip down to meet the nearer one.
+    const below = k + 1 < n ? Math.max(shift, stripShift[k + 1]) : shift;
+    const top = d0 + shift;
+    const bot = d1 + below;
+    if (bot <= 0 || top >= ctx.canvas.height) continue;
+    const ym = (d0 + d1) / (2 * dpr);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, top, W, bot - top);
+    ctx.clip();
+    cam.stripMatrix(ym, dpr, sm);
+    ctx.setTransform(sm[0], sm[1], sm[2], sm[3], sm[4], sm[5] + shift);
+    drawLayer(ctx, baked.ground);
+    // The sharp green bake, only on strips that can reach it.
+    if (cam.depthForRow(d0 / dpr) >= gLo && cam.depthForRow(d1 / dpr) <= gHi) drawLayer(ctx, baked.green);
+    ctx.restore();
   }
 
   // Distance haze: softens the far ground into the sky and hides the thinnest strips.

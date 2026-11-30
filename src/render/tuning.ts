@@ -54,6 +54,8 @@ export const PLAYER_SQUASH_MIN = 0.15; // the cup, shadows and rings lying on th
 export const PLAYER_NEAR_TREE_ALPHA = 0.35; // trees between the eye and the ball are see-through to this alpha so they never hide the shot
 export const PLAYER_TREE_FADE_FROM = 0.6; // trees fade into the haze from this fraction of PLAYER_FAR_YD
 export const PLAYER_TRUNK_FRAC = 0.16; // trunk width as a fraction of the canopy radius
+export const PLAYER_PROFILE_STEP_YD = 4; // player view over terrain: the ground's rise along the view is sampled this often (yards of depth)
+export const PLAYER_PROFILE_SIDE_YD = 8; // ...each sample averages the ground this far left and right of the view's middle, so side mounds do not jolt the strip
 export const VIEW_SWITCH_FADE_S = 0.25; // switching between the top and player views dips through the backdrop for this many seconds
 
 // ---- Rolling ball: its markings turn as it rolls (looks only; colours and sizes are in palette.ts) ----

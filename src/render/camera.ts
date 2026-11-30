@@ -133,6 +133,12 @@ export class Camera {
   private rollZoom = 0; // px per yard, putting zoom so far this roll (only closes in unless framing needs room)
   private holdLeft = 0; // seconds the finished putt's view still holds
   private greenPts: readonly Vec2[] = []; // green outline, yards (green view)
+  // Player view over terrain: ground height (yards) per point, and the ground's lift along the view
+  // (relative to the ground at the ball), sampled every PLAYER_PROFILE_STEP_YD of depth.
+  private ground: ((p: Vec2) => number) | null = null;
+  private profile = new Float32Array(Math.ceil(T.PLAYER_FAR_YD / T.PLAYER_PROFILE_STEP_YD) + 2);
+  private profileOn = false;
+  private profileBase = 0; // the sampled profile's value at the ball, taken off every lift
 
   /** Drop any putt hold or roll state (new hole). */
   clearHold(): void {
@@ -154,6 +160,59 @@ export class Camera {
     this.ovW = Math.max(1, b.w);
     this.ovH = Math.max(1, b.h);
     this.ovRot = rot;
+  }
+
+  /**
+   * Ground height of the hole (yards at a world point), or null for flat ground. Call once per hole.
+   * The player view lifts the ground and everything on it by the terrain along the view.
+   */
+  setGround(height: ((p: Vec2) => number) | null): void {
+    this.ground = height;
+    this.syncFrame();
+  }
+
+  /**
+   * Player view: how far the ground at this depth along the view sits above the ground at the ball,
+   * yards (0 in the top view or on flat ground). Ground nearer than the ball counts as level with
+   * it, so a rise behind the ball never hides it. The terrain is read along the middle of the view,
+   * averaged a little across it, so the whole width of a strip lifts together.
+   */
+  liftAt(depth: number): number {
+    if (!this.profileOn || depth <= this.pose.back) return 0;
+    return this.profileAt(depth) - this.profileBase;
+  }
+
+  private profileAt(depth: number): number {
+    const f = Math.max(0, depth) / T.PLAYER_PROFILE_STEP_YD;
+    const i = Math.min(this.profile.length - 2, Math.floor(f));
+    const t = Math.min(1, f - i);
+    return this.profile[i] + (this.profile[i + 1] - this.profile[i]) * t;
+  }
+
+  /** Rebuild the lift profile for the current player-view frame. */
+  private syncProfile(): void {
+    const g = this.ground;
+    this.profileOn = this.persp && g !== null;
+    if (!this.profileOn || !g) return;
+    const p = this.pose;
+    const q = { x: 0, y: 0 };
+    const side = T.PLAYER_PROFILE_SIDE_YD;
+    const across = (d: number): number => {
+      let sum = 0;
+      for (let k = -1; k <= 1; k++) {
+        q.x = this.ex + this.fx * d + this.rx * side * k;
+        q.y = this.ey + this.fy * d + this.ry * side * k;
+        sum += g(q);
+      }
+      return sum / 3;
+    };
+    const ref = across(p.back);
+    const step = T.PLAYER_PROFILE_STEP_YD;
+    for (let i = 0; i < this.profile.length; i++) {
+      const d = i * step;
+      this.profile[i] = d <= p.back ? 0 : across(d) - ref;
+    }
+    this.profileBase = this.profileAt(p.back); // so the lift is exactly 0 at the ball
   }
 
   /** Green outline for the green view. Call once per hole. */
@@ -311,6 +370,7 @@ export class Camera {
     this.ex = p.cx - this.fx * p.back;
     this.ey = p.cy - this.fy * p.back;
     this.focal = p.zoom * p.back;
+    this.syncProfile();
   }
 
   /** Player view: yards from the eye to p along the view direction. Top view: 1. */
@@ -323,6 +383,11 @@ export class Camera {
   scaleAt(p: Vec2): number {
     if (!this.persp) return this.pose.zoom;
     return this.focal / Math.max(T.PLAYER_NEAR_YD, this.depthAt(p));
+  }
+
+  /** Player view: CSS px per yard at this depth along the view. */
+  scaleAtDepth(depth: number): number {
+    return this.focal / Math.max(T.PLAYER_NEAR_YD, depth);
   }
 
   /** How flat a round thing lying on the ground at p looks: screen height over width (1 from above). */
@@ -405,14 +470,18 @@ export class Camera {
     this.syncFrame();
   }
 
-  /** Screen point of world point p; z (yards above the ground) only lifts it in the player view. */
+  /**
+   * Screen point of world point p; z (yards above the ground) only lifts it in the player view,
+   * where the terrain along the view (liftAt) lifts it too.
+   */
   worldToScreen(p: Vec2, out: Vec2 = { x: 0, y: 0 }, z = 0): Vec2 {
     if (this.persp) {
       const dx = p.x - this.ex;
       const dy = p.y - this.ey;
-      const k = this.focal / Math.max(T.PLAYER_NEAR_YD, dx * this.fx + dy * this.fy);
+      const depth = dx * this.fx + dy * this.fy;
+      const k = this.focal / Math.max(T.PLAYER_NEAR_YD, depth);
       out.x = this.pose.ax + k * (dx * this.rx + dy * this.ry);
-      out.y = this.pose.hy + k * (this.pose.eyeH - z);
+      out.y = this.pose.hy + k * (this.pose.eyeH - z - this.liftAt(depth));
       return out;
     }
     const { cx, cy, rot, zoom, ax, ay } = this.pose;
