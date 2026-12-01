@@ -201,8 +201,12 @@ never used there.
 4. **Fairway**: a ribbon around the centerline with slowly varying width (25-45 y), starting
    60-100 y off the tee. Par 3s have little or none.
 5. **Green**: a blobby rounded shape 22-38 y across with a fringe of fairway. Its surface is a
-   smooth height field (a tilted plane plus one or two gentle bumps), max slope about 4%. The cup
-   sits at least 4 y from the edge on a flatter spot.
+   smooth height field (a tilted plane plus one or two gentle bumps), max slope about 4%. Medium
+   and hard greens often add one contour feature built from tiers (a raised circle joined by a
+   smooth bank up to 18%, steeper than any ball can rest on): a two-tier shelf, a raised corner
+   plateau, a false front, a crowned turtleback, a swale or a spine (Augusta, Pinehurst No. 2,
+   Biarritz greens; `gen/contours.ts`). Easy greens never get one. The cup sits at least 4 y from
+   the edge on a flatter spot, clear of every bank.
 6. **Hazards**: bunkers beside landing zones and around the green; water (a pond beside the line,
    or sometimes a creek across it) on some holes; trees clustered in the rough and at dogleg
    corners. Tee box is a small rectangle.
@@ -244,8 +248,9 @@ curve's floor (Hard starts at full difficulty on hole 1) and borrow from champio
 longer tees (Hard: par 3 150-240 y, par 4 370-480 y, par 5 520-610 y), narrower fairways and
 tighter out of bounds, smaller greens with sand pinching the front, more water (front ponds on par
 3s, creeks just short of greens), pot bunkers in the fairway past the landing zone and short of the
-green (Hell Bunker, Church Pews), water hugging one side of the hole (Sawgrass 18), more trees and
-up to 1.5x the wind. The same fairness checks and bot playtest apply to every tier.
+green (Hell Bunker, Church Pews), water hugging one side of the hole (Sawgrass 18), more trees,
+up to 1.5x the wind, and contoured greens (shelves, false fronts, crowns; more often and taller
+on Hard). The same fairness checks and bot playtest apply to every tier.
 
 Pro plays the Hard holes and makes the player more precise. Full swings (driver to wedges) read
 the drawn stroke with less forgiveness: the straight start window shrinks from 5 to 2 degrees and

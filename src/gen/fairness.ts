@@ -3,7 +3,7 @@ import type { Hole, Vec2 } from '../core/types';
 import { Surface } from '../core/types';
 import { add, dist, fromAngle, len, norm, perp, scale, sub } from '../core/vec';
 import { distToPolygonEdge, segmentDistance } from './geom';
-import { greenSlopeAt } from './green';
+import { greenSlopeAt, onTierBank } from './green';
 import { surfaceIn } from './raster';
 import * as T from './tuning';
 
@@ -70,17 +70,21 @@ function greenOpening(hole: Hole): number {
   return best;
 }
 
-/** Max green slope over every green cell centre. */
-function maxGreenSlope(hole: Hole): number {
+/**
+ * True when some green cell centre is too steep: steeper than the max slope off the tier banks, or
+ * than the bank max on one.
+ */
+function greenTooSteep(hole: Hole): boolean {
   const { cell, cols, rows, data } = hole.grid;
-  let best = 0;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (data[r * cols + c] !== Surface.Green) continue;
-      best = Math.max(best, len(greenSlopeAt(hole, { x: (c + 0.5) * cell, y: (r + 0.5) * cell })));
+      const p = { x: (c + 0.5) * cell, y: (r + 0.5) * cell };
+      const max = onTierBank(hole.green.tiers, p) ? T.GREEN_BANK_MAX_SLOPE : T.GREEN_MAX_SLOPE;
+      if (len(greenSlopeAt(hole, p)) > max) return true;
     }
   }
-  return best;
+  return false;
 }
 
 /** Runs every fairness check on a hole. */
@@ -122,7 +126,7 @@ export function checkFairness(hole: Hole): string[] {
   }
   if (!cupOk) fails.push('cup-near-edge');
 
-  // Green no steeper than the max slope.
-  if (maxGreenSlope(hole) > T.GREEN_MAX_SLOPE) fails.push('green-too-steep');
+  // Green no steeper than the max slope (tier banks: the bank max).
+  if (greenTooSteep(hole)) fails.push('green-too-steep');
   return fails;
 }

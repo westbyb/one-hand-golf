@@ -152,6 +152,65 @@ export const CUP_SCORE_JITTER = 0.004;
 /** Cup capture radius (about 1.5x a real cup). */
 export const CUP_RADIUS_YD = 0.09;
 
+// ---- Green contours (green.ts; medium and hard tiers only) ----
+// One feature per contoured green, each built from tiers (GreenTier: a raised circle with a smooth
+// bank). Modelled on real greens: two-tier greens split front to back or side to side (Augusta 18,
+// Oakmont), a raised shelf in one corner (Augusta 6's table top, 16's back right shelf), a false
+// front that rolls short shots off the green (Augusta 9 and 14), a crowned turtleback that sheds
+// balls off every side (Pinehurst No. 2), a Biarritz swale through the middle (Yale 9, Chicago
+// Golf Club 3) and a hogback spine that splits the green. Putting gravity is doubled in sim
+// (SLOPE_GAIN), so a 0.25 y tier plays like a real tier of about a foot and a half.
+/** Steepest a tier bank may get, yards of fall per yard (no ball rests on it). */
+export const GREEN_BANK_MAX_SLOPE = 0.18;
+/** Bank width across [min, max]. */
+export const GREEN_BANK_WIDTH_YD: Range = [2.6, 4];
+/** Radius of the circle behind a nearly straight tier line. */
+export const GREEN_TIER_LINE_RADIUS_YD = 80;
+/** Relative weights of the contour features, in GreenFeature order. */
+export const GREEN_FEATURE_WEIGHTS = {
+  shelf: 0.3,
+  plateau: 0.18,
+  falseFront: 0.15,
+  crown: 0.12,
+  swale: 0.12,
+  spine: 0.13,
+} as const;
+/** Rise of each feature at full contour scale, yards [min, max]. */
+export const GREEN_FEATURE_HEIGHT_YD = {
+  shelf: [0.18, 0.32],
+  plateau: [0.16, 0.28],
+  falseFront: [0.16, 0.26],
+  crown: [0.12, 0.2],
+  swale: [0.12, 0.22],
+  spine: [0.1, 0.18],
+} as const satisfies Record<keyof typeof GREEN_FEATURE_WEIGHTS, Range>;
+/** Two-tier line distance from the green centre, fraction of the green radius (max either way). */
+export const GREEN_SHELF_OFFSET_FRAC = 0.3;
+/** Two-tier directions of the upper side: back (weight, spread), side, front. */
+export const GREEN_SHELF_BACK = { weight: 0.5, spread: 0.5 } as const;
+export const GREEN_SHELF_SIDE = { weight: 0.35, spread: 0.4 } as const;
+export const GREEN_SHELF_FRONT = { weight: 0.15, spread: 0.4 } as const;
+/** Corner plateau: half-angle around the back it sits in, its centre's distance as a fraction of the way to the edge, its radius as a fraction of the green radius. */
+export const GREEN_PLATEAU_SPREAD = 1.6;
+export const GREEN_PLATEAU_POS_FRAC: Range = [0.55, 0.8];
+export const GREEN_PLATEAU_RADIUS_FRAC: Range = [0.45, 0.62];
+/** False front: bank middle this far in from the front edge [min, max], on a circle this many green radii across. */
+export const GREEN_FALSE_FRONT_DEPTH_YD: Range = [3.5, 5];
+export const GREEN_FALSE_FRONT_RADIUS_FRAC = 1.6;
+/** Crown: radius as a fraction of the green radius, centre offset as a fraction of the green radius (max). */
+export const GREEN_CROWN_RADIUS_FRAC: Range = [0.7, 0.85];
+export const GREEN_CROWN_OFFSET_FRAC = 0.15;
+/** Swale and spine: gap between their two banks beyond one bank width [min, max]. */
+export const GREEN_BAND_GAP_YD: Range = [1, 3.5];
+/** Swale and spine: direction spread around their axis (swale across the approach, spine along it). */
+export const GREEN_BAND_SPREAD = 0.45;
+/** Step when measuring the distance from the green centre to its edge. */
+export const GREEN_EDGE_STEP_YD = 0.25;
+/** That search gives up this many green radii out. */
+export const GREEN_EDGE_SEARCH_FRAC = 2;
+/** Cups keep this far past the edge of any bank. */
+export const CUP_BANK_CLEAR_YD = 2;
+
 // ---- Bunkers (6.2.6) ----
 /** Chance of bunkers at each landing zone [easy, hard]. */
 export const LZ_BUNKER_CHANCE: Range = [0.2, 0.75];
@@ -382,6 +441,10 @@ export interface TierProfile {
   potBunkerChance: number;
   /** Chance of a long water hazard down one side of the hole. */
   lateralWaterChance: number;
+  /** Chance a green gets a contour feature (shelf, false front, crown and so on). */
+  greenContourChance: number;
+  /** Multiplies the rise of green contour features. */
+  greenContourScale: number;
 }
 
 /** Holes the pro tier plays: pro's extra difficulty is in the swing and on the green, not the course. */
@@ -406,6 +469,8 @@ export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard', TierProf
     treeBonus: 0,
     potBunkerChance: 0,
     lateralWaterChance: 0,
+    greenContourChance: 0,
+    greenContourScale: 1,
   },
   medium: {
     diffFloor: 0.5,
@@ -425,6 +490,8 @@ export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard', TierProf
     treeBonus: 1,
     potBunkerChance: 0.3,
     lateralWaterChance: 0.15,
+    greenContourChance: 0.55,
+    greenContourScale: 0.7,
   },
   hard: {
     diffFloor: 1,
@@ -444,6 +511,8 @@ export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard', TierProf
     treeBonus: 2,
     potBunkerChance: 0.6,
     lateralWaterChance: 0.35,
+    greenContourChance: 0.85,
+    greenContourScale: 1,
   },
 };
 
