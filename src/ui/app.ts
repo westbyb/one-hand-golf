@@ -584,7 +584,7 @@ export class Game {
     const r = this.round;
     const h = r.hole;
     // Feet on the green, and with the putter in hand off it (fringe putts), to match the ring.
-    const onGreen = (r.lie === Surface.Green || this.club.isPutter) &&r.phase !== 'holed' && r.phase !== 'scoreCard';
+    const onGreen = (r.lie === Surface.Green || this.club.isPutter) && r.phase !== 'holed' && r.phase !== 'scoreCard';
     const toCup = Math.hypot(h.cup.x - r.ball.x, h.cup.y - r.ball.y);
     const done = r.phase === 'holed' || r.phase === 'scoreCard';
     this.hud.setInfo({
@@ -593,9 +593,11 @@ export class Game {
       yards: `${Math.round(h.lengthYd)} y`,
       strokes: `Strokes ${done && r.result ? r.result.score : r.strokes}`,
       toPar: formatToPar(r.toPar),
-      wind: `Wind ${Math.round(h.wind.speedMph)} mph`,
+      wind: `${Math.round(h.wind.speedMph)} mph`,
       windArrowRad: wrapAngle(h.wind.dir - this.viewAim),
-      pin: done ? 'Holed' : `Pin ${formatDistance(toCup, onGreen)}${onGreen ? '' : formatRise(groundHeightAt(h, h.cup) - groundHeightAt(h, r.ball))}`,
+      pinLabel: done ? '' : 'Pin',
+      pin: done ? 'Holed' : formatDistance(toCup, onGreen),
+      rise: done || onGreen ? '' : formatRise(groundHeightAt(h, h.cup) - groundHeightAt(h, r.ball)).trim(),
     });
     const c = this.club;
     this.aim.setPutt(c.isPutter ? toCup : null, h.cupRadius * 2); // putter aim steps scale with the distance to the cup
