@@ -117,7 +117,7 @@ function buildHole(
 ): Candidate {
   // Routing and green in a local frame (tee at origin).
   const r = route(rng.fork('route'), par, lengthYd, diff, plain, prof);
-  const g = buildGreen(rng.fork('green'), diff, plain, plain ? 1 : prof.greenScale);
+  const g = buildGreen(rng.fork('green'), diff, plain, plain ? 1 : prof.greenScale, prof.greenContourChance, prof.greenContourScale);
   // Place the green so the cup is exactly `rem` from the last waypoint (lengthYd holds).
   const dir = fromAngle(r.heading);
   const last = r.way[r.way.length - 1];
@@ -239,6 +239,10 @@ function buildHole(
     green: {
       tilt: rotate(g.tilt, r.heading),
       bumps: g.bumps.map((b) => ({ pos: toWorld(greenToLocal(b.pos)), radius: b.radius, height: b.height })),
+      // Only contoured greens carry tiers, so easy holes stay exactly as they were.
+      ...(g.tiers.length > 0 && {
+        tiers: g.tiers.map((t) => ({ ...t, pos: toWorld(greenToLocal(t.pos)) })),
+      }),
     },
     wind: { dir: windRng.range(0, TAU), speedMph: Math.round(windRng.range(0, windMax)) },
   };

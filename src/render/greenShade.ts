@@ -3,6 +3,7 @@
 // green gets a height tint (high side lighter and a touch warmer, low side darker and cooler)
 // so the overall tilt reads as a gradient, plus the old weak tilt hillshade.
 import type { Hole, Vec2 } from '../core/types';
+import { tierField, type TierSample } from '../gen/green';
 import * as P from './palette';
 
 type Green = Hole['green'];
@@ -25,10 +26,11 @@ export class GreenShade {
   g = 1;
   b = 1;
   private refH: number;
+  private tier: TierSample = { h: 0, x: 0, y: 0 };
 
   /** ref: the point whose height counts as zero (the green's centre). sun: unit shadow direction. */
   constructor(private green: Green, private ref: Vec2, private sunX: number, private sunY: number) {
-    this.refH = bumpHeight(green, ref.x, ref.y);
+    this.refH = bumpHeight(green, ref.x, ref.y) + (green.tiers ? tierField(green.tiers, ref.x, ref.y, this.tier).h : 0);
   }
 
   at(x: number, y: number): void {
@@ -45,6 +47,13 @@ export class GreenShade {
       sx += dx * k;
       sy += dy * k;
       h += b.height * (1 - t2) * (1 - t2);
+    }
+    // Tier shelves and their banks (gen/green tierField): banks shade like steep bumps.
+    if (gr.tiers) {
+      const t = tierField(gr.tiers, x, y, this.tier);
+      h += t.h;
+      sx += t.x;
+      sy += t.y;
     }
     // Downhill toward the light (against the shadow direction) faces the sun.
     const lit = -(sx * this.sunX + sy * this.sunY);

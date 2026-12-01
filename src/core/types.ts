@@ -32,6 +32,19 @@ export interface GreenBump {
 }
 
 /**
+ * A shelf on the green: ground inside the circle (pos, radius) sits `height` yards above the ground
+ * outside it, joined by a smooth bank `width` yards wide centred on the circle. A huge radius gives
+ * a nearly straight tier line across the green, a small one a plateau or a crown; negative height a
+ * hollow. Off the bank a tier is flat, so it only adds slope on its bank (gen/green.ts).
+ */
+export interface GreenTier {
+  pos: Vec2; // yards, circle centre
+  radius: number; // yards, to the middle of the bank
+  width: number; // yards, bank width
+  height: number; // yards, rise from outside to inside
+}
+
+/**
  * Ground height over the whole hole: samples on a square lattice from the bounds' top-left corner,
  * bilinear between them (gen/terrain.ts terrainHeight). The green and tee sit on flat pads, so the
  * green's own tilt and bumps (Hole.green) still give all the putting slope.
@@ -71,6 +84,7 @@ export interface Hole {
   green: {
     tilt: Vec2; // yards of fall per 100 yards, direction ball is pushed
     bumps: GreenBump[];
+    tiers?: GreenTier[]; // shelves, false fronts, crowns (medium and hard holes); absent = none
   };
   wind: {
     dir: number; // radians, direction the wind blows toward
