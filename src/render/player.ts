@@ -36,13 +36,13 @@ function growEdges(): void {
   edgeShift = shifts;
 }
 
-/** True when strip edge k runs straight (within the tolerance) from column edge a to column edge b. */
-function straight(k: number, a: number, b: number): boolean {
+/** True when strip edge k runs straight (to within tol device px) from column edge a to column edge b. */
+function straight(k: number, a: number, b: number, tol: number): boolean {
   const o = k * EDGES;
   const sa = edgeShift[o + a];
   const step = (edgeShift[o + b] - sa) / (b - a);
   for (let m = a + 1; m < b; m++) {
-    if (Math.abs(edgeShift[o + m] - (sa + step * (m - a))) > T.PLAYER_TERRAIN_TOL_PX) return false;
+    if (Math.abs(edgeShift[o + m] - (sa + step * (m - a))) > tol) return false;
   }
   return true;
 }
@@ -145,6 +145,7 @@ export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: n
   // each piece tilted and stretched to its four corners; straight runs stay one piece.
   const g = baked.ground;
   const cols = T.PLAYER_TERRAIN_COLS;
+  const tol = T.PLAYER_TERRAIN_TOL_PX * dpr;
   for (let k = 0; k + 1 < n; k++) {
     const d0 = edgeRow[k];
     const d1 = edgeRow[k + 1];
@@ -159,7 +160,7 @@ export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: n
     let a = 0;
     while (a < cols) {
       let b = a + 1;
-      while (b < cols && straight(k, a, b + 1) && straight(k + 1, a, b + 1)) b++;
+      while (b < cols && straight(k, a, b + 1, tol) && straight(k + 1, a, b + 1, tol)) b++;
       const xl = Math.round((a * W) / cols);
       const xr = Math.round((b * W) / cols);
       const tl = d0 + edgeShift[o0 + a];

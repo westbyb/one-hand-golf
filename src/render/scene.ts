@@ -627,6 +627,9 @@ export function drawPin(ctx: Ctx, cam: Camera, hole: Hole, time: number, alpha =
   ctx.globalAlpha = 1;
 }
 
+const aimW: Vec2 = { x: 0, y: 0 };
+const aimS: Vec2 = { x: 0, y: 0 };
+
 /** Aim aid: thin dashed line to the club's full distance and a small landing circle. */
 export function drawAim(ctx: Ctx, cam: Camera, ball: BallState, aimRad: number, distYd: number): void {
   const b = cam.worldToScreen(ball.pos, tmpA);
@@ -648,8 +651,25 @@ export function drawAim(ctx: Ctx, cam: Camera, ball: BallState, aimRad: number, 
     ctx.lineWidth = P.AIM_LINE_PX;
     ctx.setLineDash(P.AIM_DASH_PX);
     ctx.beginPath();
-    ctx.moveTo(bx + (dx / d) * startGap, by + (dy / d) * startGap);
-    ctx.lineTo(l.x - (dx / d) * re, l.y - (dy / d) * re);
+    if (cam.terrainOn) {
+      // Player view over hills: the line lies on the ground, so it rides up and down with it.
+      // Pieces are shorter near the ball, where a yard covers the most screen.
+      const lx = l.x;
+      const ly = l.y;
+      ctx.moveTo(bx + (dx / d) * startGap, by + (dy / d) * startGap);
+      for (let i = 1; i <= T.PLAYER_AIM_LINE_STEPS; i++) {
+        const t = (i / T.PLAYER_AIM_LINE_STEPS) ** 2;
+        aimW.x = ball.pos.x + (tmpB.x - ball.pos.x) * t;
+        aimW.y = ball.pos.y + (tmpB.y - ball.pos.y) * t;
+        const p = cam.worldToScreen(aimW, aimS);
+        if (Math.hypot(p.x - bx, p.y - by) <= startGap) continue;
+        if (Math.hypot((p.x - lx) / r, (p.y - ly) / (r * sq)) < 1) break;
+        ctx.lineTo(p.x, p.y);
+      }
+    } else {
+      ctx.moveTo(bx + (dx / d) * startGap, by + (dy / d) * startGap);
+      ctx.lineTo(l.x - (dx / d) * re, l.y - (dy / d) * re);
+    }
     ctx.stroke();
     ctx.setLineDash(NO_DASH);
   }

@@ -57,9 +57,10 @@ export const PLAYER_TRUNK_FRAC = 0.16; // trunk width as a fraction of the canop
 export const PLAYER_TERRAIN_EXAGGERATION = 1.5; // player view: hills are drawn this many times taller than they play, so climbs and drops read at a glance (1 = true height)
 export const PLAYER_TERRAIN_COLS = 6; // player view: the ground's rise is followed at this many columns across the screen, so banks and hollows beside the line stand up too (fewer is faster, 1 = one tilt across the whole view)
 export const PLAYER_TERRAIN_SMOOTH_YD = 8; // ...a column wider than this many yards of ground (far away) averages the ground across its width, so far hills do not shimmer as the view turns
-export const PLAYER_TERRAIN_TOL_PX = 1; // ...neighbouring columns are drawn as one piece while the ground between them is straight to within this many device px
+export const PLAYER_TERRAIN_TOL_PX = 1; // ...neighbouring columns are drawn as one piece while the ground between them is straight to within this many CSS px (higher is faster, lower follows small bumps more closely)
 export const PLAYER_PROFILE_STEP_YD = 2; // player view over terrain: the ground's rise is sampled this often (yards of depth) near the eye
 export const PLAYER_PROFILE_GROW = 0.025; // ...and further out every this fraction of the depth, whichever is longer
+export const PLAYER_AIM_LINE_STEPS = 32; // player view over hills: the aim line follows the ground in this many straight pieces
 export const PLAYER_HIDDEN_PIN_ALPHA = 0.55; // player view: the part of the pin behind a hill shows through it at this alpha, so the target is never lost
 export const PLAYER_GROUND_FADE_YD = 90; // player view: past the hole bounds the hills ease to one level height over this many yards (the land beyond is not modelled)
 export const PLAYER_GROUND_OVERSCAN = 0.6; // player view over terrain: ground this far below the screen (fraction of its height) is still drawn, so near ground that rises comes into view
