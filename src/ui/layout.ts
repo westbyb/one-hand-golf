@@ -92,7 +92,8 @@ export const LAYOUT = {
   menuSettings: colAt(1, 2, sheetRow(0)),
   menuNewRound: colAt(0, 2, sheetRow(1)),
   menuSeed: colAt(1, 2, sheetRow(1)),
-  cardList: { left: L(0, G), top: L(Z, SHEET_TITLE), width: L(1, -2 * G), height: L(1 - Z, -(SHEET_TITLE + G + BTN + GAP)), interactive: true },
+  cardList: { left: L(0, G), top: L(Z, SHEET_TITLE), width: L(1, -2 * G), height: L(1 - Z, -(SHEET_TITLE + G + 2 * (BTN + GAP))), interactive: true },
+  cardShare: { left: L(0, G), top: sheetRow(1), width: L(1, -2 * G), height: L(0, BTN), interactive: true }, // shares the selected score card row
   setHand: colAt(0, 3, sheetRow(1)),
   setSound: colAt(1, 3, sheetRow(1)),
   setHaptics: colAt(2, 3, sheetRow(1)),

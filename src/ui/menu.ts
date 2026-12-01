@@ -53,6 +53,8 @@ export class Menu {
   private summary: NineSummary | null = null;
   private note = '';
   private noteTimer = 0;
+  private selHole: number | undefined; // score card row that Share sends
+  private readonly cardShareBtn: HTMLButtonElement;
 
   constructor(parent: HTMLElement, private readonly placer: Placer, private readonly host: MenuHost) {
     this.wrap = el('div', 'ohg-sheet-wrap', parent);
@@ -75,6 +77,7 @@ export class Menu {
 
     this.list = placer.place(el('div', 'ohg-sheet-list', this.wrap), 'cardList');
 
+    this.cardShareBtn = btn('cardShare', 'Share this hole', () => void this.share(this.selHole));
     this.handBtn = btn('setHand', '', () => this.change({ leftHanded: !this.host.settings().leftHanded }));
     this.soundBtn = btn('setSound', '', () => this.change({ sound: !this.host.settings().sound }));
     this.hapticsBtn = btn('setHaptics', '', () => this.change({ haptics: !this.host.settings().haptics }));
@@ -106,7 +109,7 @@ export class Menu {
     yes.classList.add('ohg-sheet-accent');
 
     this.pages.set('main', [sc, se, nr, sd, this.closeBtn]);
-    this.pages.set('card', [this.list, this.closeBtn]);
+    this.pages.set('card', [this.list, this.cardShareBtn, this.closeBtn]);
     this.pages.set('settings', [...this.tierBtns.map(([, b]) => b), this.handBtn, this.soundBtn, this.hapticsBtn, this.closeBtn]);
     this.pages.set('seed', [this.input, go, en, da, sh, this.closeBtn]);
     this.pages.set('confirm', [no, yes]);
@@ -187,7 +190,7 @@ export class Menu {
       body = summaryLines(this.summary).join('\n');
       close = 'Continue';
     }
-    setText(this.title, this.note && page === 'seed' ? this.note : title);
+    setText(this.title, this.note && (page === 'seed' || page === 'card') ? this.note : title);
     setText(this.aside, aside);
     setText(this.body, body);
     setText(this.closeBtn, close);
@@ -196,6 +199,9 @@ export class Menu {
   private fillList(card: ScoreCard): void {
     this.list.textContent = '';
     const rows = scoreRows(card);
+    if (!rows.some((r) => r.hole === this.selHole)) this.selHole = rows.length ? rows[rows.length - 1].hole : undefined;
+    this.cardShareBtn.disabled = this.selHole === undefined;
+    setText(this.cardShareBtn, this.selHole === undefined ? 'Share a hole' : `Share hole ${this.selHole}`);
     if (rows.length === 0) el('div', 'ohg-sheet-empty', this.list, 'No holes finished yet.');
     for (const r of rows) {
       const row = el('div', 'ohg-sheet-row', this.list);
@@ -204,6 +210,11 @@ export class Menu {
       el('span', 'ohg-sheet-strokes', row, `${r.strokes}`);
       el('span', 'ohg-sheet-dim ohg-sheet-name', row, r.name);
       el('span', 'ohg-strong ohg-sheet-topar', row, r.toPar);
+      row.classList.toggle('ohg-sheet-sel', r.hole === this.selHole);
+      row.addEventListener('click', () => {
+        this.selHole = r.hole;
+        this.fillList(card);
+      });
     }
     this.list.scrollTop = this.list.scrollHeight; // newest holes in view
   }
@@ -253,8 +264,10 @@ export class Menu {
     this.host.onClose();
   }
 
-  private async share(): Promise<void> {
-    const url = buildSeedLink(location.href, this.host.course().seed);
+  /** Shares a link to this course; with a hole number the link opens on that hole. */
+  private async share(hole?: number): Promise<void> {
+    const c = this.host.course();
+    const url = buildSeedLink(location.href, c.seed, { tier: c.tier, hole });
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     const r = await shareLink(
       {
@@ -265,12 +278,13 @@ export class Menu {
       url,
     );
     this.note = r === 'copied' ? 'Link copied' : r === 'failed' ? 'Could not share the link' : '';
-    if (this.page === 'seed' && this.note) {
+    if ((this.page === 'seed' || this.page === 'card') && this.note) {
       setText(this.title, this.note);
       window.clearTimeout(this.noteTimer);
       this.noteTimer = window.setTimeout(() => {
         this.note = '';
         if (this.page === 'seed') setText(this.title, 'Course seed');
+        else if (this.page === 'card') setText(this.title, 'Score card');
       }, NOTE_MS);
     }
   }

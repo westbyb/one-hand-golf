@@ -262,6 +262,7 @@
 .ohg-sheet-body { padding: 6px 18px 0; white-space: pre-line; color: var(--ohg-text-dim); font-size: 14px; line-height: 1.4; }
 .ohg-sheet-btn { white-space: pre-line; line-height: 1.25; font-size: 16px; }
 .ohg-sheet-btn.on { background: var(--ohg-accent); color: var(--ohg-on-accent); box-shadow: none; }
+.ohg-sheet-btn:disabled { opacity: 0.4; }
 .ohg-sheet-accent { background: var(--ohg-accent); color: var(--ohg-on-accent); box-shadow: none; }
 /* Settings tiles: a small label over the value. */
 .ohg-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; overflow: hidden; }
@@ -272,12 +273,14 @@
   font: inherit; font-size: 18px; padding: 0 14px; z-index: 11; touch-action: manipulation;
 }
 .ohg-sheet-list { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; z-index: 11; -webkit-overflow-scrolling: touch; }
-.ohg-sheet-row { display: flex; gap: 12px; align-items: center; min-height: 34px; padding: 0 2px; border-bottom: 1px solid var(--ohg-edge); font-size: 14px; }
+/* Score card rows: tap one to pick the hole Share sends; the picked row sits on a tile like the buttons below. */
+.ohg-sheet-row { display: flex; gap: 10px; align-items: center; min-height: 40px; padding: 0 10px; border-bottom: 1px solid var(--ohg-edge); font-size: 14px; }
 .ohg-sheet-row:last-child { border-bottom: none; }
+.ohg-sheet-sel { background: var(--ohg-tile); border-radius: 10px; border-bottom-color: transparent; box-shadow: inset 0 0 0 1px var(--ohg-line); }
 .ohg-sheet-hole { flex: 0 0 60px; font-weight: 600; }
 .ohg-sheet-dim { color: var(--ohg-text-dim); }
 .ohg-sheet-strokes { min-width: 2ch; text-align: right; font-weight: 600; }
-.ohg-sheet-name { flex: 1; }
+.ohg-sheet-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ohg-sheet-topar { min-width: 3ch; text-align: right; color: var(--ohg-accent); margin-left: auto; }
 .ohg-sheet-empty { padding: 12px 4px; color: var(--ohg-text-dim); }
 /* Narrow phones: the five-column club grid needs slightly smaller text to fit. */
