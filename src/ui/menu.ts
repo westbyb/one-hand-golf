@@ -147,7 +147,7 @@ export class Menu {
       close = 'Close';
     } else if (page === 'card') {
       const card = this.host.card();
-      title = card.played === 0 ? 'Score card' : `Score card  -  ${totalLine(card)}`;
+      title = this.cardTitle();
       this.fillList(card);
     } else if (page === 'settings') {
       title = 'Settings';
@@ -164,9 +164,14 @@ export class Menu {
       body = summaryLines(this.summary).join('\n');
       close = 'Continue';
     }
-    setText(this.title, this.note && page === 'seed' ? this.note : title);
+    setText(this.title, this.note && (page === 'seed' || page === 'card') ? this.note : title);
     setText(this.body, body);
     setText(this.closeBtn, close);
+  }
+
+  private cardTitle(): string {
+    const card = this.host.card();
+    return card.played === 0 ? 'Score card' : `Score card  -  ${totalLine(card)}`;
   }
 
   private fillList(card: ScoreCard): void {
@@ -180,6 +185,7 @@ export class Menu {
       el('span', '', row, `${r.strokes}`);
       el('span', 'ohg-sheet-dim ohg-sheet-name', row, r.name);
       el('span', 'ohg-strong ohg-sheet-topar', row, r.toPar);
+      button('ohg-sheet-share', row, 'Share', () => void this.share(r.hole));
     }
     this.list.scrollTop = this.list.scrollHeight; // newest holes in view
   }
@@ -229,8 +235,10 @@ export class Menu {
     this.host.onClose();
   }
 
-  private async share(): Promise<void> {
-    const url = buildSeedLink(location.href, this.host.course().seed);
+  /** Shares a link to this course; with a hole number the link opens on that hole. */
+  private async share(hole?: number): Promise<void> {
+    const c = this.host.course();
+    const url = buildSeedLink(location.href, c.seed, { tier: c.tier, hole });
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     const r = await shareLink(
       {
@@ -241,12 +249,13 @@ export class Menu {
       url,
     );
     this.note = r === 'copied' ? 'Link copied' : r === 'failed' ? 'Could not share the link' : '';
-    if (this.page === 'seed' && this.note) {
+    if ((this.page === 'seed' || this.page === 'card') && this.note) {
       setText(this.title, this.note);
       window.clearTimeout(this.noteTimer);
       this.noteTimer = window.setTimeout(() => {
         this.note = '';
         if (this.page === 'seed') setText(this.title, `Seed ${this.host.course().seed}  -  ${modeLabel(this.host.course().mode)}`);
+        else if (this.page === 'card') setText(this.title, this.cardTitle());
       }, NOTE_MS);
     }
   }

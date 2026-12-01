@@ -2,7 +2,7 @@
 // requestAnimationFrame render with interpolation (DESIGN 10.4), behind the one-thumb HUD.
 import { Surface, type BallEvent, type BallState, type Club, type SwingResult, type Vec2 } from '../core/types';
 import {
-  Round, carryOverGround, clearRound, dailySeed, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseSeedParam, saveRound, saveSettings,
+  Round, carryOverGround, clearRound, dailySeed, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseHoleParam, parseSeedParam, parseTierParam, saveRound, saveSettings,
   type KeyValueStorage, type Mode, type Settings, type ShotOutcome,
 } from '../game';
 import { AimControl, wrapAngle } from '../input/aim';
@@ -165,7 +165,11 @@ export class Game {
     const urlSeed = parseSeedParam(location.search);
     const saved = loadRound(this.storage);
     if (saved && (urlSeed === null || saved.seed === urlSeed)) return saved;
-    if (urlSeed !== null) return Round.start({ mode: 'seeded', seed: urlSeed, card: newCard(saved?.card.bests), tier: this.settings.tier });
+    if (urlSeed !== null) {
+      // A shared link may carry the tier and hole it was shared from.
+      const tier = parseTierParam(location.search) ?? this.settings.tier;
+      return Round.start({ mode: 'seeded', seed: urlSeed, card: newCard(saved?.card.bests), tier, holeIndex: parseHoleParam(location.search) });
+    }
     return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests), tier: this.settings.tier });
   }
 
