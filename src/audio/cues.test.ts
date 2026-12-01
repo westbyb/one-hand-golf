@@ -11,6 +11,7 @@ const SAMPLES: { [K in BallEvent['type']]: Extract<BallEvent, { type: K }> } = {
   enteredWater: { type: 'enteredWater', pos: p, crossing: p },
   outOfBounds: { type: 'outOfBounds', pos: p, crossing: p },
   holed: { type: 'holed', pos: p },
+  lipOut: { type: 'lipOut', pos: p, strength: 0.5 },
   stopped: { type: 'stopped', pos: p, surface: Surface.Green },
 };
 

@@ -9,6 +9,10 @@ import {
   CROSSING_STEP,
   CUP_CAPTURE_SPEED,
   CUP_EDGE_SPEED_FRAC,
+  CUP_LIP_HOP_VZ,
+  CUP_LIP_SPEED_LOSS,
+  CUP_LIP_TURN_CAP,
+  CUP_LIP_TURN_RAD,
   CUP_RADIUS_MUL,
   REAL_CUP_RADIUS_YD,
   GRAVITY,
@@ -157,6 +161,38 @@ function segmentDistance(a: Vec2, b: Vec2, p: Vec2): number {
   return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y);
 }
 
+/** Fastest ball (yd/s) that still drops on a line passing `off` cup radii from the middle (0 centre .. 1 lip). */
+export function cupCaptureSpeed(off: number): number {
+  return CUP_CAPTURE_SPEED * (1 - (1 - CUP_EDGE_SPEED_FRAC) * off * off);
+}
+
+/**
+ * A rolling ball that has just crossed the cup too fast to drop, as it leaves over the far lip:
+ * it loses speed, turns toward the hole (the side of its line the middle is on) and hops. The
+ * nearer its speed to the capture speed on its line, the more of each. Does nothing until the
+ * ball's centre is back over the green and moving away.
+ */
+function lipOut(b: BallState, cup: Vec2, cupR: number, speed: number, events: BallEvent[]): void {
+  const rx = b.pos.x - cup.x;
+  const ry = b.pos.y - cup.y;
+  if (rx * rx + ry * ry <= cupR * cupR) return; // still over the hole
+  const ux = b.vel.x / speed;
+  const uy = b.vel.y / speed;
+  if (rx * ux + ry * uy <= 0) return; // not leaving
+  const side = uy * rx - ux * ry; // cup centre's signed distance from the ball's line, positive anticlockwise of travel
+  const o = Math.min(1, Math.abs(side) / cupR);
+  const cap = cupCaptureSpeed(o) / speed;
+  const q = Math.min(1, cap * cap);
+  const turn = Math.sign(side) * Math.min(CUP_LIP_TURN_RAD * q * 4 * o * (1 - o), CUP_LIP_TURN_CAP * Math.acos(o));
+  const keep = speed * (1 - CUP_LIP_SPEED_LOSS * q);
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  b.vel.x = (ux * c - uy * s) * keep;
+  b.vel.y = (ux * s + uy * c) * keep;
+  b.vz = CUP_LIP_HOP_VZ * Math.sqrt(q);
+  events.push({ type: 'lipOut', pos: copy(b.pos), strength: q });
+}
+
 function stepRolling(b: BallState, hole: Hole, dt: number, events: BallEvent[]): void {
   const prev = copy(b.pos);
   const surf = surfaceAt(hole, b.pos);
@@ -198,14 +234,26 @@ function stepRolling(b: BallState, hole: Hole, dt: number, events: BallEvent[]):
   // A centred ball drops at a firmer pace than one catching the lip.
   const cupR = Math.max(hole.cupRadius, REAL_CUP_RADIUS_YD * CUP_RADIUS_MUL);
   const off = segmentDistance(prev, b.pos, hole.cup) / cupR;
-  if (off <= 1 && nowSpeed < CUP_CAPTURE_SPEED * (1 - (1 - CUP_EDGE_SPEED_FRAC) * off * off)) {
+  if (off <= 1 && nowSpeed < cupCaptureSpeed(off)) {
     b.pos.x = hole.cup.x;
     b.pos.y = hole.cup.y;
     b.vel.x = 0;
     b.vel.y = 0;
+    b.z = 0;
+    b.vz = 0;
     b.phase = 'holed';
     events.push({ type: 'holed', pos: copy(b.pos) });
     return;
+  }
+  if (off <= 1) lipOut(b, hole.cup, cupR, nowSpeed, events);
+  if (b.z > 0 || b.vz > 0) {
+    // The hop off the lip: looks only, the roll goes on underneath.
+    b.vz -= GRAVITY * dt;
+    b.z += b.vz * dt;
+    if (b.z <= 0) {
+      b.z = 0;
+      b.vz = 0;
+    }
   }
 
   const newSurf = surfaceAt(hole, b.pos);
@@ -240,6 +288,8 @@ function stepRolling(b: BallState, hole: Hole, dt: number, events: BallEvent[]):
   if (after === 0 || (after < REST_SPEED && aSlope < decel)) {
     b.vel.x = 0;
     b.vel.y = 0;
+    b.z = 0;
+    b.vz = 0;
     b.phase = 'rest';
     events.push({ type: 'stopped', pos: copy(b.pos), surface: newSurf });
   }

@@ -92,4 +92,10 @@ export const CUP_STEER_FRAC = 0.9; // a ball whose line would just miss is steer
 export const CUP_TAP_IN_S = 0.35; // seconds a tap-in (gimme) takes to roll from where it lay to the rim
 export const CUP_TAP_IN_MAX_YD = 1; // from further out than this (a picked-up ball) nothing rolls: the ball is simply in the cup
 export const CUP_DROP_MAX_S = 1.6; // the drop is over by now whatever happens (safety net)
+// The cup's lens (render/cupView.ts): where the cup is drawn bigger than the capture circle, the ball,
+// its shadow and the putt line are drawn pushed out from it to match, so what looks over the hole is.
+export const CUP_LENS_REACH = 5; // the push fades out this many extra cup radii beyond the rim (extra = drawn minus true radius); under 2 would fold the view, higher is gentler and wider
+export const CUP_LENS_Z_FROM_YD = 0.15; // a ball up to this high (a hop off the lip) gets the whole lens
+export const CUP_LENS_Z_GONE_YD = 1; // and one this high or higher none: a ball flying over the pin is drawn where it is
+export const CUP_DIP_MAX_FRAC = 0.8; // a ball crossing the cup too fast to drop is drawn sinking at most this fraction of its radius before the far lip knocks it out
 export const CUP_BALL_MAX_FRAC = 0.45; // far away the ball is drawn bigger than true: tipping in it shrinks to at most this fraction of the drawn cup radius so it fits the hole

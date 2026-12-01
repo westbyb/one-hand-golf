@@ -71,8 +71,15 @@ export const TERRAIN_SLOPE_GAIN = 1; // multiplier on gravity pull along the cou
 // ---- Cup (DESIGN 5.2) ----
 export const REAL_CUP_RADIUS_YD = 0.059; // a real cup is 4.25 in across
 export const CUP_RADIUS_MUL = 1.5; // capture radius is at least this times a real cup (a thumb is not a putter)
-export const CUP_CAPTURE_SPEED = 1.1; // yd/s; a ball through the centre slower than this drops (about 3 ft past pace)
+export const CUP_CAPTURE_SPEED = 1.5; // yd/s; a ball through the centre slower than this drops (about 5.5 ft past pace)
 export const CUP_EDGE_SPEED_FRAC = 0.55; // at the very lip only this fraction of the capture speed drops (dying putts still do)
+// A ball that crosses the cup too fast to drop still meets it: it catches the far lip, loses speed,
+// turns toward the hole and hops. All three fade with (capture speed on its line / its speed) squared,
+// so a putt only just too firm is nearly stopped and a hammered one barely notices.
+export const CUP_LIP_SPEED_LOSS = 0.6; // fraction of its speed a ball only just too fast to drop loses on the far lip
+export const CUP_LIP_TURN_RAD = 0.6; // radians such a ball turns toward the hole when its line misses the middle by half the cup (none dead centre or on a bare graze); keep under 1
+export const CUP_LIP_TURN_CAP = 0.9; // the turn never passes this fraction of the angle that would send the ball back over the hole
+export const CUP_LIP_HOP_VZ = 1.2; // yd/s; upward speed of the hop off the far lip for such a ball (looks only: the roll carries on underneath; 1.2 is about 2.5 in high)
 
 // ---- Trees (DESIGN 5.4) ----
 export const TREE_SPEED_KEEP = 0.15; // fraction of speed kept when the ball hits a canopy in flight

@@ -10,6 +10,7 @@ import { pushFromAngle } from '../input/swing';
 import { pickPuttRangeYd, puttDistanceYd, puttPowerFor, puttRangeYd, puttSetup } from './putt';
 import { CUP_CAPTURE_SPEED, CUP_RADIUS_MUL, PUTT_MAX_YD, PUTT_RANGE_LADDER_FT, REAL_CUP_RADIUS_YD } from './tuning';
 import { simulateShot, takeShot } from './shot';
+import { cupCaptureSpeed } from './step';
 import { flatGreenHole, makeHole, tiltedGreenHole } from './testing';
 
 const putter = getClub('putter');
@@ -95,10 +96,10 @@ describe('the cup', () => {
     expect(r.ball.pos).toEqual(hole.cup);
   });
 
-  it('a fast ball runs over the cup', () => {
+  it('a fast ball runs over the cup, off its far lip', () => {
     const r = simulateShot(hole, rolling(104, 4));
     expect(r.ball.phase).toBe('rest');
-    expect(r.events.map((e) => e.type)).toEqual(['stopped']);
+    expect(r.events.map((e) => e.type)).toEqual(['lipOut', 'stopped']);
     expect(r.ball.pos.y).toBeLessThan(hole.cup.y - 5);
   });
 
@@ -141,6 +142,65 @@ describe('the cup', () => {
     const edge = rolling(100.5, Math.sqrt(speed * speed + 2 * 0.6 * 0.5));
     edge.pos.x += REAL_CUP_RADIUS_YD * CUP_RADIUS_MUL * 0.95;
     expect(simulateShot(hole, edge).ball.phase).toBe('rest');
+  });
+
+  describe('a ball too fast to drop', () => {
+    const r = REAL_CUP_RADIUS_YD * CUP_RADIUS_MUL;
+    /** Rolls up the map (-y) from 0.5 yd below the cup, `side` cup radii right of its middle, arriving at `over` times the capture speed on that line. */
+    const cross = (side: number, over: number) => {
+      const speed = cupCaptureSpeed(Math.abs(side)) * over;
+      const ball = rolling(100.5, Math.sqrt(speed * speed + 2 * 0.6 * 0.5));
+      ball.pos.x += side * r;
+      return simulateShot(hole, ball);
+    };
+    const pastYd = (over: number): number => hole.cup.y - cross(0, over).ball.pos.y;
+
+    it('meets the cup: it stays out, but hops and comes off the far lip slower', () => {
+      const res = cross(0, 1.1);
+      expect(res.ball.phase).toBe('rest');
+      expect(res.ball.z).toBe(0);
+      expect(res.events.map((e) => e.type)).toEqual(['lipOut', 'stopped']);
+      const v = cupCaptureSpeed(0) * 1.1;
+      const untouched = (v * v) / (2 * 0.6); // how far past it would roll had the cup not been there
+      expect(pastYd(1.1)).toBeGreaterThan(r);
+      expect(pastYd(1.1)).toBeLessThan(untouched * 0.5);
+    });
+
+    it('the firmer the putt the less the cup takes off it', () => {
+      const lost = (over: number): number => {
+        const v = cupCaptureSpeed(0) * over;
+        return 1 - pastYd(over) / ((v * v) / (2 * 0.6));
+      };
+      expect(lost(1.05)).toBeGreaterThan(lost(1.5));
+      expect(lost(1.5)).toBeGreaterThan(lost(3));
+      expect(lost(3)).toBeLessThan(0.2);
+      const knock = (over: number): number => {
+        const e = cross(0, over).events[0];
+        return e.type === 'lipOut' ? e.strength : -1;
+      };
+      expect(knock(1.05)).toBeGreaterThan(0.85);
+      expect(knock(3)).toBeLessThan(0.15);
+    });
+
+    it('turns toward the hole off the edge, the same on both sides, and straight on through the middle', () => {
+      const right = cross(0.5, 1.1).ball.pos;
+      const left = cross(-0.5, 1.1).ball.pos;
+      const mid = cross(0, 1.1).ball.pos;
+      expect(mid.x).toBeCloseTo(hole.cup.x, 6);
+      expect(right.x).toBeLessThan(hole.cup.x + 0.5 * r - 0.02); // came by on the right, left bending left
+      expect(left.x - hole.cup.x).toBeCloseTo(hole.cup.x - right.x, 6);
+      expect(right.y).toBeLessThan(hole.cup.y); // still past the cup, never back over it
+    });
+
+    it('never drops a ball back in off the lip, wherever it crossed', () => {
+      for (let side = -0.98; side <= 0.98; side += 0.07) {
+        for (const over of [1.02, 1.2, 2]) {
+          const res = cross(side, over);
+          expect(res.ball.phase, `side ${side} over ${over}`).toBe('rest');
+          expect(res.events.filter((e) => e.type === 'lipOut').length, `side ${side} over ${over}`).toBe(1);
+        }
+      }
+    });
   });
 
   it('capture is about 1.5 times a real cup, never smaller than the drawn cup', () => {
