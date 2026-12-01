@@ -56,6 +56,9 @@ export const PLAYER_NEAR_TREE_ALPHA = 0.35; // trees between the eye and the bal
 export const PLAYER_TREE_FADE_FROM = 0.6; // trees fade into the haze from this fraction of PLAYER_FAR_YD
 export const PLAYER_TRUNK_FRAC = 0.16; // trunk width as a fraction of the canopy radius
 export const PLAYER_TERRAIN_EXAGGERATION = 1.5; // player view: hills are drawn this many times taller than they play, so climbs and drops read at a glance (1 = true height)
+export const PLAYER_CUP_TOP_Y = 0.125; // player view, playing uphill: the eye looks up (the horizon moves down the screen) so the cup stays below this fraction of the screen height, clear of the info strip
+export const PLAYER_LOOK_UP_MAX = 0.09; // ...but the horizon never moves down more than this fraction of the screen height
+export const PLAYER_LOOK_UP_FROM = 1.5; // ...and only for a cup further from the eye than this many times the eye's distance behind the ball (twice that for the full effect)
 export const PLAYER_TERRAIN_COLS = 6; // player view: the ground's rise is followed at this many columns across the screen, so banks and hollows beside the line stand up too (fewer is faster, 1 = one tilt across the whole view)
 export const PLAYER_TERRAIN_SMOOTH_YD = 8; // ...a column wider than this many yards of ground (far away) averages the ground across its width, so far hills do not shimmer as the view turns
 export const PLAYER_TERRAIN_TOL_PX = 1; // ...neighbouring columns are drawn as one piece while the ground between them is straight to within this many CSS px (higher is faster, lower follows small bumps more closely)

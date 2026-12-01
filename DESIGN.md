@@ -304,7 +304,9 @@ no thick strokes, no bouncy animation, no faces on anything.
   the crest line, and the pin shows solid above it and faintly through the hill, so the target is
   never lost. Trees, pin, ball, shadows and the aim line all sit on the lifted ground (the aim
   line rides over the hills). Hills are drawn 1.5 times taller than they play (looks only: the
-  ball still lands where the ground is drawn). The distance haze follows how far the ground is,
+  ball still lands where the ground is drawn). Playing up a steep hill the eye drops a little and
+  looks up (the horizon moves down the screen, the ball keeps its row), so the cup never climbs
+  under the info strip. The distance haze follows how far the ground is,
   not its screen row, so a far hill above the horizon is as hazy as the ground at its foot. Past
   the hole bounds the ground carries on and eases level (render/ground.ts), and a skyline of far
   hills and a line of woods stands on the horizon (render/horizon.ts), one per course, turning

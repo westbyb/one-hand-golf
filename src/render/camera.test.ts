@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BallState } from '../core/types';
 import { Camera, NO_CREST, fitZoom, puttZoom } from './camera';
 import {
-  AIM_TOP_MARGIN, BALL_ANCHOR_Y, GREEN_VIEW_BOTTOM, OVERVIEW_TOP_RESERVE, PLAYER_HORIZON_Y, PLAYER_TERRAIN_COLS, PLAYER_TERRAIN_EXAGGERATION, PUTT_BOTTOM_MARGIN, PUTT_CUP_Y, PUTT_MAX_FIT_YD, PUTT_MIN_FIT_YD,
+  AIM_TOP_MARGIN, BALL_ANCHOR_Y, GREEN_VIEW_BOTTOM, OVERVIEW_TOP_RESERVE, PLAYER_CUP_TOP_Y, PLAYER_HORIZON_Y, PLAYER_LOOK_UP_MAX, PLAYER_TERRAIN_COLS, PLAYER_TERRAIN_EXAGGERATION, PUTT_BOTTOM_MARGIN, PUTT_CUP_Y, PUTT_MAX_FIT_YD, PUTT_MIN_FIT_YD,
   PUTT_RESULT_HOLD_S, PUTT_SIDE_MARGIN,
 } from './tuning';
 
@@ -394,6 +394,35 @@ describe('Camera player view', () => {
     const top = new Camera();
     top.setGround((p) => p.y);
     expect(top.crestRow(behind)).toBe(NO_CREST);
+  });
+
+  it('player view looks up a hill so the cup stays clear of the info strip', () => {
+    const playerCam = (ground: ((p: { x: number; y: number }) => number) | null, cupY: number): Camera => {
+      const cam = new Camera();
+      cam.setViewport(390, 844);
+      cam.view = 'player';
+      cam.setGround(ground);
+      cam.follow('aiming', ball(100, 300), -Math.PI / 2, 160, { x: 100, y: cupY });
+      cam.snap();
+      return cam;
+    };
+    const base = PLAYER_HORIZON_Y * 844;
+    // Flat ground, a gentle climb and a downhill hole: the horizon stays where it is.
+    expect(playerCam(null, 100).pose.hy).toBeCloseTo(base, 6);
+    expect(playerCam((p) => (300 - p.y) / 100, 100).pose.hy).toBeCloseTo(base, 6);
+    expect(playerCam((p) => (p.y - 300) / 10, 100).pose.hy).toBeCloseTo(base, 6);
+    // A steep climb to a cup 200 yards up the line: the horizon moves down, the cup keeps to its limit.
+    const steep = playerCam((p) => (300 - p.y) / 12, 100);
+    expect(steep.pose.hy).toBeGreaterThan(base + 5);
+    expect(steep.pose.hy).toBeLessThanOrEqual(base + PLAYER_LOOK_UP_MAX * 844 + 1e-6);
+    const cupRow = steep.worldToScreen({ x: 100, y: 100 }).y;
+    if (steep.pose.hy < base + PLAYER_LOOK_UP_MAX * 844 - 1e-6) expect(cupRow).toBeGreaterThan(PLAYER_CUP_TOP_Y * 844 - 3);
+    // The ball keeps its row and the ground its size at the ball.
+    const flat = playerCam(null, 100);
+    expect(steep.worldToScreen({ x: 100, y: 300 }).y).toBeCloseTo(flat.worldToScreen({ x: 100, y: 300 }).y, 6);
+    expect(steep.scaleAt({ x: 100, y: 300 })).toBeCloseTo(flat.scaleAt({ x: 100, y: 300 }), 6);
+    // A cup beside the ball or behind it never moves the horizon.
+    expect(playerCam((p) => (300 - p.y) / 12, 310).pose.hy).toBeCloseTo(base, 6);
   });
 
   it('player view bearings fan out across the screen around the aim', () => {

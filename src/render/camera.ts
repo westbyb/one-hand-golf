@@ -424,13 +424,15 @@ export class Camera {
     const t = this.target;
     const { w, h } = this;
     const { back, slope } = playerEye(mode, clubYd, Math.hypot(cup.x - ball.pos.x, cup.y - ball.pos.y));
-    const eye0 = back * slope;
     t.rot = rotationForAim(aimRad);
     t.cx = ball.pos.x;
     t.cy = ball.pos.y;
     t.ax = w / 2;
     t.ay = T.BALL_ANCHOR_Y * h;
-    t.hy = T.PLAYER_HORIZON_Y * h;
+    const hy0 = T.PLAYER_HORIZON_Y * h;
+    t.hy = hy0 + this.lookUp(ball.pos, cup, t.rot, back, back * slope, t.ay, hy0);
+    // Looking up, the eye drops in step, so the ball keeps its row and everything its size.
+    const eye0 = (back * slope * (t.ay - t.hy)) / (t.ay - hy0);
     t.back = back;
     t.eyeH = eye0 + (mode === 'flight' ? Math.max(0, ball.z) : 0);
     t.zoom = (t.ay - t.hy) / eye0;
@@ -442,6 +444,27 @@ export class Camera {
         this.holdLeft = T.PUTT_RESULT_HOLD_S;
       }
     }
+  }
+
+  /**
+   * Player view, playing up a hill: how far (CSS px) to move the horizon down the screen so the cup
+   * on the hill ahead does not climb above PLAYER_CUP_TOP_Y, under the info strip. 0 on flat
+   * ground, playing level or downhill, or with the cup beside or behind the ball.
+   */
+  private lookUp(from: Vec2, cup: Vec2, rot: number, back: number, eye0: number, ay: number, hy0: number): number {
+    const g = this.ground;
+    if (!g) return 0;
+    // Yards from the eye to the cup along the view.
+    const depth = back - (cup.x - from.x) * Math.sin(rot) - (cup.y - from.y) * Math.cos(rot);
+    const near = back * T.PLAYER_LOOK_UP_FROM;
+    if (depth <= near) return 0;
+    const rise = (g(cup) - g(from)) * T.PLAYER_TERRAIN_EXAGGERATION;
+    const focal = ((ay - hy0) / eye0) * back;
+    // The horizon row that puts the cup exactly on its top limit (the ball's row and the scale held).
+    const k = back / depth;
+    const want = (T.PLAYER_CUP_TOP_Y * this.h - ay * k + (focal * rise) / depth) / (1 - k);
+    const ease = clamp((depth - near) / near, 0, 1); // fades out as the ball closes on the cup
+    return clamp(want - hy0, 0, T.PLAYER_LOOK_UP_MAX * this.h) * ease;
   }
 
   /** True while the pose is a player-view (perspective) pose. */
