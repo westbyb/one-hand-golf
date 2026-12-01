@@ -110,7 +110,6 @@ export class Game {
     this.hud = new Hud(hudParent, this.placer, {
       toggleMap: () => this.toggleMap(),
       toggleGreen: () => this.toggleGreen(),
-      toggleView: () => this.toggleView(),
       openMenu: () => this.setMenu(true),
       tap: () => this.tap(),
     });
@@ -329,13 +328,6 @@ export class Game {
     if (this.round.phase !== 'aiming' || this.menuOpen) return;
     this.greenOn = !this.greenOn;
     this.mapOn = false;
-  }
-
-  /** Bird's eye or player-level camera; remembered with the settings. */
-  private toggleView(): void {
-    if (this.round.phase !== 'aiming' || this.menuOpen) return;
-    this.applySettings({ ...this.settings, playerView: !this.settings.playerView });
-    this.mapOn = this.greenOn = false; // show the chosen view, not the map
   }
 
   private setMenu(open: boolean): void {
@@ -580,7 +572,7 @@ export class Game {
       aimRad = this.shotAim;
     }
     this.viewAim = aimRad;
-    this.renderer.camera.view = this.settings.playerView ? 'player' : 'top';
+    this.renderer.camera.view = 'player'; // the Low view; the map and green view stay top-down
     this.renderer.draw({ ball, aimRad, clubYd, mode, time: this.now, showAim, focus, puttPath });
   }
 
@@ -607,7 +599,6 @@ export class Game {
     this.aim.setPutt(c.isPutter ? toCup : null, h.cupRadius * 2); // putter aim steps scale with the distance to the cup
     this.hud.setMap(this.mapOn);
     this.hud.setGreen(this.greenOn);
-    this.hud.setView(this.settings.playerView);
     const aiming = r.phase === 'aiming' || r.phase === 'swinging';
     this.hud.setAimingEnabled(aiming && !this.menuOpen);
     this.hud.setSheetOpen(this.menuOpen);

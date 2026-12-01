@@ -296,11 +296,12 @@ no thick strokes, no bouncy animation, no faces on anything.
   distance to the pin. It shows the straight shot only: wind and shape are for the player to judge.
 - **Flight**: follows the ball with a little look-ahead, easing out as the ball climbs.
 - **Putting**: zooms in on the green. Slope is shown by small drifting marks that flow downhill.
-- **Overview**: fits the whole hole.
+- **Overview** (the Map button): from the tee it fits the whole hole. After a shot it turns the
+  ball-to-cup line up and fits only the course ahead of the ball (plus a few yards around it), so
+  the ground already played drops away and the way to the green shows larger. Always top-down.
 - **Green**: fits the whole green above the thumb zone, always top-down.
-- **Two cameras** (as built): the **Low** button (bottom corner opposite the menu, mirrored for
-  left hands) switches between the bird's eye view above and a player-level view, and the choice
-  is saved with the settings. The player view stands behind the ball near eye height and looks
+- **Low view** (as built): play always uses the player-level view; the bird's eye toggle was
+  folded into the Map button (above). The player view stands behind the ball near eye height and looks
   along the aim in perspective: ball at the same 50% row, horizon at 15% under a soft sky, distance
   haze, trees standing up (see-through when between the eye and the ball). Aiming stands back in
   proportion to the club so the landing ring sits at the same height for every club; putting

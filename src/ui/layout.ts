@@ -74,8 +74,6 @@ export const LAYOUT = {
   greenButton: { left: L(1, -GREEN_FROM_RIGHT), top: L(Z, ROW2), width: L(0, BTN), height: L(0, BTN), interactive: true },
   swingPad: { left: L(0), top: L(Z, ROW3), width: L(1), height: L(1 - Z, -ROW3), interactive: true },
   menuButton: { left: L(1, -(G + BTN)), top: L(1, -(G + BTN)), width: L(0, BTN), height: L(0, BTN), interactive: true },
-  // Camera toggle (bird's eye or player level): the corner opposite the menu button.
-  viewButton: { left: L(0, G), top: L(1, -(G + BTN)), width: L(0, BTN), height: L(0, BTN), interactive: true },
   // Tap anywhere in the thumb zone: skip the intro, dismiss a message or the score flash.
   tapCatcher: { left: L(0), top: L(Z), width: L(1), height: L(1 - Z), interactive: true },
 

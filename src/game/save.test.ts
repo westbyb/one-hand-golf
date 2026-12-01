@@ -9,8 +9,8 @@ describe('save and load', () => {
   it('settings round trip and default merge', () => {
     const st = fakeStorage();
     expect(loadSettings(st)).toEqual(DEFAULT_SETTINGS);
-    saveSettings(st, { leftHanded: true, sound: false, haptics: true, playerView: true, tier: 'pro' });
-    expect(loadSettings(st)).toEqual({ leftHanded: true, sound: false, haptics: true, playerView: true, tier: 'pro' });
+    saveSettings(st, { leftHanded: true, sound: false, haptics: true, tier: 'pro' });
+    expect(loadSettings(st)).toEqual({ leftHanded: true, sound: false, haptics: true, tier: 'pro' });
     st.setItem(SAVE_KEY_SETTINGS, JSON.stringify({ v: SAVE_VERSION, data: { leftHanded: 'yes', sound: false, tier: 'brutal' } }));
     expect(loadSettings(st)).toEqual({ ...DEFAULT_SETTINGS, sound: false });
   });

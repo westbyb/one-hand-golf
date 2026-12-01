@@ -17,11 +17,10 @@ export interface Settings {
   leftHanded: boolean; // mirror the layout
   sound: boolean;
   haptics: boolean;
-  playerView: boolean; // camera: low behind the ball in perspective (true) or bird's eye from above (false)
   tier: Tier; // hole difficulty for new rounds
 }
 
-export const DEFAULT_SETTINGS: Settings = { leftHanded: false, sound: true, haptics: true, playerView: false, tier: 'easy' };
+export const DEFAULT_SETTINGS: Settings = { leftHanded: false, sound: true, haptics: true, tier: 'easy' };
 
 interface Envelope {
   v: number;

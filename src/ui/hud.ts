@@ -1,12 +1,11 @@
 // HUD over the canvas (DESIGN 4.2): display-only info strip and messages up top; map toggle
 // (the club icon is in clubpicker.ts), menu button and the tap catcher in the thumb zone; the menu sheet.
 import { el, button, setText, show, type Placer } from './dom';
-import { ICON_GREEN, ICON_MAP, ICON_MENU, ICON_VIEW, ICON_WIND, setIcon } from './icons';
+import { ICON_GREEN, ICON_MAP, ICON_MENU, ICON_WIND, setIcon } from './icons';
 
 export interface HudActions {
   toggleMap(): void;
   toggleGreen(): void; // green view on or off
-  toggleView(): void; // bird's eye or player-level camera
   openMenu(): void;
   tap(): void; // tap catcher: skip or dismiss
 }
@@ -36,7 +35,6 @@ export class Hud {
   private lastArrow = NaN;
   private readonly mapBtn: HTMLButtonElement;
   private readonly greenBtn: HTMLButtonElement;
-  private readonly viewBtn: HTMLButtonElement;
   private readonly aimingOnly: HTMLElement[];
   private readonly message: HTMLDivElement;
   private readonly msgTitle: HTMLDivElement;
@@ -89,10 +87,7 @@ export class Hud {
     const menu = placer.place(button('ohg-menu-btn', root, 'Menu', a.openMenu), 'menuButton');
     setIcon(menu, ICON_MENU, 'Menu');
     menu.setAttribute('aria-label', 'Menu');
-    this.viewBtn = placer.place(button('ohg-view-btn', root, 'Low', a.toggleView), 'viewButton');
-    setIcon(this.viewBtn, ICON_VIEW, 'Low');
-    this.viewBtn.setAttribute('aria-label', 'Player level camera');
-    this.aimingOnly = [this.mapBtn, this.greenBtn, menu, this.viewBtn];
+    this.aimingOnly = [this.mapBtn, this.greenBtn, menu];
 
     // Tap catcher: the whole thumb zone while something can be skipped or dismissed.
     this.catcher = placer.place(el('div', 'ohg-catcher', root), 'tapCatcher');
@@ -120,12 +115,6 @@ export class Hud {
   setGreen(on: boolean): void {
     this.greenBtn.classList.toggle('on', on);
     this.greenBtn.setAttribute('aria-pressed', String(on));
-  }
-
-  /** Lit while the player-level camera is on. */
-  setView(player: boolean): void {
-    this.viewBtn.classList.toggle('on', player);
-    this.viewBtn.setAttribute('aria-pressed', String(player));
   }
 
   /** Aiming controls are dimmed and inert outside the aiming phase. */
