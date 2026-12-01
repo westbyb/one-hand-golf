@@ -102,6 +102,8 @@ const LIFT_DEPTHS = ((): Float32Array => {
   }
   return Float32Array.from(d);
 })();
+/** crestRow when no ground is in the way: a screen row far below any screen. */
+export const NO_CREST = 1e6;
 const LIFT_STRIDE = T.PLAYER_TERRAIN_COLS + 1; // lift samples per depth: one per column edge
 
 /** Fractional row of LIFT_DEPTHS for a depth (clamped to the sampled range). */
@@ -167,6 +169,9 @@ export class Camera {
   private lift = new Float32Array(LIFT_DEPTHS.length * LIFT_STRIDE);
   private liftOn = false;
   private liftBase = 0; // the grid's value at the ball, taken off every lift
+  // Per lift sample: the highest screen row (smallest y, CSS px) the ground nearer than it reaches
+  // in its column, so things standing behind a crest can be hidden up to the crest.
+  private cover = new Float32Array(LIFT_DEPTHS.length * LIFT_STRIDE);
 
   /** Drop any putt hold or roll state (new hole). */
   clearHold(): void {
@@ -230,8 +235,22 @@ export class Camera {
     }
   }
 
-  /** The lift grid read between its rows (depth) and columns (col: 0 at the left edge of the view). */
-  private gridAt(depth: number, col: number): number {
+  /**
+   * Player view: the screen row (CSS px) of the highest ground that lies between the eye and world
+   * point p. Whatever stands at p shows only above this row; a row below p's own means nothing is
+   * in the way. NO_CREST in the top view or on flat ground.
+   */
+  crestRow(p: Vec2): number {
+    if (!this.liftOn) return NO_CREST;
+    const dx = p.x - this.ex;
+    const dy = p.y - this.ey;
+    const depth = dx * this.fx + dy * this.fy;
+    const x = this.pose.ax + (this.focal / Math.max(T.PLAYER_NEAR_YD, depth)) * (dx * this.rx + dy * this.ry);
+    return this.gridAt(depth, (x / this.w) * T.PLAYER_TERRAIN_COLS, this.cover);
+  }
+
+  /** A grid (the lifts unless given) read between its rows (depth) and columns (col: 0 at the left edge of the view). */
+  private gridAt(depth: number, col: number, grid: Float32Array = this.lift): number {
     const f = liftRow(depth);
     const i = Math.floor(f);
     const t = f - i;
@@ -240,8 +259,8 @@ export class Camera {
     const u = c - j;
     const r0 = i * LIFT_STRIDE + j;
     const r1 = Math.min(LIFT_DEPTHS.length - 1, i + 1) * LIFT_STRIDE + j;
-    const a = this.lift[r0] + (this.lift[r0 + 1] - this.lift[r0]) * u;
-    const b = this.lift[r1] + (this.lift[r1 + 1] - this.lift[r1]) * u;
+    const a = grid[r0] + (grid[r0 + 1] - grid[r0]) * u;
+    const b = grid[r1] + (grid[r1 + 1] - grid[r1]) * u;
     return a + (b - a) * t;
   }
 
@@ -273,6 +292,16 @@ export class Camera {
     }
     this.liftBase = 0;
     this.liftBase = this.gridAt(p.back, (p.ax / this.w) * T.PLAYER_TERRAIN_COLS); // so the lift is exactly 0 at the ball
+    // Crest rows, column by column from the eye outward: the highest row any nearer sample is drawn at.
+    for (let j = 0; j < LIFT_STRIDE; j++) {
+      let top = NO_CREST;
+      for (let i = 0; i < LIFT_DEPTHS.length; i++) {
+        const k = i * LIFT_STRIDE + j;
+        this.cover[k] = top;
+        const d = LIFT_DEPTHS[i];
+        if (d >= T.PLAYER_NEAR_YD) top = Math.min(top, p.hy + (this.focal / d) * (p.eyeH - (this.lift[k] - this.liftBase)));
+      }
+    }
   }
 
   /** Green outline for the green view. Call once per hole. */
@@ -459,6 +488,12 @@ export class Camera {
   /** Player view: screen row of the horizon, CSS px. */
   get horizonY(): number {
     return this.pose.hy;
+  }
+
+  /** Player view: the world bearing (radians, 0 = +x, clockwise) the eye looks along at screen column x (CSS px). */
+  bearingAt(x: number): number {
+    const u = (x - this.pose.ax) / this.focal;
+    return Math.atan2(this.fy + this.ry * u, this.fx + this.rx * u);
   }
 
   /** Player view: yards along the view to the ground seen at screen row y (Infinity at or above the horizon). */

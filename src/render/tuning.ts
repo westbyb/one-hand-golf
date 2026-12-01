@@ -60,6 +60,7 @@ export const PLAYER_TERRAIN_SMOOTH_YD = 8; // ...a column wider than this many y
 export const PLAYER_TERRAIN_TOL_PX = 1; // ...neighbouring columns are drawn as one piece while the ground between them is straight to within this many device px
 export const PLAYER_PROFILE_STEP_YD = 2; // player view over terrain: the ground's rise is sampled this often (yards of depth) near the eye
 export const PLAYER_PROFILE_GROW = 0.025; // ...and further out every this fraction of the depth, whichever is longer
+export const PLAYER_HIDDEN_PIN_ALPHA = 0.55; // player view: the part of the pin behind a hill shows through it at this alpha, so the target is never lost
 export const PLAYER_GROUND_FADE_YD = 90; // player view: past the hole bounds the hills ease to one level height over this many yards (the land beyond is not modelled)
 export const PLAYER_GROUND_OVERSCAN = 0.6; // player view over terrain: ground this far below the screen (fraction of its height) is still drawn, so near ground that rises comes into view
 export const VIEW_SWITCH_FADE_S = 0.25; // switching between the top and player views dips through the backdrop for this many seconds

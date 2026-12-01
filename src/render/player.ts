@@ -6,6 +6,7 @@ import type { BallState, Hole, Vec2 } from '../core/types';
 import type { BakedHole, BakedLayer } from './bake';
 import { makeCanvas, SUN_X, SUN_Y } from './bake';
 import type { Camera, CameraMode } from './camera';
+import { drawHorizon } from './horizon';
 import * as P from './palette';
 import {
   drawBall, drawBallShadow, drawCup, drawPin, drawSlopeMarks, type SceneData, type SlopeMarkRef,
@@ -70,8 +71,8 @@ function drawLayer(ctx: Ctx, l: BakedLayer): void {
   ctx.drawImage(l.canvas, l.x, l.y, l.w, l.h);
 }
 
-/** Sky, then the ground in perspective strips, then the distance haze. Leaves the context in CSS px. */
-export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: number): void {
+/** Sky and skyline, then the ground in perspective strips with its distance haze. Leaves the context in CSS px. */
+export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: number, skylineSeed = 0): void {
   const w = cam.w;
   const h = cam.h;
   const hy = cam.horizonY;
@@ -86,29 +87,39 @@ export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: n
     }
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, w, hy);
+    drawHorizon(ctx, cam, skylineSeed);
   }
   // Ground past the hole bounds and past the far limit.
   ctx.fillStyle = P.BACKDROP;
   ctx.fillRect(0, Math.max(0, hy), w, h - Math.max(0, hy));
 
-  // Distance haze on the ground past the far limit and the hole bounds; the strips take theirs below.
-  const hazeEnd = hy + T.PLAYER_HAZE_FRAC * (cam.pose.ay - hy);
+  // Distance haze reaches PLAYER_HAZE_FRAC of the way from the horizon to the ball, and holds to
+  // the same ground when the eye climbs with a shot in flight. It is painted on its own layer:
+  // first by screen row for the ground past the far limit, then strip by strip below.
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  const hazeEnd = hy + T.PLAYER_HAZE_FRAC * cam.pose.zoom * cam.pose.eyeH;
   const hazeOn = hazeEnd > 0 && hazeEnd > hy;
+  const hctx = hazeLayer(W, H);
+  let hazeTop = H; // device rows of the haze layer painted this frame
+  let hazeBot = 0;
   if (hazeOn) {
-    const key = `${Math.round(hy)}:${Math.round(hazeEnd)}`;
+    const g0 = Math.round(hy * dpr);
+    const g1 = Math.round(hazeEnd * dpr);
+    const key = `${g0}:${g1}`;
     if (!hazeGrad || key !== hazeKey) {
-      hazeGrad = ctx.createLinearGradient(0, hy, 0, hazeEnd);
+      hazeGrad = hctx.createLinearGradient(0, g0, 0, g1);
       hazeGrad.addColorStop(0, P.HAZE);
       hazeGrad.addColorStop(1, P.HAZE_CLEAR);
       hazeKey = key;
     }
-    ctx.fillStyle = hazeGrad;
-    ctx.fillRect(0, hy, w, hazeEnd - hy);
+    hctx.fillStyle = hazeGrad;
+    hctx.fillRect(0, g0, W, g1 - g0);
+    hazeTop = g0;
+    hazeBot = g1;
   }
 
   const [gLo, gHi] = layerDepths(cam, baked.green);
-  const W = ctx.canvas.width;
-  const H = ctx.canvas.height;
   const terrain = cam.terrainOn;
   // Strip edges far to near, on whole device rows so flat strips meet with no seam. Over terrain
   // the ground is followed a little below the screen too: near ground that rises comes into view.
@@ -134,9 +145,6 @@ export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: n
   // each piece tilted and stretched to its four corners; straight runs stay one piece.
   const g = baked.ground;
   const cols = T.PLAYER_TERRAIN_COLS;
-  const hctx = hazeLayer(W, H);
-  let hazeTop = H; // device rows of the haze layer painted this frame
-  let hazeBot = 0;
   for (let k = 0; k + 1 < n; k++) {
     const d0 = edgeRow[k];
     const d1 = edgeRow[k + 1];
@@ -232,6 +240,7 @@ export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: n
 
 // The strips' haze is painted on its own layer and laid over the ground in one go: painted
 // straight onto the ground, every strip's soft top edge would show as a thin dark line.
+// Its gradient is rebuilt when the layer is, or when the rows it spans move.
 let hazeCanvas: HTMLCanvasElement | null = null;
 let hazeCtx: Ctx | null = null;
 let hazeUsed = 0; // device rows from the top painted last frame
@@ -240,6 +249,7 @@ function hazeLayer(w: number, h: number): Ctx {
   if (!hazeCanvas || !hazeCtx || hazeCanvas.width !== w || hazeCanvas.height !== h) {
     hazeCanvas = makeCanvas(w, h, hazeCanvas ?? undefined);
     hazeCtx = hazeCanvas.getContext('2d')!;
+    hazeGrad = null;
     hazeUsed = h;
   }
   hazeCtx.globalCompositeOperation = 'source-over';
@@ -348,6 +358,11 @@ function drawTreesBeyond(ctx: Ctx, cam: Camera, hole: Hole, minDepth: number): v
     const by = base.y;
     const midH = Math.max(t.radius, t.height - t.radius); // canopy centre height, yards
     const cy = by - midH * s;
+    // A tree behind a crest shows only above it.
+    const crest = cam.crestRow(t.pos);
+    if (crest <= cy - r) continue;
+    const cut = crest < by - 1;
+    if (cut) clipAbove(ctx, cam, crest);
     ctx.globalAlpha = a;
     // Trunk from the ground into the canopy.
     const tw = Math.max(1, r * T.PLAYER_TRUNK_FRAC);
@@ -370,8 +385,42 @@ function drawTreesBeyond(ctx: Ctx, cam: Camera, hole: Hole, minDepth: number): v
     ctx.beginPath();
     ctx.ellipse(bx - sunSide * r * 0.1, cy + r * 0.45, r * 0.8, r * 0.42, 0, 0, Math.PI * 2);
     ctx.fill();
+    if (cut) ctx.restore();
   }
   ctx.globalAlpha = 1;
+}
+
+/** Clip to the screen above row y (CSS px): what a crest at that row leaves in view. Pair with ctx.restore(). */
+function clipAbove(ctx: Ctx, cam: Camera, y: number): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, cam.w, Math.max(0, y));
+  ctx.clip();
+}
+
+/** The cup, hidden where a crest stands in front of it (it lies on the ground beyond). */
+function drawCupBehind(ctx: Ctx, cam: Camera, hole: Hole, view: PlayerSceneView, putting: boolean): void {
+  const crest = cam.crestRow(hole.cup);
+  const cut = crest < cam.worldToScreen(hole.cup, tmp).y - 1;
+  if (cut) clipAbove(ctx, cam, crest);
+  drawCup(ctx, cam, hole, view.ball, putting, view.time);
+  if (cut) ctx.restore();
+}
+
+/**
+ * The pin. Behind a crest only the part standing above it is solid; the rest shows through the
+ * hill faintly, so the target is never lost.
+ */
+function drawPinBehind(ctx: Ctx, cam: Camera, hole: Hole, time: number): void {
+  const crest = cam.crestRow(hole.cup);
+  if (crest >= cam.worldToScreen(hole.cup, tmp).y - 1) {
+    drawPin(ctx, cam, hole, time);
+    return;
+  }
+  drawPin(ctx, cam, hole, time, T.PLAYER_HIDDEN_PIN_ALPHA);
+  clipAbove(ctx, cam, crest);
+  drawPin(ctx, cam, hole, time);
+  ctx.restore();
 }
 
 export interface PlayerSceneView {
@@ -387,25 +436,25 @@ export interface PlayerSceneView {
 export function drawPlayerScene(
   ctx: Ctx, cam: Camera, hole: Hole, baked: BakedHole, scene: SceneData, view: PlayerSceneView, dpr: number, markRef: SlopeMarkRef,
 ): void {
-  drawPlayerGround(ctx, cam, baked, dpr);
+  drawPlayerGround(ctx, cam, baked, dpr, hole.courseSeed);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const putting = view.mode === 'putting';
   if (putting) drawSlopeMarks(ctx, scene, view.time, cam.scaleAt(hole.cup), markRef, cam);
-  drawCup(ctx, cam, hole, view.ball, putting, view.time);
+  drawCupBehind(ctx, cam, hole, view, putting);
   drawBallShadow(ctx, cam, view.ball);
   sortTrees(cam, hole);
   const bd = cam.depthAt(view.ball.pos);
   const cd = cam.depthAt(hole.cup);
   if (cd >= bd) {
     drawTreesBeyond(ctx, cam, hole, cd);
-    drawPin(ctx, cam, hole, view.time);
+    drawPinBehind(ctx, cam, hole, view.time);
     drawTreesBeyond(ctx, cam, hole, bd);
     drawBall(ctx, cam, view.ball);
   } else {
     drawTreesBeyond(ctx, cam, hole, bd);
     drawBall(ctx, cam, view.ball);
     drawTreesBeyond(ctx, cam, hole, cd);
-    drawPin(ctx, cam, hole, view.time);
+    drawPinBehind(ctx, cam, hole, view.time);
   }
   drawTreesBeyond(ctx, cam, hole, -Infinity);
 }

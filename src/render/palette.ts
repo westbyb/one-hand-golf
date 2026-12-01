@@ -84,6 +84,17 @@ export const SKY_HORIZON = '#c9d3cf'; // just above the horizon
 export const HAZE = 'rgba(196,207,200,0.85)'; // distance haze at the horizon, fading to nothing toward the ball
 export const HAZE_CLEAR = 'rgba(196,207,200,0)'; // haze colour at its near edge
 
+// Skyline (render/horizon.ts): layers standing on the horizon, far to near. height: tallest point as
+// a fraction of the screen height; base: the lowest point as a share of that; cells: bumps around
+// the full compass (more = narrower hills); detail: share of the outline given to finer bumps.
+export const SKYLINE: readonly { color: string; height: number; base: number; cells: number; detail: number }[] = [
+  { color: '#b3c2c6', height: 0.075, base: 0.12, cells: 22, detail: 0.3 }, // far hills, almost sky
+  { color: '#9fb2b0', height: 0.042, base: 0.18, cells: 38, detail: 0.35 }, // nearer hills
+  { color: '#88a08e', height: 0.013, base: 0.45, cells: 420, detail: 0.5 }, // the line of woods on the horizon
+];
+export const SKYLINE_DETAIL_MUL = 3.7; // the finer bumps are this many times narrower than the layer's main ones
+export const SKYLINE_STEP_PX = 6; // the skyline outline is drawn in steps this wide, CSS px
+
 // ---- Sun ----
 export const SUN_SHADOW_DIR = { x: 0.78, y: 0.62 }; // world direction shadows fall (unit-ish, light from top-left)
 

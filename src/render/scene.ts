@@ -571,12 +571,13 @@ export function drawCup(ctx: Ctx, cam: Camera, hole: Hole, ball: BallState, putt
 /**
  * Pole (drawn screen-up, away from the viewer), its shadow, and a flag leaning with the wind. The
  * cup itself is drawn by drawCup; near the cup in the putting view the pin fades out (tended).
+ * alpha thins the whole pin (the player view's see-through pin behind a hill).
  */
-export function drawPin(ctx: Ctx, cam: Camera, hole: Hole, time: number): void {
-  if (fx.pinA <= 0.01) return;
+export function drawPin(ctx: Ctx, cam: Camera, hole: Hole, time: number, alpha = 1): void {
+  if (fx.pinA * alpha <= 0.01) return;
   const c = cam.worldToScreen(hole.cup, tmpB);
   const zoom = cam.scaleAt(hole.cup);
-  ctx.globalAlpha = fx.pinA;
+  ctx.globalAlpha = fx.pinA * alpha;
 
   const L = pinLengthPx(zoom, cam.perspective, cam.h);
   const poleW = pinWidthPx(L);
