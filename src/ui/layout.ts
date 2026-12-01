@@ -43,6 +43,9 @@ const GREEN_FROM_RIGHT = CLUB_ICON_FROM_RIGHT + GAP + BTN; // green view button'
 const CLUB_COLS = 5; // columns in the club picker grid (3 rows hold 14 clubs and Close)
 const SHEET_ROWS = 3; // buttons in the menu sheet
 const SHEET_TITLE = 48; // sheet title band, CSS px
+const SHEET_NOTE = 44; // settings sheet: room for a two-line note under the title, CSS px
+const SHEET_BODY = 76; // short sheets (confirm, nine-hole summary): room for three lines of text, CSS px
+const INFO_H = 48; // info strip height, CSS px
 
 const Z = THUMB_ZONE_TOP;
 /** Width of one of n equal columns inside the gutters. */
@@ -52,10 +55,15 @@ const colAt = (i: number, n: number, top: Len): ControlSpec => ({
   left: L(i / n, G + (i * (-2 * G - (n - 1) * GAP)) / n + i * GAP), top, width: colW(n), height: L(0, BTN), interactive: true,
 });
 const sheetRow = (i: number): Len => L(1, -(G + BTN) - (SHEET_ROWS - 1 - i) * (BTN + GAP));
+/** A sheet panel that hugs its content: the title band, an optional text band and rows of buttons, from the bottom up. */
+const sheetPanel = (rows: number, text = 0): ControlSpec => {
+  const h = SHEET_TITLE + text + rows * BTN + (rows - 1) * GAP + G;
+  return { left: L(0), top: L(1, -h), width: L(1), height: L(0, h), interactive: false };
+};
 
 export const LAYOUT = {
   // Display only (top 55%).
-  info: { left: L(0, GAP), top: L(0, GAP), width: L(1, -2 * GAP), height: L(0, 64), interactive: false },
+  info: { left: L(0, GAP), top: L(0, GAP), width: L(1, -2 * GAP), height: L(0, INFO_H), interactive: false },
   message: { left: L(0, G), top: L(0.26), width: L(1, -2 * G), height: L(0.22), interactive: false },
 
   // Thumb zone.
@@ -71,8 +79,12 @@ export const LAYOUT = {
   // Tap anywhere in the thumb zone: skip the intro, dismiss a message or the score flash.
   tapCatcher: { left: L(0), top: L(Z), width: L(1), height: L(1 - Z), interactive: true },
 
-  // Menu bottom sheet (menu.ts): fills the thumb zone; every page is built from these rows.
-  sheet: { left: L(0), top: L(Z), width: L(1), height: L(1 - Z), interactive: false },
+  // Menu bottom sheet (menu.ts): every page is built from these rows; the panel hugs what the page
+  // shows (three rows, three rows under a note, one row under a few lines) or fills the thumb zone (score card).
+  sheet: sheetPanel(SHEET_ROWS),
+  sheetNote: sheetPanel(SHEET_ROWS, SHEET_NOTE),
+  sheetShort: sheetPanel(1, SHEET_BODY),
+  sheetFull: { left: L(0), top: L(Z), width: L(1), height: L(1 - Z), interactive: false },
   sheetClose: { left: L(0, G), top: sheetRow(2), width: L(1, -2 * G), height: L(0, BTN), interactive: true },
   confirmNo: colAt(0, 2, sheetRow(2)),
   confirmYes: colAt(1, 2, sheetRow(2)),
