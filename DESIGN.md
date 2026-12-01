@@ -307,10 +307,11 @@ no thick strokes, no bouncy animation, no faces on anything.
   ball still lands where the ground is drawn). Playing up a steep hill the eye drops a little and
   looks up (the horizon moves down the screen, the ball keeps its row), so the cup never climbs
   under the info strip. The distance haze follows how far the ground is,
-  not its screen row, so a far hill above the horizon is as hazy as the ground at its foot. Past
-  the hole bounds the ground carries on and eases level (render/ground.ts), and a skyline of far
-  hills and a line of woods stands on the horizon (render/horizon.ts), one per course, turning
-  with the aim.
+  not its screen row, so a far hill above the horizon is as hazy as the ground at its foot (and
+  never starts nearer than 60 yards, so a bank just past the green is not fogged on a chip). Past
+  the hole bounds the land carries on at the smoothed level of the nearest edge
+  (render/ground.ts), and a skyline of far hills and a line of woods stands on the horizon
+  (render/horizon.ts), one per course, turning with the aim.
 - **Hills from above**: the ground bake is hill-shaded from the sun's side (sunlit faces warm,
   far faces cool) with high ground a touch lighter than low ground (render/hillshade.ts). The
   hole's broad shape (its climb, valley, crest or step) is shaded more steeply than the mounds

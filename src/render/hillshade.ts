@@ -8,7 +8,7 @@ import type { HoleTerrain } from '../core/types';
 import * as P from './palette';
 
 /** Box blur of a height grid (radius in cells, edges clamped), run passes times; two are close to a soft bell. */
-function blur(src: Float32Array, cols: number, rows: number, radius: number, passes: number): Float32Array {
+export function blurHeights(src: Float32Array, cols: number, rows: number, radius: number, passes: number): Float32Array {
   const a = Float32Array.from(src);
   if (radius < 1) return a;
   const b = new Float32Array(src.length);
@@ -86,7 +86,7 @@ export function hillshadePixels(t: HoleTerrain, sunX: number, sunY: number): Uin
   const lz = Math.sin(P.HILLSHADE_SUN_ELEV_RAD);
   const ex = P.HILLSHADE_EXAGGERATION;
   // The broad shape takes its own, larger exaggeration: its slopes are far gentler than a mound's.
-  const broad = blur(data, cols, rows, Math.round(P.HILLSHADE_BROAD_YD / cell), 2);
+  const broad = blurHeights(data, cols, rows, Math.round(P.HILLSHADE_BROAD_YD / cell), 2);
   const exBroad = P.HILLSHADE_BROAD_EXAGGERATION - ex;
   const cast = castShadow(t, sunX, sunY);
   let mean = 0;

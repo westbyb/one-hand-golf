@@ -93,12 +93,14 @@ export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: n
   ctx.fillStyle = P.BACKDROP;
   ctx.fillRect(0, Math.max(0, hy), w, h - Math.max(0, hy));
 
-  // Distance haze reaches PLAYER_HAZE_FRAC of the way from the horizon to the ball, and holds to
-  // the same ground when the eye climbs with a shot in flight. It is painted on its own layer:
-  // first by screen row for the ground past the far limit, then strip by strip below.
+  // Distance haze reaches PLAYER_HAZE_FRAC of the way from the horizon to the ball (but never
+  // nearer than PLAYER_HAZE_MIN_YD from the eye, so a hill close behind a chip is not fogged), and
+  // holds to the same ground when the eye climbs with a shot in flight. It is painted on its own
+  // layer: first by screen row for the ground past the far limit, then strip by strip below.
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
-  const hazeEnd = hy + T.PLAYER_HAZE_FRAC * cam.pose.zoom * cam.pose.eyeH;
+  const hazeFrom = Math.max(cam.pose.back / T.PLAYER_HAZE_FRAC, T.PLAYER_HAZE_MIN_YD); // yards from the eye where the haze starts
+  const hazeEnd = hy + (cam.pose.zoom * cam.pose.back * cam.pose.eyeH) / hazeFrom;
   const hazeOn = hazeEnd > 0 && hazeEnd > hy;
   const hctx = hazeLayer(W, H);
   let hazeTop = H; // device rows of the haze layer painted this frame
@@ -115,6 +117,16 @@ export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: n
     }
     hctx.fillStyle = hazeGrad;
     hctx.fillRect(0, g0, W, g1 - g0);
+    // Below the far limit's row the strips take over. Where far ground that lies low leaves a gap
+    // above them, the ground seen there is past the limit too: as hazy as the limit itself.
+    const far = Math.round(cam.rowForDepth(T.PLAYER_FAR_YD) * dpr);
+    if (far > g0 && far < g1) {
+      hctx.clearRect(0, far, W, g1 - far);
+      hctx.globalAlpha = 1 - (far - g0) / (g1 - g0);
+      hctx.fillStyle = P.HAZE;
+      hctx.fillRect(0, far, W, g1 - far);
+      hctx.globalAlpha = 1;
+    }
     hazeTop = g0;
     hazeBot = g1;
   }

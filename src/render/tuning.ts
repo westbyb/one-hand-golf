@@ -51,6 +51,7 @@ export const PLAYER_STRIP_FRAC = 0.015; // the ground is drawn in strips this ta
 export const PLAYER_STRIP_MIN_PX = 1; // thinnest ground strip, CSS px
 export const PLAYER_STRIP_PAD_PX = 1.5; // each ground strip runs on this many device px under the nearer one, so no seam shows between them
 export const PLAYER_HAZE_FRAC = 0.22; // distance haze reaches this far from the horizon toward the ball (fraction of that gap)
+export const PLAYER_HAZE_MIN_YD = 60; // ...but the haze never starts nearer the eye than this many yards (short shots stand close, and a bank just past the green should not be fogged)
 export const PLAYER_SQUASH_MIN = 0.15; // the cup, shadows and rings lying on the ground never flatten below this height to width ratio
 export const PLAYER_NEAR_TREE_ALPHA = 0.35; // trees between the eye and the ball are see-through to this alpha so they never hide the shot
 export const PLAYER_TREE_FADE_FROM = 0.6; // trees fade into the haze from this fraction of PLAYER_FAR_YD
@@ -66,7 +67,8 @@ export const PLAYER_PROFILE_STEP_YD = 2; // player view over terrain: the ground
 export const PLAYER_PROFILE_GROW = 0.025; // ...and further out every this fraction of the depth, whichever is longer
 export const PLAYER_AIM_LINE_STEPS = 32; // player view over hills: the aim line follows the ground in this many straight pieces
 export const PLAYER_HIDDEN_PIN_ALPHA = 0.55; // player view: the part of the pin behind a hill shows through it at this alpha, so the target is never lost
-export const PLAYER_GROUND_FADE_YD = 90; // player view: past the hole bounds the hills ease to one level height over this many yards (the land beyond is not modelled)
+export const PLAYER_GROUND_SMOOTH_YD = 40; // player view: past the hole bounds the land carries on at the level of the nearest edge, smoothed over about this many yards each way (the land beyond is not modelled, and unsmoothed every mound on the edge would run to the horizon as a rut)
+export const PLAYER_GROUND_FADE_YD = 40; // ...easing from the true ground to that smoothed level over this many yards past the bounds
 export const PLAYER_GROUND_OVERSCAN = 0.6; // player view over terrain: ground this far below the screen (fraction of its height) is still drawn, so near ground that rises comes into view
 export const VIEW_SWITCH_FADE_S = 0.25; // switching between the top and player views dips through the backdrop for this many seconds
 
