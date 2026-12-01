@@ -1,7 +1,9 @@
 // Bake (DESIGN 8.3): draw a hole's static ground once into offscreen canvases. Ground and tree
-// canopies at ~4 px per yard over the whole hole, plus a sharper ground bake of the green area.
+// canopies (two layers: body and crowns) at ~4 px per yard over the whole hole, plus a sharper
+// ground bake of the green area.
 // All texture noise is hashed from the hole seed and world position, so it never flickers.
 import { Surface, type Hole, type Vec2 } from '../core/types';
+import { terrainHeight } from '../gen/terrain';
 import { GreenShade } from './greenShade';
 import { hillshadePixels } from './hillshade';
 import * as P from './palette';
@@ -19,7 +21,8 @@ export interface BakedLayer {
 
 export interface BakedHole {
   ground: BakedLayer;
-  canopy: BakedLayer;
+  canopy: BakedLayer; // the lower, wider part of every tree's canopy
+  canopyTop: BakedLayer; // the sunlit crowns, drawn over it (the top view leans them further out)
   green: BakedLayer;
 }
 
@@ -64,7 +67,8 @@ export function bakeHole(hole: Hole, reuse?: BakedHole): BakedHole {
   const seed = holeSeed(hole.courseSeed, hole.index);
   const ppy = Math.min(T.BAKE_PX_PER_YD, T.BAKE_MAX_PX / Math.max(hole.width, hole.height));
   const ground = bakeGround(hole, seed, 0, 0, hole.width, hole.height, ppy, reuse?.ground.canvas);
-  const canopy = bakeCanopy(hole, seed, ppy, reuse?.canopy.canvas);
+  const canopy = bakeCanopy(hole, seed, ppy, false, reuse?.canopy.canvas);
+  const canopyTop = bakeCanopy(hole, seed, ppy, true, reuse?.canopyTop.canvas);
 
   const gb = bounds(hole.shapes.green.length ? hole.shapes.green : [hole.cup]);
   const m = T.GREEN_BAKE_MARGIN_YD;
@@ -74,7 +78,7 @@ export function bakeHole(hole: Hole, reuse?: BakedHole): BakedHole {
   const gh = Math.min(hole.height, gb.y1 + m) - gy;
   const gppy = Math.min(T.GREEN_BAKE_PX_PER_YD, T.GREEN_BAKE_MAX_PX / Math.max(gw, gh, 1));
   const green = bakeGround(hole, seed, gx, gy, gw, gh, gppy, reuse?.green.canvas);
-  return { ground, canopy, green };
+  return { ground, canopy, canopyTop, green };
 }
 
 function bakeGround(
@@ -236,63 +240,130 @@ function drawWater(ctx: Ctx, poly: readonly Vec2[]): void {
   ctx.restore();
 }
 
+/**
+ * Tree shadows on the ground: each canopy's shadow thrown out along the sun's direction by the
+ * tree's height (longer and stretched, so a tall tree reads as tall), a thin trunk shadow leading
+ * to it, and a dark patch at the foot. On a slope the shadow lands where the ground meets it:
+ * shorter up a rise, longer down a fall.
+ */
 function drawTreeShadows(ctx: Ctx, hole: Hole): void {
+  const dir = Math.atan2(SUN_Y, SUN_X);
+  const q = { x: 0, y: 0 };
   for (const t of hole.trees) {
-    const x = t.pos.x + SUN_X * t.height * P.TREE_SHADOW_LEN;
-    const y = t.pos.y + SUN_Y * t.height * P.TREE_SHADOW_LEN;
+    // Height of the canopy's middle above the foot, and how far out its shadow lands.
+    const mid = Math.max(t.radius, t.height - t.radius);
+    const g0 = terrainHeight(hole.terrain, t.pos);
+    let out = mid * P.TREE_SHADOW_LEN;
+    for (let i = 0; i < 3; i++) {
+      q.x = t.pos.x + SUN_X * out;
+      q.y = t.pos.y + SUN_Y * out;
+      out = Math.max(0, (mid + g0 - terrainHeight(hole.terrain, q)) * P.TREE_SHADOW_LEN);
+    }
+    const x = t.pos.x + SUN_X * out;
+    const y = t.pos.y + SUN_Y * out;
+    // Trunk shadow from the foot to the canopy's shadow.
+    ctx.strokeStyle = P.TREE_TRUNK_SHADOW;
+    ctx.lineWidth = Math.max(P.TREE_TRUNK_SHADOW_MIN_YD, t.radius * P.TREE_TRUNK_SHADOW_FRAC);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(t.pos.x, t.pos.y);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    // Canopy shadow: a soft disc stretched along the sun's direction.
     const r = t.radius * 1.1;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(dir);
+    ctx.scale(P.TREE_SHADOW_STRETCH, 1);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
     g.addColorStop(0, P.TREE_SHADOW);
     g.addColorStop(0.55, P.TREE_SHADOW);
     g.addColorStop(1, P.TREE_SHADOW_EDGE);
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // Dark ground at the foot, seen where the canopy leans off it.
+    const fr = t.radius * P.TREE_FOOT_SHADE_FRAC;
+    const f = ctx.createRadialGradient(t.pos.x, t.pos.y, 0, t.pos.x, t.pos.y, fr);
+    f.addColorStop(0, P.TREE_FOOT_SHADE);
+    f.addColorStop(1, P.TREE_SHADOW_EDGE);
+    ctx.fillStyle = f;
+    ctx.beginPath();
+    ctx.arc(t.pos.x, t.pos.y, fr, 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
-/** Canopy layer: transparent canvas with layered blobs per tree. */
-function bakeCanopy(hole: Hole, seed: number, ppy: number, reuse?: HTMLCanvasElement): BakedLayer {
+/**
+ * One canopy layer on a transparent canvas. The lower layer is each tree's wide, darker body with
+ * the crowns' shade on it; the top layer is its sunlit crowns. Stacked they are the whole tree;
+ * the top view draws the crowns leaning further out than the body, so the tree stands up.
+ */
+function bakeCanopy(hole: Hole, seed: number, ppy: number, top: boolean, reuse?: HTMLCanvasElement): BakedLayer {
   const w = hole.width;
   const h = hole.height;
   const canvas = makeCanvas(w * ppy, h * ppy, reuse);
   const ctx = canvas.getContext('2d')!;
   ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
   ctx.clearRect(0, 0, w, h);
+  const low = Math.ceil((P.CANOPY_BLOBS - 1) / 2); // side blobs 1..low sit in the body, the rest in the crown
   hole.trees.forEach((t, i) => {
     const r = t.radius;
-    blob(ctx, t.pos.x, t.pos.y, r);
+    if (!top) blob(ctx, t.pos.x, t.pos.y, r, P.CANOPY_DARK, P.CANOPY_UNDER);
     for (let k = 1; k < P.CANOPY_BLOBS; k++) {
       const a = hash2(seed, i, k * 3) * Math.PI * 2;
       const d = r * (0.25 + 0.3 * hash2(seed, i, k * 3 + 1));
       const br = r * (0.42 + 0.22 * hash2(seed, i, k * 3 + 2));
       // Later blobs sit higher, nudged toward the sun.
       const lift = (k / P.CANOPY_BLOBS) * 0.25 * r;
-      blob(ctx, t.pos.x + Math.cos(a) * d - SUN_X * lift, t.pos.y + Math.sin(a) * d - SUN_Y * lift, br);
+      const bx = t.pos.x + Math.cos(a) * d - SUN_X * lift;
+      const by = t.pos.y + Math.sin(a) * d - SUN_Y * lift;
+      if (k <= low) {
+        if (!top) blob(ctx, bx, by, br, P.CANOPY_DARK, P.CANOPY_UNDER);
+      } else if (top) {
+        blob(ctx, bx, by, br, P.CANOPY_LIGHT, P.CANOPY_DARK);
+      } else {
+        // The crown's shade on the body below it, toward the shadow side.
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = P.CANOPY_CROWN_SHADE;
+        ctx.beginPath();
+        ctx.arc(bx + SUN_X * br * 0.3, by + SUN_Y * br * 0.3, br * 1.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
     }
+    if (!top) return;
+    // The crown itself, over the middle of the tree, with the sun's sheen.
+    const cx = t.pos.x - SUN_X * r * 0.12;
+    const cy = t.pos.y - SUN_Y * r * 0.12;
+    blob(ctx, cx, cy, r * P.CANOPY_CROWN_FRAC, P.CANOPY_LIGHT, P.CANOPY_DARK);
     const hx = t.pos.x - SUN_X * r * 0.35;
     const hy = t.pos.y - SUN_Y * r * 0.35;
     const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r * 0.55);
     g.addColorStop(0, P.CANOPY_HILITE);
     g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalCompositeOperation = 'source-atop';
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(hx, hy, r * 0.55, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
   });
-  texture(ctx, canvas, hole, seed ^ 0x5bd1e995, 0, 0, w, h, true);
+  texture(ctx, canvas, hole, seed ^ (top ? 0x7f4a7c15 : 0x5bd1e995), 0, 0, w, h, true);
   return { canvas, x: 0, y: 0, w, h };
 }
 
 /** One canopy blob: lit on the sun side, darker toward the shadow side. */
-function blob(ctx: Ctx, x: number, y: number, r: number): void {
+function blob(ctx: Ctx, x: number, y: number, r: number, light: string, dark: string): void {
   const lx = x - SUN_X * r * 0.35;
   const ly = y - SUN_Y * r * 0.35;
   const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, r * 1.35);
-  g.addColorStop(0, P.CANOPY_LIGHT);
-  g.addColorStop(0.75, P.CANOPY_DARK);
-  g.addColorStop(1, P.CANOPY_DARK);
+  g.addColorStop(0, light);
+  g.addColorStop(0.75, dark);
+  g.addColorStop(1, dark);
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);

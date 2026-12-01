@@ -1,8 +1,9 @@
 // Renderer API for the game: createRenderer(canvas), setHole(hole), draw(view).
 import type { BallState, Hole, Vec2 } from '../core/types';
-import { terrainHeight } from '../gen/terrain';
 import { bakeHole, type BakedHole, type BakedLayer } from './bake';
 import { Camera, type CameraMode } from './camera';
+import { drawCanopies } from './canopy';
+import { viewGround } from './ground';
 import * as P from './palette';
 import {
   buildSceneData, drawAim, drawBall, drawBallShadow, drawCup, drawPin, drawSlopeMarks,
@@ -73,8 +74,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     for (const w of h.shapes.water) pts.push(...w);
     camera.setOverview(pts, Math.atan2(h.cup.y - h.tee.y, h.cup.x - h.tee.x));
     camera.setGreen(h.shapes.green);
-    const terrain = h.terrain;
-    camera.setGround(terrain ? (p) => terrainHeight(terrain, p) : null);
+    camera.setGround(viewGround(h));
     camera.clearHold();
     softSnap = !needSnap; // a later hole fades in and eases its zoom; the first one just appears
     needSnap = true;
@@ -138,8 +138,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       drawCup(ctx, camera, hole, view.ball, view.mode === 'putting', view.time);
       drawBallShadow(ctx, camera, view.ball);
       if (!high) drawBall(ctx, camera, view.ball);
-      ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
-      layer(baked.canopy);
+      drawCanopies(ctx, camera, baked, m, dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawPin(ctx, camera, hole, view.time);
       if (high) drawBall(ctx, camera, view.ball);

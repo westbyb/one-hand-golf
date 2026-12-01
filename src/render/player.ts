@@ -4,8 +4,9 @@
 // Trees stand up as billboards, drawn far to near with the pin and ball slotted in by distance.
 import type { BallState, Hole, Vec2 } from '../core/types';
 import type { BakedHole, BakedLayer } from './bake';
-import { SUN_X, SUN_Y } from './bake';
+import { makeCanvas, SUN_X, SUN_Y } from './bake';
 import type { Camera, CameraMode } from './camera';
+import { drawHorizon } from './horizon';
 import * as P from './palette';
 import {
   drawBall, drawBallShadow, drawCup, drawPin, drawSlopeMarks, type SceneData, type SlopeMarkRef,
@@ -18,20 +19,32 @@ const sm: number[] = [1, 0, 0, 1, 0, 0];
 const tmp: Vec2 = { x: 0, y: 0 };
 const corner: Vec2 = { x: 0, y: 0 };
 
-// Ground strips of the current frame (device rows and terrain shift), reused frame to frame.
-let stripTop = new Int32Array(256);
-let stripBot = new Int32Array(256);
-let stripShift = new Int32Array(256);
+// Strip edges of the current frame, far to near, reused frame to frame: the device row each sits
+// on over flat ground and, per terrain column edge, how far the terrain moves it (device px,
+// negative = up).
+const EDGES = T.PLAYER_TERRAIN_COLS + 1;
+let edgeRow = new Int32Array(320);
+let edgeShift = new Float32Array(320 * EDGES);
+const liftTmp = new Float32Array(EDGES);
 
-function growStrips(): void {
-  const grow = (a: Int32Array<ArrayBuffer>): Int32Array<ArrayBuffer> => {
-    const b = new Int32Array(a.length * 2);
-    b.set(a);
-    return b;
-  };
-  stripTop = grow(stripTop);
-  stripBot = grow(stripBot);
-  stripShift = grow(stripShift);
+function growEdges(): void {
+  const rows = new Int32Array(edgeRow.length * 2);
+  rows.set(edgeRow);
+  edgeRow = rows;
+  const shifts = new Float32Array(edgeShift.length * 2);
+  shifts.set(edgeShift);
+  edgeShift = shifts;
+}
+
+/** True when strip edge k runs straight (to within tol device px) from column edge a to column edge b. */
+function straight(k: number, a: number, b: number, tol: number): boolean {
+  const o = k * EDGES;
+  const sa = edgeShift[o + a];
+  const step = (edgeShift[o + b] - sa) / (b - a);
+  for (let m = a + 1; m < b; m++) {
+    if (Math.abs(edgeShift[o + m] - (sa + step * (m - a))) > tol) return false;
+  }
+  return true;
 }
 
 // Gradients are rebuilt only when the rows they span move.
@@ -58,8 +71,8 @@ function drawLayer(ctx: Ctx, l: BakedLayer): void {
   ctx.drawImage(l.canvas, l.x, l.y, l.w, l.h);
 }
 
-/** Sky, then the ground in perspective strips, then the distance haze. Leaves the context in CSS px. */
-export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: number): void {
+/** Sky and skyline, then the ground in perspective strips with its distance haze. Leaves the context in CSS px. */
+export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: number, skylineSeed = 0): void {
   const w = cam.w;
   const h = cam.h;
   const hy = cam.horizonY;
@@ -74,69 +87,223 @@ export function drawPlayerGround(ctx: Ctx, cam: Camera, baked: BakedHole, dpr: n
     }
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, w, hy);
+    drawHorizon(ctx, cam, skylineSeed);
   }
   // Ground past the hole bounds and past the far limit.
   ctx.fillStyle = P.BACKDROP;
   ctx.fillRect(0, Math.max(0, hy), w, h - Math.max(0, hy));
 
-  const [gLo, gHi] = layerDepths(cam, baked.green);
+  // Distance haze reaches PLAYER_HAZE_FRAC of the way from the horizon to the ball (but never
+  // nearer than PLAYER_HAZE_MIN_YD from the eye, so a hill close behind a chip is not fogged), and
+  // holds to the same ground when the eye climbs with a shot in flight. It is painted on its own
+  // layer: first by screen row for the ground past the far limit, then strip by strip below.
   const W = ctx.canvas.width;
-  // Strips far to near: device rows d0..d1 of flat ground, and how far terrain moves them (device
-  // px, negative = up). Nearer strips draw over farther ones, so a crest hides the ground beyond.
-  let n = 0;
-  let y = Math.max(0, cam.rowForDepth(T.PLAYER_FAR_YD));
-  while (y < h) {
-    const y1 = Math.min(h, y + Math.max(T.PLAYER_STRIP_MIN_PX, T.PLAYER_STRIP_FRAC * (y - hy)));
-    // Whole device rows, so neighbouring strips meet with no seam.
-    const d0 = Math.round(y * dpr);
-    const d1 = Math.round(y1 * dpr);
-    if (d1 > d0) {
-      if (n >= stripTop.length) growStrips();
-      const fz = cam.depthForRow((d0 + d1) / (2 * dpr));
-      stripTop[n] = d0;
-      stripBot[n] = d1;
-      stripShift[n] = Math.round(-cam.liftAt(fz) * cam.scaleAtDepth(fz) * dpr);
-      n++;
-    }
-    y = y1;
-  }
-  for (let k = 0; k < n; k++) {
-    const d0 = stripTop[k];
-    const d1 = stripBot[k];
-    const shift = stripShift[k];
-    // Where the ground climbs toward the view, stretch this strip down to meet the nearer one.
-    const below = k + 1 < n ? Math.max(shift, stripShift[k + 1]) : shift;
-    const top = d0 + shift;
-    const bot = d1 + below;
-    if (bot <= 0 || top >= ctx.canvas.height) continue;
-    const ym = (d0 + d1) / (2 * dpr);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, top, W, bot - top);
-    ctx.clip();
-    cam.stripMatrix(ym, dpr, sm);
-    ctx.setTransform(sm[0], sm[1], sm[2], sm[3], sm[4], sm[5] + shift);
-    drawLayer(ctx, baked.ground);
-    // The sharp green bake, only on strips that can reach it.
-    if (cam.depthForRow(d0 / dpr) >= gLo && cam.depthForRow(d1 / dpr) <= gHi) drawLayer(ctx, baked.green);
-    ctx.restore();
-  }
-
-  // Distance haze: softens the far ground into the sky and hides the thinnest strips.
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const hazeEnd = hy + T.PLAYER_HAZE_FRAC * (cam.pose.ay - hy);
-  if (hazeEnd > 0 && hazeEnd > hy) {
-    const key = `${Math.round(hy)}:${Math.round(hazeEnd)}`;
+  const H = ctx.canvas.height;
+  const hazeFrom = Math.max(cam.pose.back / T.PLAYER_HAZE_FRAC, T.PLAYER_HAZE_MIN_YD); // yards from the eye where the haze starts
+  const hazeEnd = hy + (cam.pose.zoom * cam.pose.back * cam.pose.eyeH) / hazeFrom;
+  const hazeOn = hazeEnd > 0 && hazeEnd > hy;
+  const hctx = hazeLayer(W, H);
+  let hazeTop = H; // device rows of the haze layer painted this frame
+  let hazeBot = 0;
+  if (hazeOn) {
+    const g0 = Math.round(hy * dpr);
+    const g1 = Math.round(hazeEnd * dpr);
+    const key = `${g0}:${g1}`;
     if (!hazeGrad || key !== hazeKey) {
-      hazeGrad = ctx.createLinearGradient(0, hy, 0, hazeEnd);
+      hazeGrad = hctx.createLinearGradient(0, g0, 0, g1);
       hazeGrad.addColorStop(0, P.HAZE);
       hazeGrad.addColorStop(1, P.HAZE_CLEAR);
       hazeKey = key;
     }
-    ctx.fillStyle = hazeGrad;
-    ctx.fillRect(0, hy, w, hazeEnd - hy);
+    hctx.fillStyle = hazeGrad;
+    hctx.fillRect(0, g0, W, g1 - g0);
+    // Below the far limit's row the strips take over. Where far ground that lies low leaves a gap
+    // above them, the ground seen there is past the limit too: as hazy as the limit itself.
+    const far = Math.round(cam.rowForDepth(T.PLAYER_FAR_YD) * dpr);
+    if (far > g0 && far < g1) {
+      hctx.clearRect(0, far, W, g1 - far);
+      hctx.globalAlpha = 1 - (far - g0) / (g1 - g0);
+      hctx.fillStyle = P.HAZE;
+      hctx.fillRect(0, far, W, g1 - far);
+      hctx.globalAlpha = 1;
+    }
+    hazeTop = g0;
+    hazeBot = g1;
   }
+
+  const [gLo, gHi] = layerDepths(cam, baked.green);
+  const terrain = cam.terrainOn;
+  // Strip edges far to near, on whole device rows so flat strips meet with no seam. Over terrain
+  // the ground is followed a little below the screen too: near ground that rises comes into view.
+  const yEnd = terrain ? h * (1 + T.PLAYER_GROUND_OVERSCAN) : h;
+  let n = 0;
+  let y = Math.max(0, cam.rowForDepth(T.PLAYER_FAR_YD));
+  for (;;) {
+    const d = Math.round(y * dpr);
+    if (n === 0 || d > edgeRow[n - 1]) {
+      if (n >= edgeRow.length) growEdges();
+      edgeRow[n] = d;
+      const fz = cam.depthForRow(d / dpr);
+      const k = -cam.scaleAtDepth(fz) * dpr;
+      cam.liftAcross(fz, liftTmp);
+      for (let j = 0; j < EDGES; j++) edgeShift[n * EDGES + j] = liftTmp[j] * k;
+      n++;
+    }
+    if (y >= yEnd) break;
+    y = Math.min(yEnd, y + Math.max(T.PLAYER_STRIP_MIN_PX, T.PLAYER_STRIP_FRAC * (y - hy)));
+  }
+  // Each strip is the ground between two edges, drawn far to near so nearer ground covers what a
+  // crest hides. Where the terrain bends across the view the strip is cut at the column edges and
+  // each piece tilted and stretched to its four corners; straight runs stay one piece.
+  const g = baked.ground;
+  const cols = T.PLAYER_TERRAIN_COLS;
+  const tol = T.PLAYER_TERRAIN_TOL_PX * dpr;
+  for (let k = 0; k + 1 < n; k++) {
+    const d0 = edgeRow[k];
+    const d1 = edgeRow[k + 1];
+    const ym = (d0 + d1) / (2 * dpr);
+    cam.stripMatrix(ym, dpr, sm);
+    // The sharp green bake, only on strips that can reach it.
+    const green = cam.depthForRow(d0 / dpr) >= gLo && cam.depthForRow(d1 / dpr) <= gHi;
+    const haze = hazeOn ? Math.min(1, Math.max(0, 1 - (ym - hy) / (hazeEnd - hy))) : 0;
+    const o0 = k * EDGES;
+    const o1 = o0 + EDGES;
+    const last = terrain && k + 2 === n;
+    let a = 0;
+    while (a < cols) {
+      let b = a + 1;
+      while (b < cols && straight(k, a, b + 1, tol) && straight(k + 1, a, b + 1, tol)) b++;
+      const xl = Math.round((a * W) / cols);
+      const xr = Math.round((b * W) / cols);
+      const tl = d0 + edgeShift[o0 + a];
+      const tr = d0 + edgeShift[o0 + b];
+      let bl = d1 + edgeShift[o1 + a];
+      let br = d1 + edgeShift[o1 + b];
+      a = b;
+      if (last) {
+        // Nothing nearer is drawn: run the last strip to the bottom of the screen.
+        bl = Math.max(bl, H);
+        br = Math.max(br, H);
+      }
+      const tall = (bl + br - tl - tr) / 2;
+      // Ground that faces away from the eye (the far side of a crest) is not seen.
+      if (tall <= 0.05 || Math.max(bl, br) <= 0 || Math.min(tl, tr) >= H) continue;
+      // Whole device rows around the piece, for the plain fills under its clip.
+      const top = Math.floor(Math.min(tl, tr));
+      const bot = Math.ceil(Math.max(bl, br, top) + STRIP_PAD_PX);
+      const flat = Math.abs(tl - tr) < 0.01 && Math.abs(bl - br) < 0.01 && Math.abs(tall - (d1 - d0)) < 0.01;
+      // The piece's outline, device px: its four corners, run on a little under the nearer strip.
+      let shift = 0;
+      if (flat) {
+        shift = Math.round(tl) - d0;
+        quad[0] = quad[3] = d0 + shift;
+        quad[1] = quad[2] = d1 + shift + STRIP_PAD_PX;
+      } else {
+        quad[0] = tl;
+        quad[3] = tr;
+        quad[2] = Math.max(br, tr) + STRIP_PAD_PX;
+        quad[1] = Math.max(bl, tl) + STRIP_PAD_PX;
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.save();
+      traceQuad(ctx, xl, xr);
+      ctx.clip();
+      fillOutside(ctx, cam, g, xl, xr, d0, d1, top, bot, dpr);
+      if (flat) {
+        ctx.setTransform(sm[0], sm[1], sm[2], sm[3], sm[4], sm[5] + shift);
+      } else {
+        // Flat-ground rows d0..d1 stretch to the piece's height and lean with its tilt across.
+        const vs = tall / (d1 - d0);
+        const lean = (tr - tl + br - bl) / (2 * (xr - xl));
+        const off = (tl + tr) / 2 - vs * d0 - (lean * (xl + xr)) / 2;
+        ctx.setTransform(sm[0], vs * sm[1] + lean * sm[0], sm[2], vs * sm[3] + lean * sm[2], sm[4], vs * sm[5] + lean * sm[4] + off);
+      }
+      drawLayer(ctx, g);
+      if (green) drawLayer(ctx, baked.green);
+      ctx.restore();
+      // Distance haze by how far the ground is, not by its screen row, so a far hill that stands
+      // above the horizon is as hazy as the ground at its foot. Nearer ground takes the haze of
+      // what it covers away with it.
+      if (haze > 0 || top < hazeBot) {
+        hctx.globalCompositeOperation = 'destination-out';
+        hctx.globalAlpha = 1;
+        hctx.fillStyle = HAZE_ERASE;
+        traceQuad(hctx, xl, xr);
+        hctx.fill();
+        if (haze > 0) {
+          hctx.globalCompositeOperation = 'lighter';
+          hctx.globalAlpha = haze;
+          hctx.fillStyle = P.HAZE;
+          hctx.fill();
+          hazeTop = Math.min(hazeTop, top);
+          hazeBot = Math.max(hazeBot, bot);
+        }
+      }
+    }
+  }
+  if (hazeBot > hazeTop) {
+    const y0 = Math.max(0, hazeTop);
+    const y1 = Math.min(H, hazeBot);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (y1 > y0) ctx.drawImage(hazeCanvas!, 0, y0, W, y1 - y0, 0, y0, W, y1 - y0);
+  }
+  hazeUsed = Math.min(H, Math.max(0, hazeBot));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// The strips' haze is painted on its own layer and laid over the ground in one go: painted
+// straight onto the ground, every strip's soft top edge would show as a thin dark line.
+// Its gradient is rebuilt when the layer is, or when the rows it spans move.
+let hazeCanvas: HTMLCanvasElement | null = null;
+let hazeCtx: Ctx | null = null;
+let hazeUsed = 0; // device rows from the top painted last frame
+
+function hazeLayer(w: number, h: number): Ctx {
+  if (!hazeCanvas || !hazeCtx || hazeCanvas.width !== w || hazeCanvas.height !== h) {
+    hazeCanvas = makeCanvas(w, h, hazeCanvas ?? undefined);
+    hazeCtx = hazeCanvas.getContext('2d')!;
+    hazeGrad = null;
+    hazeUsed = h;
+  }
+  hazeCtx.globalCompositeOperation = 'source-over';
+  hazeCtx.globalAlpha = 1;
+  hazeCtx.clearRect(0, 0, w, hazeUsed);
+  return hazeCtx;
+}
+
+const HAZE_ERASE = '#000'; // any opaque colour: wipes the haze layer where a nearer strip piece covers it
+const quad = [0, 0, 0, 0]; // device rows of a strip piece's corners: top left, bottom left, bottom right, top right
+
+/** Path of the current strip piece (quad) between device columns xl and xr. */
+function traceQuad(ctx: Ctx, xl: number, xr: number): void {
+  ctx.beginPath();
+  ctx.moveTo(xl, quad[0]);
+  ctx.lineTo(xl, quad[1]);
+  ctx.lineTo(xr, quad[2]);
+  ctx.lineTo(xr, quad[3]);
+  ctx.closePath();
+}
+
+const STRIP_PAD_PX = T.PLAYER_STRIP_PAD_PX;
+
+/**
+ * Ground past the hole bounds is not in the bake: where a strip piece (device px xl..xr, flat rows
+ * d0..d1) may reach it, paint it (device px rows top..bot, inside the caller's clip) in the backdrop
+ * colour first, so the ground carries on to the sides and rises and falls with the rest.
+ */
+function fillOutside(
+  ctx: Ctx, cam: Camera, g: BakedLayer, xl: number, xr: number, d0: number, d1: number, top: number, bot: number, dpr: number,
+): void {
+  let inside = true;
+  for (let i = 0; i < 4 && inside; i++) {
+    corner.x = (i & 1 ? xr : xl) / dpr;
+    corner.y = (i & 2 ? d1 + STRIP_PAD_PX : d0) / dpr;
+    const p = cam.screenToWorld(corner, tmp);
+    inside = p.x > g.x && p.y > g.y && p.x < g.x + g.w && p.y < g.y + g.h;
+  }
+  if (inside) return;
+  ctx.fillStyle = P.BACKDROP;
+  ctx.fillRect(xl, top, xr - xl, bot - top);
 }
 
 // ---- Trees ----
@@ -204,6 +371,11 @@ function drawTreesBeyond(ctx: Ctx, cam: Camera, hole: Hole, minDepth: number): v
     const by = base.y;
     const midH = Math.max(t.radius, t.height - t.radius); // canopy centre height, yards
     const cy = by - midH * s;
+    // A tree behind a crest shows only above it.
+    const crest = cam.crestRow(t.pos);
+    if (crest <= cy - r) continue;
+    const cut = crest < by - 1;
+    if (cut) clipAbove(ctx, cam, crest);
     ctx.globalAlpha = a;
     // Trunk from the ground into the canopy.
     const tw = Math.max(1, r * T.PLAYER_TRUNK_FRAC);
@@ -226,8 +398,42 @@ function drawTreesBeyond(ctx: Ctx, cam: Camera, hole: Hole, minDepth: number): v
     ctx.beginPath();
     ctx.ellipse(bx - sunSide * r * 0.1, cy + r * 0.45, r * 0.8, r * 0.42, 0, 0, Math.PI * 2);
     ctx.fill();
+    if (cut) ctx.restore();
   }
   ctx.globalAlpha = 1;
+}
+
+/** Clip to the screen above row y (CSS px): what a crest at that row leaves in view. Pair with ctx.restore(). */
+function clipAbove(ctx: Ctx, cam: Camera, y: number): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, cam.w, Math.max(0, y));
+  ctx.clip();
+}
+
+/** The cup, hidden where a crest stands in front of it (it lies on the ground beyond). */
+function drawCupBehind(ctx: Ctx, cam: Camera, hole: Hole, view: PlayerSceneView, putting: boolean): void {
+  const crest = cam.crestRow(hole.cup);
+  const cut = crest < cam.worldToScreen(hole.cup, tmp).y - 1;
+  if (cut) clipAbove(ctx, cam, crest);
+  drawCup(ctx, cam, hole, view.ball, putting, view.time);
+  if (cut) ctx.restore();
+}
+
+/**
+ * The pin. Behind a crest only the part standing above it is solid; the rest shows through the
+ * hill faintly, so the target is never lost.
+ */
+function drawPinBehind(ctx: Ctx, cam: Camera, hole: Hole, time: number): void {
+  const crest = cam.crestRow(hole.cup);
+  if (crest >= cam.worldToScreen(hole.cup, tmp).y - 1) {
+    drawPin(ctx, cam, hole, time);
+    return;
+  }
+  drawPin(ctx, cam, hole, time, T.PLAYER_HIDDEN_PIN_ALPHA);
+  clipAbove(ctx, cam, crest);
+  drawPin(ctx, cam, hole, time);
+  ctx.restore();
 }
 
 export interface PlayerSceneView {
@@ -243,25 +449,25 @@ export interface PlayerSceneView {
 export function drawPlayerScene(
   ctx: Ctx, cam: Camera, hole: Hole, baked: BakedHole, scene: SceneData, view: PlayerSceneView, dpr: number, markRef: SlopeMarkRef,
 ): void {
-  drawPlayerGround(ctx, cam, baked, dpr);
+  drawPlayerGround(ctx, cam, baked, dpr, hole.courseSeed);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const putting = view.mode === 'putting';
   if (putting) drawSlopeMarks(ctx, scene, view.time, cam.scaleAt(hole.cup), markRef, cam);
-  drawCup(ctx, cam, hole, view.ball, putting, view.time);
+  drawCupBehind(ctx, cam, hole, view, putting);
   drawBallShadow(ctx, cam, view.ball);
   sortTrees(cam, hole);
   const bd = cam.depthAt(view.ball.pos);
   const cd = cam.depthAt(hole.cup);
   if (cd >= bd) {
     drawTreesBeyond(ctx, cam, hole, cd);
-    drawPin(ctx, cam, hole, view.time);
+    drawPinBehind(ctx, cam, hole, view.time);
     drawTreesBeyond(ctx, cam, hole, bd);
     drawBall(ctx, cam, view.ball);
   } else {
     drawTreesBeyond(ctx, cam, hole, bd);
     drawBall(ctx, cam, view.ball);
     drawTreesBeyond(ctx, cam, hole, cd);
-    drawPin(ctx, cam, hole, view.time);
+    drawPinBehind(ctx, cam, hole, view.time);
   }
   drawTreesBeyond(ctx, cam, hole, -Infinity);
 }
