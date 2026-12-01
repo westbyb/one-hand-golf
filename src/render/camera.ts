@@ -153,6 +153,10 @@ export class Camera {
   private focal = 1; // CSS px
   w = 1; // CSS px viewport
   h = 1;
+  private ovPts: readonly Vec2[] = []; // yards, everything the map may show (the whole hole)
+  private ovDir = 0; // radians, tee to cup: the map's up when the ball has no way to the cup
+  private ovFrom: Vec2 = { x: NaN, y: NaN }; // ball spot the current map frame was cut for
+  private ovTo: Vec2 = { x: NaN, y: NaN }; // cup the current map frame was cut for
   private ovRot = 0;
   private ovCx = 0;
   private ovCy = 0;
@@ -184,15 +188,51 @@ export class Camera {
     this.h = Math.max(1, h);
   }
 
-  /** Overview frame: rotate so dirRad points up and fit all points. Call once per hole. */
+  /**
+   * The map's points (the whole hole) and its up direction from the tee. Call once per hole. Each
+   * time the map opens it is cut to the ball's spot (frameOverview).
+   */
   setOverview(points: readonly Vec2[], dirRad: number): void {
-    const rot = rotationForAim(dirRad);
+    this.ovPts = points;
+    this.ovDir = dirRad;
+    this.ovFrom = { x: NaN, y: NaN };
+    this.fitOverview(points, rotationForAim(dirRad));
+  }
+
+  private fitOverview(points: readonly Vec2[], rot: number): void {
     const b = rotatedBounds(points, rot);
     this.ovCx = b.cx;
     this.ovCy = b.cy;
-    this.ovW = Math.max(1, b.w);
-    this.ovH = Math.max(1, b.h);
+    this.ovW = Math.max(1, b.w, T.OVERVIEW_MIN_YD);
+    this.ovH = Math.max(1, b.h, T.OVERVIEW_MIN_YD);
     this.ovRot = rot;
+  }
+
+  /**
+   * Map frame from where the ball lies: the ball-to-cup line points up and only the course ahead
+   * of the ball (plus OVERVIEW_BEHIND_YD of its surroundings) is fitted, so after a shot the map
+   * drops the ground already played and shows the way to the green larger. From the tee this is
+   * the whole hole. Recut only when the ball or cup moves.
+   */
+  private frameOverview(from: Vec2, cup: Vec2): void {
+    if (from.x !== this.ovFrom.x || from.y !== this.ovFrom.y || cup.x !== this.ovTo.x || cup.y !== this.ovTo.y) {
+      this.ovFrom = { x: from.x, y: from.y };
+      this.ovTo = { x: cup.x, y: cup.y };
+      const dx = cup.x - from.x;
+      const dy = cup.y - from.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 1e-6) {
+        this.fitOverview(this.ovPts, rotationForAim(this.ovDir));
+      } else {
+        const ux = dx / d;
+        const uy = dy / d;
+        const ahead: Vec2[] = [from, cup];
+        for (const p of this.ovPts) {
+          if ((p.x - from.x) * ux + (p.y - from.y) * uy >= -T.OVERVIEW_BEHIND_YD) ahead.push(p);
+        }
+        this.fitOverview(ahead, rotationForAim(Math.atan2(dy, dx)));
+      }
+    }
   }
 
   /**
@@ -331,6 +371,7 @@ export class Camera {
     const t = this.target;
     const { w, h } = this;
     if (mode === 'overview') {
+      this.frameOverview(ball.pos, cup);
       const m = T.OVERVIEW_MARGIN * Math.min(w, h);
       const top = T.OVERVIEW_TOP_RESERVE * h;
       const availW = Math.max(1, w - 2 * m);

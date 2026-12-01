@@ -196,6 +196,27 @@ describe('Camera', () => {
     }
   });
 
+  it('map after a shot leaves out the course behind the ball and turns the ball-to-cup line up', () => {
+    const cam = new Camera();
+    cam.setViewport(390, 844);
+    // A straight hole up the screen: tee at y 500, cup at y 0, ball 300 yards along at y 200.
+    const pts = [{ x: 0, y: 500 }, { x: 0, y: 400 }, { x: 0, y: 300 }, { x: 0, y: 200 }, { x: 0, y: 100 }, { x: 0, y: 0 }, { x: -20, y: 10 }, { x: 20, y: -10 }];
+    cam.setOverview(pts, -Math.PI / 2);
+    cam.follow('overview', ball(0, 500), 0, 160, { x: 0, y: 0 });
+    cam.snap();
+    const fromTee = cam.pose.zoom;
+    for (const p of pts) expect(cam.worldToScreen(p).y).toBeLessThanOrEqual(844 + 1e-6);
+    cam.follow('overview', ball(0, 200), 0, 160, { x: 0, y: 0 });
+    cam.snap();
+    expect(cam.pose.zoom).toBeGreaterThan(fromTee * 1.5);
+    expect(cam.worldToScreen({ x: 0, y: 500 }).y).toBeGreaterThan(844); // the tee is off screen
+    const b = cam.worldToScreen({ x: 0, y: 200 });
+    const c = cam.worldToScreen({ x: 0, y: 0 });
+    expect(c.y).toBeLessThan(b.y);
+    expect(c.x).toBeCloseTo(b.x, 6);
+    expect(b.y).toBeLessThanOrEqual(844);
+  });
+
   it('green view fits the green above the thumb zone with the ball-to-cup line pointing up', () => {
     const green = [{ x: 380, y: 30 }, { x: 410, y: 40 }, { x: 405, y: 70 }, { x: 375, y: 62 }];
     const cup = { x: 392, y: 50 };

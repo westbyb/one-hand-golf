@@ -158,7 +158,6 @@
    the menu button, which sits inside the pad's area, stays above the pad. */
 .ohg-pad { z-index: 4; touch-action: none; cursor: grab; transition: opacity 0.2s; }
 .ohg-root > .ohg-menu-btn { z-index: 5; }
-.ohg-root > .ohg-view-btn { z-index: 5; }
 /* The face reaches 8 px from the screen edges, so the corner buttons (16 px in) nest inside its corners. */
 .ohg-pad-face {
   position: absolute;
