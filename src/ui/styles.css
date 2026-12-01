@@ -78,7 +78,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 4;
+  z-index: 5;
 }
 .ohg-message-card {
   padding: 12px 22px 13px;
@@ -154,11 +154,11 @@
 .ohg-sheet-btn.ohg-clubpick-close { font-size: 14px; }
 
 /* Swing pad. */
-/* Above the aim strip and club row so the lifted power ring draws over them (it takes no touches);
+/* Above the aim strip and club row (buttons are z 3) so the lifted power ring draws over them (it takes no touches);
    the menu button, which sits inside the pad's area, stays above the pad. */
-.ohg-pad { z-index: 3; touch-action: none; cursor: grab; transition: opacity 0.2s; }
-.ohg-root > .ohg-menu-btn { z-index: 4; }
-.ohg-root > .ohg-view-btn { z-index: 4; }
+.ohg-pad { z-index: 4; touch-action: none; cursor: grab; transition: opacity 0.2s; }
+.ohg-root > .ohg-menu-btn { z-index: 5; }
+.ohg-root > .ohg-view-btn { z-index: 5; }
 /* The face reaches 8 px from the screen edges, so the corner buttons (16 px in) nest inside its corners. */
 .ohg-pad-face {
   position: absolute;
@@ -226,7 +226,7 @@
 
 /* Tap catcher: the thumb zone while something can be skipped. */
 .ohg-catcher {
-  z-index: 5;
+  z-index: 6;
   touch-action: none;
   cursor: pointer;
   background: linear-gradient(to bottom, transparent, rgba(18, 22, 18, 0.25));
