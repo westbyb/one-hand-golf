@@ -241,9 +241,10 @@ export const SLOPE_MARK_FULL_SLOPE = 0.025; // slope (fall per yard) at which ma
 export const SLOPE_MARK_MIN_SLOPE = 0.004; // flatter than this, no mark (a flat spot reads flat, no clutter)
 export const SLOPE_MARK_GRID_YD = 0.6; // finest grid of marks, yards (jittered); zoomed out it is thinned up to 8x in each direction
 export const SLOPE_MARK_SPACING_PX = 46; // marks are drawn about this far apart on screen (ordered thinning of the grid by the putt's zoom)
-export const SLOPE_MARK_LEN_PX = 15; // dash length at full slope, CSS px
+export const SLOPE_MARK_LEN_PX = 18; // dash length at full slope, CSS px
 export const SLOPE_MARK_LEN_MIN_FRAC = 0.5; // dash length on the faintest slope, fraction of the full length
-export const SLOPE_MARK_WIDTH_PX = 2; // dash width, CSS px
+export const SLOPE_MARK_HEAD_PX = 3.4; // width of a mark's round downhill head, CSS px; it tapers to a point uphill
+export const SLOPE_MARK_ACCEL = 1.8; // drift eases in by this power, so marks start slow and speed up downhill
 export const SLOPE_MARK_TRAVEL_PX = 30; // screen distance a mark drifts before it fades and restarts, CSS px
 export const SLOPE_MARK_SPEED_PX = 1200; // drift speed, CSS px per second per unit slope (2% = 24 px/s)
 export const SLOPE_MARK_MIN_SPEED_PX = 6; // slowest drift on a near-flat spot, CSS px per second
