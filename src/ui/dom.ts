@@ -27,6 +27,14 @@ export class Placer {
     return e;
   }
 
+  /** Moves an element that is already placed to another table entry (a sheet panel changing size). */
+  move(e: HTMLElement, id: ControlId): void {
+    const entry = this.placed.find((p) => p[0] === e);
+    if (!entry || entry[1] === id) return;
+    entry[1] = id;
+    this.apply(e, id);
+  }
+
   setHand(hand: Hand): void {
     this.hand = hand;
     for (const [e, id] of this.placed) this.apply(e, id);

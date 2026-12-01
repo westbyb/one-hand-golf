@@ -50,8 +50,8 @@ There is no timer and nothing happens until you swing: the game always waits for
 
 ```
 +--------------------------+
-| Hole 7  Par 4  412y   -2 |  info strip (display only)
-| Wind 8 mph  ->           |
+| Hole 7    PIN 152y ^6  -2|  info strip (display only): three columns, a strong line
+| Par 4 412y  -> 8 mph  S 1|  over a dim one: the hole, this shot (pin, wind), the score
 |                          |
 |       course view        |  display only; world is rotated
 |     (aim points up)      |  so the aim direction is "up"
@@ -59,12 +59,15 @@ There is no timer and nothing happens until you swing: the game always waits for
 |            o  <- ball at ~58% of screen height
 |..........................|  thumb zone starts (45%)
 |  <- swipe the course ->  |  drag sideways to aim; tap a side edge = 1 deg
-|      [/ 7 Iron 160y][map]|  club icon (tap to choose), overview toggle
+| [green][/ 7 Iron 160y][map]  club icon (tap to choose), green and overview toggles
 |                          |
 |        SWING PAD         |  pull down, flick up
-|                    [menu]|
+| [low]              [menu]|  camera toggle and menu nest in the pad's corners
 +--------------------------+
 ```
+
+The toggles and the menu button are a line icon over a small label, lit in the accent while their
+view is on. While a bottom sheet is open the controls under it fade out.
 
 ### 4.3 The swing (Golden Tee, for a thumb)
 
@@ -125,6 +128,8 @@ dot in the middle of the pad shows the spin. How much bites depends on the surfa
   green, turned so the line from the ball to the cup points up, slope marks showing. Tap again to
   return. Code: `render/camera.ts` (green mode), `ui/app.ts`.
 - **Menu**: bottom sheet with score card, settings (handedness, sound, haptics), new round, seed.
+  A sheet is only as tall as the page it shows (title, a line or two of text, its rows of
+  buttons); the score card fills the thumb zone. Code: `ui/menu.ts`, panels in `ui/layout.ts`.
 
 ## 5. Shot model
 

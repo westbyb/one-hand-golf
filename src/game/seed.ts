@@ -1,9 +1,13 @@
 ﻿// Modes and seeds: parse ?seed=, build a share link, daily seed from the date.
 import { hash } from '../core/rng';
+import type { Tier } from '../core/types';
 
 export type Mode = 'endless' | 'seeded' | 'daily';
 
 export const SEED_PARAM = 'seed'; // URL query parameter name
+const TIER_PARAM = 'tier'; // shared links carry the difficulty tier 
+const HOLE_PARAM = 'hole'; // and the 1-based hole to open on (omitted for hole 1)
+const HOLE_MAX = 100000; // largest hole number accepted from a link
 const SEED_MAX_DIGITS = 10; // digits accepted as a plain number seed
 const DAILY_SALT = 0x0da11e; // keeps daily seeds apart from plain hashes
 
@@ -35,10 +39,32 @@ export function parseSeedParam(search: string): number | null {
 }
 
 /** Link to the same page with ?seed=<seed>. Other parameters and the fragment are kept. */
-export function buildSeedLink(pageUrl: string, seed: number): string {
+export function buildSeedLink(pageUrl: string, seed: number, opts: { tier?: Tier; hole?: number } = {}): string {
   const url = new URL(pageUrl);
   url.searchParams.set(SEED_PARAM, String(seed >>> 0));
+  url.searchParams.delete(TIER_PARAM);
+  url.searchParams.delete(HOLE_PARAM);
+  if (opts.tier) url.searchParams.set(TIER_PARAM, opts.tier);
+  if (opts.hole !== undefined && opts.hole > 0) url.searchParams.set(HOLE_PARAM, String(opts.hole));
   return url.toString();
+}
+
+function queryParams(search: string): URLSearchParams {
+  const q = search.includes('?') ? search.slice(search.indexOf('?') + 1) : search;
+  const hashAt = q.indexOf('#');
+  return new URLSearchParams(hashAt >= 0 ? q.slice(0, hashAt) : q);
+}
+
+/** Tier from ?tier= (null when absent or unknown). */
+export function parseTierParam(search: string): Tier | null {
+  const v = queryParams(search).get(TIER_PARAM);
+  return v === 'easy' || v === 'medium' || v === 'hard' || v === 'pro' ? v : null;
+}
+
+/** Zero-based hole index from the 1-based ?hole= (0 when absent or invalid). */
+export function parseHoleParam(search: string): number {
+  const n = Number(queryParams(search).get(HOLE_PARAM));
+  return Number.isInteger(n) && n >= 1 && n <= HOLE_MAX ? n - 1 : 0;
 }
 
 /** Calendar key YYYY-MM-DD from the date's local fields (the caller supplies the date). */

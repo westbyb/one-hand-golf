@@ -42,6 +42,7 @@ export interface StartOptions {
   card?: ScoreCard; // defaults to a fresh card
   generate?: GenerateHole; // defaults to the real generator
   tier?: Tier; // hole difficulty tier, defaults to easy
+  holeIndex?: number; // hole to open on, defaults to the first
 }
 
 const shotSalt = (holeIndex: number, strokes: number): number => holeIndex * 1000 + strokes;
@@ -74,7 +75,7 @@ export class Round {
   /** Starts hole 1 in the intro. */
   static start(opts: StartOptions): Round {
     const r = new Round(opts.mode, opts.seed, opts.card ?? newCard(), opts.generate ?? generateHole, opts.tier);
-    r.setupHole(0);
+    r.setupHole(opts.holeIndex ?? 0);
     return r;
   }
 
