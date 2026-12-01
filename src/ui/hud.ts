@@ -148,6 +148,11 @@ export class Hud {
     if (hint !== null) setText(this.catcherHint, hint);
   }
 
+  /** A bottom sheet is open: the controls under it step aside. */
+  setSheetOpen(open: boolean): void {
+    this.root.classList.toggle('ohg-sheet-open', open);
+  }
+
   setLeftHanded(left: boolean): void {
     this.root.classList.toggle('ohg-left', left);
   }

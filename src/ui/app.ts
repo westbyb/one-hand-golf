@@ -606,6 +606,7 @@ export class Game {
     this.hud.setView(this.settings.playerView);
     const aiming = r.phase === 'aiming' || r.phase === 'swinging';
     this.hud.setAimingEnabled(aiming && !this.menuOpen);
+    this.hud.setSheetOpen(this.menuOpen);
     this.clubs.update(c, this.carryText(c), aiming && !this.menuOpen);
     this.hud.setMessage(this.message);
     const hint =

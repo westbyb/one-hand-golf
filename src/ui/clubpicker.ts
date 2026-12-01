@@ -84,7 +84,9 @@ export class ClubPicker {
       host.close();
     });
     const panel = placer.place(el('div', 'ohg-sheet ohg-panel', this.wrap), 'sheet');
-    el('div', 'ohg-sheet-title', panel, 'Choose a club');
+    const head = el('div', 'ohg-sheet-head', panel);
+    el('div', 'ohg-sheet-title', head, 'Choose a club');
+    el('div', 'ohg-sheet-aside', head, 'Carry from this lie');
     CLUBS.forEach((c, i) => {
       const btn = placer.place(button('ohg-sheet-btn ohg-clubpick', this.wrap, '', () => host.pick(i)), PICK_IDS[i]);
       btn.setAttribute('aria-label', c.name);

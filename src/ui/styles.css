@@ -118,6 +118,8 @@
 .ohg-iconbtn.on { background: var(--ohg-accent); color: var(--ohg-on-accent); box-shadow: none; }
 .ohg-iconbtn.on .ohg-iconbtn-label { color: inherit; }
 .ohg-off { opacity: 0.4; pointer-events: none !important; }
+/* A sheet is open: the controls it would half cover fade away. */
+.ohg-sheet-open > .ohg-btn, .ohg-sheet-open > .ohg-pad { opacity: 0; }
 
 /* Club icon (clubpicker.ts): picture of the club in hand, its name and carry; tap to choose. */
 .ohg-clubicon {
@@ -154,7 +156,7 @@
 /* Swing pad. */
 /* Above the aim strip and club row so the lifted power ring draws over them (it takes no touches);
    the menu button, which sits inside the pad's area, stays above the pad. */
-.ohg-pad { z-index: 3; touch-action: none; cursor: grab; }
+.ohg-pad { z-index: 3; touch-action: none; cursor: grab; transition: opacity 0.2s; }
 .ohg-root > .ohg-menu-btn { z-index: 4; }
 .ohg-root > .ohg-view-btn { z-index: 4; }
 /* The face reaches 8 px from the screen edges, so the corner buttons (16 px in) nest inside its corners. */
@@ -244,26 +246,42 @@
 /* Menu bottom sheet. */
 .ohg-root > .ohg-sheet-wrap { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
 .ohg-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.35); touch-action: none; }
+/* The panel hugs the page it shows (layout.ts: sheet, sheetNote, sheetShort, sheetFull). */
 .ohg-sheet {
-  border-radius: 18px 18px 0 0;
+  border-radius: 20px 20px 0 0;
   background: var(--ohg-panel-strong);
+  box-shadow: inset 0 1px 0 var(--ohg-edge), 0 -6px 24px rgba(0, 0, 0, 0.22);
   pointer-events: none !important;
 }
-.ohg-sheet-title { padding: 14px 16px 0; font-size: 17px; font-weight: 600; }
-.ohg-sheet-btn { font-size: 17px; background: rgba(241, 238, 230, 0.1); z-index: 11; }
-.ohg-sheet-close { color: var(--ohg-text-dim); }
-.ohg-sheet-body { padding: 8px 16px 0; white-space: pre-line; color: var(--ohg-text-dim); font-size: 15px; line-height: 1.45; }
+/* Title on the left, a dim note (course, running total) on the right. */
+.ohg-sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 15px 18px 0; white-space: nowrap; }
+.ohg-sheet-title { font-size: 17px; font-weight: 600; }
+.ohg-sheet-aside { font-size: 13px; color: var(--ohg-text-dim); overflow: hidden; text-overflow: ellipsis; }
+.ohg-sheet-btn { font-size: 17px; background: var(--ohg-tile); z-index: 11; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ohg-sheet-close { color: var(--ohg-text-dim); background: transparent; box-shadow: inset 0 0 0 1px var(--ohg-line); }
+.ohg-sheet-body { padding: 6px 18px 0; white-space: pre-line; color: var(--ohg-text-dim); font-size: 14px; line-height: 1.4; }
 .ohg-sheet-btn { white-space: pre-line; line-height: 1.25; font-size: 16px; }
-.ohg-sheet-btn.on { background: var(--ohg-accent); color: #1c1a14; }
-.ohg-sheet-accent { background: var(--ohg-accent); color: #1c1a14; }
+.ohg-sheet-btn.on { background: var(--ohg-accent); color: var(--ohg-on-accent); box-shadow: none; }
+.ohg-sheet-accent { background: var(--ohg-accent); color: var(--ohg-on-accent); box-shadow: none; }
+/* Settings tiles: a small label over the value. */
+.ohg-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; overflow: hidden; }
+.ohg-tile-label { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1; opacity: 0.65; }
+.ohg-tile-value { font-size: 15px; font-weight: 600; line-height: 1.1; }
 .ohg-sheet-input {
   border: 1px solid var(--ohg-line); border-radius: 14px; background: rgba(241, 238, 230, 0.1); color: var(--ohg-text);
   font: inherit; font-size: 18px; padding: 0 14px; z-index: 11; touch-action: manipulation;
 }
 .ohg-sheet-list { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; z-index: 11; -webkit-overflow-scrolling: touch; }
-.ohg-sheet-row { display: flex; gap: 12px; align-items: center; min-height: 40px; padding: 0 4px; border-bottom: 1px solid var(--ohg-line); }
-.ohg-sheet-hole { flex: 0 0 70px; font-weight: 600; }
+.ohg-sheet-row { display: flex; gap: 12px; align-items: center; min-height: 34px; padding: 0 2px; border-bottom: 1px solid var(--ohg-edge); font-size: 14px; }
+.ohg-sheet-row:last-child { border-bottom: none; }
+.ohg-sheet-hole { flex: 0 0 60px; font-weight: 600; }
 .ohg-sheet-dim { color: var(--ohg-text-dim); }
+.ohg-sheet-strokes { min-width: 2ch; text-align: right; font-weight: 600; }
 .ohg-sheet-name { flex: 1; }
 .ohg-sheet-topar { min-width: 3ch; text-align: right; color: var(--ohg-accent); margin-left: auto; }
 .ohg-sheet-empty { padding: 12px 4px; color: var(--ohg-text-dim); }
+/* Narrow phones: the five-column club grid needs slightly smaller text to fit. */
+@media (max-width: 340px) {
+  .ohg-clubpick-name { font-size: 12px; }
+  .ohg-clubpick-carry { font-size: 10px; }
+}
