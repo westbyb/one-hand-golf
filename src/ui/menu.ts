@@ -50,6 +50,8 @@ export class Menu {
   private readonly pages = new Map<Page, HTMLElement[]>();
   private page: Page = 'main';
   private pending: { mode: Mode; seed?: number } | null = null;
+  private tierAsk: Tier | null = null; // set while the confirm page asks about switching to this tier
+  private tierDeclined: Tier | null = null; // tier the player already said "not now" to this visit
   private summary: NineSummary | null = null;
   private note = '';
   private noteTimer = 0;
@@ -104,7 +106,7 @@ export class Menu {
     const en = btn('seedEndless', 'Endless', () => this.request('endless'));
     const da = btn('seedDaily', 'Daily', () => this.request('daily'));
     const sh = btn('seedShare', 'Share', () => void this.share());
-    const no = btn('confirmNo', 'Cancel', () => this.go('main'));
+    const no = btn('confirmNo', 'Not now', () => this.decline());
     const yes = btn('confirmYes', 'Start new', () => this.confirm());
     yes.classList.add('ohg-sheet-accent');
 
@@ -123,12 +125,15 @@ export class Menu {
 
   open(): void {
     this.summary = null;
+    this.tierDeclined = null;
+    this.tierAsk = null;
     this.go('main');
     show(this.wrap, true);
   }
 
   close(): void {
     if (!this.isOpen) return;
+    if (this.askTier()) return; // a new difficulty was picked: ask before leaving
     show(this.wrap, false);
     this.input.blur();
     this.host.onClose();
@@ -153,7 +158,32 @@ export class Menu {
       this.summary = null;
       this.host.dismissSummary();
     } else if (this.page === 'main') this.close();
+    else if (this.page === 'settings' && this.askTier()) return;
     else this.go('main');
+  }
+
+  /** When the chosen difficulty differs from the round in play, offers a new round on it. */
+  private askTier(): boolean {
+    const tier = this.host.settings().tier;
+    const c = this.host.course();
+    if (this.page === 'confirm' || this.page === 'summary' || tier === c.tier || tier === this.tierDeclined) return false;
+    if (!roundInProgress({ strokes: c.strokes, holeIndex: c.holeIndex, played: this.host.card().played })) {
+      this.start(c.mode, c.mode === 'seeded' ? c.seed : undefined); // nothing to lose: switch quietly
+      return true;
+    }
+    this.tierAsk = tier;
+    this.pending = { mode: c.mode, seed: c.mode === 'seeded' ? c.seed : undefined };
+    this.go('confirm');
+    return true;
+  }
+
+  private decline(): void {
+    if (this.tierAsk) {
+      this.tierDeclined = this.tierAsk;
+      this.tierAsk = null;
+      this.pending = null;
+      this.close();
+    } else this.go('main');
   }
 
   private go(page: Page): void {
@@ -183,8 +213,9 @@ export class Menu {
       aside = modeLabel(h.mode);
       this.input.value = String(h.seed);
     } else if (page === 'confirm') {
-      title = 'Start a new round?';
-      body = 'Your current round will be lost.';
+      title = this.tierAsk ? `Play ${tierLabel(this.tierAsk)} holes?` : 'Start a new round?';
+      body = this.tierAsk ? `Start a new round on ${tierLabel(this.tierAsk)}.
+Your current round will be lost.` : 'Your current round will be lost.';
     } else if (this.summary) {
       title = 'Nine holes done';
       body = summaryLines(this.summary).join('\n');
@@ -253,6 +284,7 @@ export class Menu {
   private confirm(): void {
     const p = this.pending;
     this.pending = null;
+    this.tierAsk = null;
     if (p) this.start(p.mode, p.seed);
     else this.go('main');
   }
