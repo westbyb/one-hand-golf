@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { buildSeedLink, dailySeed, dateKey, parseSeedParam, resolveSeed, seedFromText } from './seed';
+import { buildSeedLink, dailySeed, dateKey, parseHoleParam, parseSeedParam, parseTierParam, resolveSeed, seedFromText } from './seed';
 
 describe('seed helpers', () => {
   it('parses ?seed= numbers and text', () => {
@@ -29,5 +29,22 @@ describe('seed helpers', () => {
     expect(resolveSeed({ mode: 'seeded', urlSeed: 77 })).toBe(77);
     expect(resolveSeed({ mode: 'daily', dateKey: '2026-11-24' })).toBe(dailySeed('2026-11-24'));
     expect(resolveSeed({ mode: 'endless', freshSeed: 5 })).toBe(5);
+  });
+});
+
+describe('shared course links', () => {
+  it('round-trips seed, tier and hole', () => {
+    const url = buildSeedLink('https://x.test/golf/?a=1', 42, { tier: 'hard', hole: 5 });
+    expect(parseSeedParam(url)).toBe(42);
+    expect(parseTierParam(url)).toBe('hard');
+    expect(parseHoleParam(url)).toBe(4);
+    expect(url).toContain('a=1');
+  });
+  it('defaults when tier and hole are absent or bad', () => {
+    expect(parseTierParam('?seed=1')).toBeNull();
+    expect(parseTierParam('?tier=nope')).toBeNull();
+    expect(parseHoleParam('?seed=1')).toBe(0);
+    expect(parseHoleParam('?hole=0')).toBe(0);
+    expect(parseHoleParam('?hole=x')).toBe(0);
   });
 });
