@@ -123,8 +123,8 @@ export const BALL_DOT_FRAC = 0.2; // dot radius, fraction of the ball radius
 export const BALL_LINE_HALF_RAD = 0.75; // the long line reaches this far either side of its middle, radians round the ball
 export const BALL_CROSS_HALF_RAD = 0.4; // same for the short line on the far side
 export const BALL_MARK_EDGE = 0.12; // markings this close to the ball's edge (0 = on it, 1 = facing the eye) are not drawn
-export const BALL_MARK_MIN_PX = 3.5; // no markings on a ball drawn at or under this radius, CSS px
-export const BALL_MARK_FULL_PX = 5.5; // full markings from this radius up
+export const BALL_MARK_MIN_PX = 3; // no markings on a ball drawn at or under this radius, CSS px
+export const BALL_MARK_FULL_PX = 4.2; // full markings from this radius up (the putting view's ball is about 4.4)
 // Holing: the ball rolls over the lip and drops (render/roll.ts); seen from above it ends up
 // lying on the bottom, a little smaller and in the cup's shade.
 export const HOLE_DROP_END_SCALE = 0.85; // ball radius on the bottom of the cup seen from above, fraction of its size at the lip
@@ -134,7 +134,13 @@ export const HOLE_DROP_DARKEN = 0.6; // alpha of the cup-dark tint over the ball
 // The cup is drawn at the sim's capture radius (what you see is what catches the ball), but never
 // smaller than CUP_MIN_PX. Layers: a thin lighter turf rim, the lit far wall, then a soft dark
 // inner shadow pushed toward the sun side (two offset discs, clipped to the hole).
-export const CUP_MIN_PX = 5; // minimum drawn cup radius, CSS px (true size takes over above it, near 56 px/yd)
+export const CUP_MIN_PX = 5; // minimum drawn cup radius, CSS px, before CUP_APPROACH_MUL (true size takes over above it, near 56 px/yd)
+// Putting view: cup and ball are sized as a pair (render/cupView.ts). The cup is the capture size
+// but never under CUP_PUTT_MIN_PX, and the ball is always PUTT_BALL_CUP_FRAC of a cup at its zoom,
+// so the ball always looks like it fits the hole it is rolling at.
+export const CUP_PUTT_MIN_PX = 10; // putting view: minimum drawn cup radius, CSS px (true size takes over above it, near 111 px/yd)
+export const PUTT_BALL_CUP_FRAC = 0.44; // putting view: ball radius over cup radius at the same zoom (a real ball is 0.4 of a real cup; keep at or under CUP_BALL_MAX_FRAC)
+export const PUTT_HOP_GROW_PER_YD = 4; // putting view from above: the ball swells by this fraction per yard off the green, so a hop off the lip shows (the player view shows it by position)
 export const CUP_WALL = 'rgb(66,62,44)'; // lit far wall of the hole (side away from the sun)
 export const CUP_DEEP = 'rgb(13,16,9)'; // shadowed interior
 export const CUP_SHADE_SOFT_A = 0.6; // alpha of the wider, softer shadow disc
@@ -143,11 +149,11 @@ export const CUP_SHADE_SOFT_OFFSET = 0.16; // soft shadow disc offset toward the
 export const CUP_RIM = 'rgba(214,232,178,0.5)'; // cut-turf rim just outside the hole
 export const CUP_RIM_FRAC = 0.14; // rim width, fraction of cup radius
 export const CUP_RIM_MIN_PX = 0.8; // rim width floor, CSS px
-// Far-away locator (putting view only, while the cup is held at CUP_MIN_PX): a soft pale ring
+// Far-away locator (putting view only, while the cup's true size is under CUP_MIN_PX): a soft pale ring
 // that breathes slowly. Fades out as the true cup size grows from LOCATOR_FADE_FROM x min to min.
 export const CUP_LOCATOR = 'rgba(244,242,228,1)'; // ring colour (alpha via globalAlpha)
 export const CUP_LOCATOR_ALPHA = 0.32; // peak ring alpha
-export const CUP_LOCATOR_RING_MUL = 2.4; // ring radius, multiple of the drawn cup radius
+export const CUP_LOCATOR_RING_MUL = 1.6; // ring radius, multiple of the drawn cup radius
 export const CUP_LOCATOR_BREATH = 0.12; // ring radius swing, fraction of the ring radius
 export const CUP_LOCATOR_PERIOD_S = 2.6; // seconds per breath
 export const CUP_LOCATOR_PX = 1.2; // thin ring line width, CSS px (a 3x wider faint line under it softens it)
@@ -164,7 +170,7 @@ export const POLE_MIN_PX = 20; // pole length on screen [min, max] (max: top vie
 export const POLE_MAX_PX = 56;
 export const POLE_MAX_VIEW_FRAC = 0.4; // player view: the pole stands at true height, up to this fraction of the screen height
 export const POLE_WIDTH_FRAC = 0.014; // pole width grows with its length (fraction of it), never under POLE_PX
-// Playing to the green the cup is drawn larger so it reads at a distance; putting it eases to true size.
+// Playing to the green the cup is drawn larger so it reads at a distance; putting it eases to its putting size.
 export const CUP_APPROACH_MUL = 1.8; // drawn cup radius multiple outside the putting view
 export const CUP_APPROACH_EASE_PER_S = 2.5; // change of that multiple per second when the view switches
 export const CUP_SQUASH_MIN = 0.25; // player view: the cup never flattens below this height to width ratio (the ground's floor is lower)

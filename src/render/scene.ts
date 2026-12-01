@@ -11,6 +11,7 @@ import * as T from './tuning';
 import { makeMarks, MARK_COUNT, paintBall } from './ball';
 import { makeCupDrop, restInCup, rollMarks, spinMarks, startCupDrop, stepCupDrop, turnMarks } from './roll';
 import { CUP_RADIUS_MUL, REAL_CUP_RADIUS_YD } from '../sim/tuning';
+import { cupDipYd, cupLens, mix, puttBallRadiusPx, puttCupRadiusPx, puttViewWeight } from './cupView';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -261,7 +262,7 @@ export function cupLocatorWeight(zoom: number, captureYd: number): number {
   return 1 - smoothstep(P.CUP_LOCATOR_FADE_FROM, 1, (captureYd * zoom) / P.CUP_MIN_PX);
 }
 
-/** Cup enlargement target: CUP_APPROACH_MUL while playing to the green, true size (1) when putting. */
+/** Cup enlargement target: CUP_APPROACH_MUL while playing to the green, 1 (its putting size, see cupView) when putting. */
 export function cupApproachMul(putting: boolean): number {
   return putting ? 1 : P.CUP_APPROACH_MUL;
 }
@@ -306,7 +307,10 @@ export function ballRadiusPxFor(zoom: number, z: number): number {
 
 /** Ball radius at ground point p; the player view shows height by position, so it does not grow. */
 function ballRadiusPx(cam: Camera, p: Vec2, z: number): number {
-  return ballRadiusPxFor(cam.scaleAt(p), cam.perspective ? 0 : z);
+  const zoom = cam.scaleAt(p);
+  const far = ballRadiusPxFor(zoom, cam.perspective ? 0 : z);
+  // Putting: sized against the cup instead, so the two keep one proportion.
+  return fx.puttT > 0 ? mix(far, puttBallRadiusPx(zoom, fx.cap, cam.perspective ? 0 : z), fx.puttT) : far;
 }
 
 /**
@@ -331,6 +335,8 @@ const fx = {
   cupSq: 1, // how flat the cup is drawn (1 from above)
   cupMag: 1, // drawn cup size over its true size at this zoom (above 1 from far away)
   cupMul: 1, // eased approach enlargement of the cup (see cupApproachMul)
+  puttT: 0, // 0 playing to the green .. 1 putting (cup and ball at their putting sizes), follows cupMul
+  cap: REAL_CUP_RADIUS_YD * CUP_RADIUS_MUL, // the cup's capture radius, yards
   markA: 1, // marking strength 0..1: falls away while the ball turns too fast to read
 };
 const marks = makeMarks(); // which way up the ball is
@@ -381,13 +387,14 @@ function advanceBall(cam: Camera, ball: BallState, dt: number, snap: boolean, ca
   fx.markA = snap ? target : approach(fx.markA, target, dt, T.BALL_MARK_FADE_PER_S);
 }
 
+/** Where to draw ground point p (z yards up) near the cup: pushed out wherever the cup is drawn bigger than true (cupView's lens). */
+function lensPos(out: Vec2, p: Vec2, z: number): Vec2 {
+  return cupLens(out, p.x, p.y, fx.cupX, fx.cupY, fx.cap, fx.cupMag, z);
+}
+
 /** World point under the dropping ball. Far away the cup is drawn bigger than true, and the drop is stretched to match. */
 function dropPos(out: Vec2): Vec2 {
-  const dist = Math.hypot(drop.x, drop.y);
-  const k = dist <= drop.rc ? fx.cupMag : (dist + (fx.cupMag - 1) * drop.rc) / dist;
-  out.x = fx.cupX + drop.x * k;
-  out.y = fx.cupY + drop.y * k;
-  return out;
+  return cupLens(out, fx.cupX + drop.x, fx.cupY + drop.y, fx.cupX, fx.cupY, drop.rc, fx.cupMag);
 }
 
 const tmpC: Vec2 = { x: 0, y: 0 };
@@ -401,7 +408,7 @@ export function drawBallShadow(ctx: Ctx, cam: Camera, ball: BallState): void {
     fade = clamp01(drop.h / drop.rb);
     if (fade <= 0) return;
     pos = dropPos(tmpC);
-  }
+  } else pos = lensPos(tmpC, pos, ball.z);
   const z = Math.max(0, ball.z);
   tmpA.x = pos.x + SUN_X * z * P.BALL_SHADOW_LEN;
   tmpA.y = pos.y + SUN_Y * z * P.BALL_SHADOW_LEN;
@@ -444,7 +451,16 @@ export function drawBall(ctx: Ctx, cam: Camera, ball: BallState): void {
     lift = (drop.h - drop.rb) * fx.cupMag;
     clip = persp && drop.h < drop.rb;
   } else {
+    pos = lensPos(tmpC, pos, ball.z);
     r = ballRadiusPx(cam, pos, ball.z);
+    // Too fast to drop, but it still sinks a little on its way across the hole.
+    const dip = ball.phase === 'roll' && lift === 0
+      ? cupDipYd(ball.pos.x - fx.cupX, ball.pos.y - fx.cupY, ball.vel.x, ball.vel.y, fx.cap, (r / fx.cupR) * fx.cap) : 0;
+    if (dip > 0) {
+      lift = -dip * fx.cupMag;
+      deep = clamp01(dip / T.CUP_DEPTH_YD);
+      clip = persp;
+    }
   }
   if (clip) {
     // What is below the green shows only through the mouth of the hole.
@@ -503,10 +519,13 @@ export function drawCup(ctx: Ctx, cam: Camera, hole: Hole, ball: BallState, putt
   fx.pinA = snap ? pinT : approach(fx.pinA, pinT, dt, P.PIN_FADE_PER_S);
   fx.locA = snap ? locT : approach(fx.locA, locT, dt, P.CUP_LOCATOR_FADE_PER_S);
   const mulT = cupApproachMul(putting);
-  fx.cupMul = snap ? mulT : approach(fx.cupMul, mulT, dt, P.CUP_APPROACH_EASE_PER_S);
+  // A holed ball's cup keeps the size it was holed at (no swelling under the ball when the view moves on).
+  if (snap || !holed) fx.cupMul = snap ? mulT : approach(fx.cupMul, mulT, dt, P.CUP_APPROACH_EASE_PER_S);
+  fx.puttT = puttViewWeight(fx.cupMul);
+  fx.cap = cap;
 
   const c = cam.worldToScreen(hole.cup, tmpB);
-  const R = cupDrawRadiusPx(zoom, cap) * fx.cupMul;
+  const R = mix(cupDrawRadiusPx(zoom, cap) * P.CUP_APPROACH_MUL, puttCupRadiusPx(zoom, cap), fx.puttT);
   const sh = screenShadowDir(cam, shDir);
   const TAU = Math.PI * 2;
   const sq = cam.perspective ? cupSquash(cam.squashAt(hole.cup)) : 1;
@@ -628,7 +647,7 @@ export function drawPin(ctx: Ctx, cam: Camera, hole: Hole, time: number): void {
 
 /** Aim aid: thin dashed line to the club's full distance and a small landing circle. */
 export function drawAim(ctx: Ctx, cam: Camera, ball: BallState, aimRad: number, distYd: number): void {
-  const b = cam.worldToScreen(ball.pos, tmpA);
+  const b = cam.worldToScreen(lensPos(tmpC, ball.pos, ball.z), tmpA);
   const bx = b.x;
   const by = b.y;
   const startGap = ballRadiusPx(cam, ball.pos, 0) * 2.5;
@@ -709,7 +728,7 @@ export function drawPuttPath(ctx: Ctx, cam: Camera, path: PuttPathView): void {
   for (let i = 0; i < n; i++) {
     tmpB.x = path.pts[i * 2];
     tmpB.y = path.pts[i * 2 + 1];
-    const s = cam.worldToScreen(tmpB, tmpA);
+    const s = cam.worldToScreen(lensPos(tmpB, tmpB, 0), tmpA);
     pathPx[i * 2] = s.x;
     pathPx[i * 2 + 1] = s.y;
     if (i > 0) total += Math.hypot(s.x - pathPx[i * 2 - 2], s.y - pathPx[i * 2 - 1]);

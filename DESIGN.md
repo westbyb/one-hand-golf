@@ -155,8 +155,10 @@ The ball has a ground position, a height, and velocity for each. Fixed 120 Hz st
   forward off a downslope and checks up on an upslope. The aim ring sits where a full straight
   shot comes down on the hills, the club pick counts the target's rise, and the HUD shows the
   pin's height above or below the ball (Pin 152 y ↑6).
-- **Cup**: the ball drops if it reaches the cup slower than a capture speed. Capture radius is a
-  little generous (about 1.5x real) because a thumb is not a putter.
+- **Cup**: the ball drops if it reaches the cup slower than a capture speed (firmer through the
+  middle than on the edge). Capture radius is a little generous (about 1.5x real) because a thumb
+  is not a putter. A ball too fast to drop still meets the hole: it catches the far lip, loses
+  speed, turns toward the hole and hops, the more so the nearer it was to dropping.
 
 ### 5.3 Lies
 
@@ -428,8 +430,14 @@ strength, roll distances, difficulty ramp, camera zoom and ball height on screen
   what it plays like ("18 ft, plays 21") and the cup mark moves to the pull the sim says gets there.
 - **Putting camera (8.2)**: frames the putt instead of the green: ball at 50% of the height, cup
   about 20% down, from 3 to 45 yards of putt, steady while the aim turns. It closes in as the ball
-  rolls and holds the finish for a second. The cup is drawn at its capture size (never under 5 px)
+  rolls and holds the finish for a second. The cup is drawn at its capture size (never under 10 px)
   with a faint breathing ring when far, the pin is tended inside about 10 ft, and the ball drops in.
+- **Ball and cup as a pair (8.1)**: in the putting view the ball is always 0.44 of the cup's drawn
+  radius (a real ball is 0.4 of a real cup), so it always looks like it fits the hole. Wherever the
+  cup is drawn bigger than the circle that catches the ball, the ball, its shadow and the putt line
+  are drawn pushed out from it to match (`render/cupView.ts`): the ball looks over the hole only
+  when the sim has it over the hole. A ball crossing too fast is drawn dipping into the hole and
+  hopping off the far lip.
 - **Rolling ball and the drop (8.1)**: the ball is drawn as a lit sphere with a printed line and
   two dots that turn with its roll (no slipping at the size it is drawn, geared down a little and
   blurred away at speed so it never strobes). Once the sim holes a putt the renderer plays the
