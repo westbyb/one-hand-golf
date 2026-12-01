@@ -49,6 +49,7 @@ export const PLAYER_NEAR_YD = 0.5; // nothing is drawn closer to the eye than th
 export const PLAYER_FAR_YD = 700; // ground beyond this many yards along the view is left to the haze
 export const PLAYER_STRIP_FRAC = 0.015; // the ground is drawn in strips this tall as a fraction of their distance below the horizon (smaller is smoother but slower)
 export const PLAYER_STRIP_MIN_PX = 1; // thinnest ground strip, CSS px
+export const PLAYER_STRIP_PAD_PX = 1.5; // each ground strip runs on this many device px under the nearer one, so no seam shows between them
 export const PLAYER_HAZE_FRAC = 0.22; // distance haze reaches this far from the horizon toward the ball (fraction of that gap)
 export const PLAYER_SQUASH_MIN = 0.15; // the cup, shadows and rings lying on the ground never flatten below this height to width ratio
 export const PLAYER_NEAR_TREE_ALPHA = 0.35; // trees between the eye and the ball are see-through to this alpha so they never hide the shot

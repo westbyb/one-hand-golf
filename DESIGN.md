@@ -270,7 +270,7 @@ no thick strokes, no bouncy animation, no faces on anything.
 | Green | `#7db35c`, smoother, thin lighter fringe |
 | Sand | `#d8c79a`, soft inner shadow at the lip, light grain |
 | Water | `#3d6c88` to `#2f566f` gradient, slow drifting highlights |
-| Trees | Layered canopy blobs `#2f5730` / `#3b6a39`, soft ground shadow offset by the sun |
+| Trees | Layered canopy blobs `#2f5730` / `#3b6a39` in two layers, a darker body and sunlit crowns. From above the crowns lean out from the middle of the screen a little further than the body, so trees stand up as the view moves. A long soft shadow thrown by the sun, led from the foot by a thin trunk shadow, shorter up a rise and longer down a fall |
 | Ball | White, lit as a sphere, hairline dark rim, a printed line and two dots that turn as it rolls, shadow that separates from the ball with height |
 | Pin | Thin pole, small red flag that leans with the wind; in the player view it stands at true height, so it grows as you close in. The cup is drawn larger while playing to the green and eases to true size when putting |
 | UI | Dark translucent panels, off-white text, one amber accent, system font |
@@ -294,19 +294,36 @@ no thick strokes, no bouncy animation, no faces on anything.
   proportion to the club so the landing ring sits at the same height for every club; putting
   crouches closer and lower; in flight the eye rises with the ball. The map is always top-down.
   Canvas 2D has no perspective transform, so the baked ground is drawn in thin horizontal strips,
-  each under the affine map that is exact along its middle row (render/player.ts). Over terrain
-  each strip is lifted by the ground's height along the middle of the view (relative to the ball),
-  and trees, pin and ball with it, nearer strips over farther ones so a crest hides what is
-  beyond. Hills to the side show only in the shading.
+  each under the affine map that is exact along its middle row (render/player.ts).
+- **Hills in the player view**: the ground rises and falls over the whole view. The camera keeps
+  a grid of the ground's height (relative to the ball) by depth and by screen column
+  (render/camera.ts); each strip is cut at the columns and every piece tilted and stretched to
+  its four corners, so banks and hollows beside the line stand up as well as the climb ahead.
+  Straight runs stay one piece. Strips are drawn far to near and ground facing away from the eye
+  is skipped, so a crest hides what is beyond it: trees and the cup behind a crest are cut off at
+  the crest line, and the pin shows solid above it and faintly through the hill, so the target is
+  never lost. Trees, pin, ball, shadows and the aim line all sit on the lifted ground (the aim
+  line rides over the hills). Hills are drawn 1.5 times taller than they play (looks only: the
+  ball still lands where the ground is drawn). The distance haze follows how far the ground is,
+  not its screen row, so a far hill above the horizon is as hazy as the ground at its foot. Past
+  the hole bounds the ground carries on and eases level (render/ground.ts), and a skyline of far
+  hills and a line of woods stands on the horizon (render/horizon.ts), one per course, turning
+  with the aim.
 - **Hills from above**: the ground bake is hill-shaded from the sun's side (sunlit faces warm,
-  far faces cool) with high ground a touch lighter than low ground (render/hillshade.ts).
+  far faces cool) with high ground a touch lighter than low ground (render/hillshade.ts). The
+  hole's broad shape (its climb, valley, crest or step) is shaded more steeply than the mounds
+  riding on it, so the big form reads first, and ground in the lee of banks and mounds lies in a
+  soft cast shadow from a lower sun.
 
 ### 8.3 Drawing cost
 
 The static hole (ground, sand, water, tree shadows) is baked once per hole into an offscreen
-canvas at about 4 px per yard, plus a sharper bake of the green for putting. Each frame draws the
-baked image under the camera transform, then the moving things (ball, shadow, flag, canopies,
-aim aid). Device pixel ratio is capped at 2.
+canvas at about 4 px per yard, plus a sharper bake of the green for putting and two canopy layers
+(tree bodies and crowns). Each frame draws the baked image under the camera transform, then the
+moving things (ball, shadow, flag, canopies, aim aid). Device pixel ratio is capped at 2. The
+player view over hills draws about three times as many ground pieces as over flat ground (a few
+hundred clipped draws a frame); `PLAYER_TERRAIN_COLS` and `PLAYER_STRIP_FRAC` trade that for
+smoothness.
 
 ## 9. Sound and haptics
 

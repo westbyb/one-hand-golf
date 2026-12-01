@@ -272,7 +272,7 @@ function traceQuad(ctx: Ctx, xl: number, xr: number): void {
   ctx.closePath();
 }
 
-const STRIP_PAD_PX = 1.5; // device px a strip runs on under the nearer one, so no seam shows between them
+const STRIP_PAD_PX = T.PLAYER_STRIP_PAD_PX;
 
 /**
  * Ground past the hole bounds is not in the bake: where a strip piece (device px xl..xr, flat rows
