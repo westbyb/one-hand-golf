@@ -31,6 +31,12 @@ export const GREEN_BUMP_SHADE_MAX = 0.17; // bump hillshade: most brightening/da
 // Course hills (render/hillshade.ts): sun-facing slopes take a warm light, the far sides a cool shade.
 export const HILLSHADE_SUN_ELEV_RAD = 0.7; // how high the sun stands for hill shading, radians above the ground (lower = longer shading)
 export const HILLSHADE_EXAGGERATION = 2.4; // slopes are shaded as if this many times steeper, so gentle swells still read from above
+export const HILLSHADE_BROAD_YD = 14; // the hole's broad shape is its ground smoothed over about this many yards each way...
+export const HILLSHADE_BROAD_EXAGGERATION = 6; // ...and is shaded as if this many times steeper (its slopes are far gentler than a mound's), so the climb, valley or crest reads before the mounds do
+export const HILLSHADE_CAST_ELEV_RAD = 0.42; // sun height for the cast shadows in the lee of banks and mounds, radians (lower = longer shadows)
+export const HILLSHADE_CAST_REACH_YD = 36; // ground this far toward the sun can shade a spot
+export const HILLSHADE_CAST_SOFT_YD = 3; // a spot is in full shadow once the ground toward the sun stands this far above the sun's ray (exaggerated yards); less than that is penumbra
+export const HILLSHADE_CAST = 0.16; // light lost in full cast shadow (0 = no cast shadows)
 export const HILLSHADE_LIGHT = 0.75; // overlay alpha per unit of extra light on a sun-facing slope
 export const HILLSHADE_DARK = 1.1; // overlay alpha per unit of lost light on a slope facing away
 export const HILLSHADE_HEIGHT_TINT = 0.014; // extra light per yard above the hole's mean height (darker below it)
@@ -72,9 +78,22 @@ export const CANOPY_LIGHT = '#3b6a39'; // upper, sunlit blobs
 export const CANOPY_HILITE = 'rgba(150,180,110,0.16)'; // sun-side sheen on the top blob
 export const CANOPY_NOISE_FINE = 0.08; // leaf texture
 export const CANOPY_BLOBS = 5; // blobs per tree (first is the big base)
-export const TREE_SHADOW = 'rgba(15,30,10,0.34)'; // ground shadow centre
+export const TREE_SHADOW = 'rgba(15,30,10,0.38)'; // ground shadow centre
 export const TREE_SHADOW_EDGE = 'rgba(15,30,10,0)'; // ground shadow edge
-export const TREE_SHADOW_LEN = 0.35; // shadow offset per yard of tree height
+export const TREE_SHADOW_LEN = 0.75; // how far out a canopy's shadow lands per yard of its height above the ground (longer = lower sun, taller-looking trees)
+export const TREE_SHADOW_STRETCH = 1.3; // the canopy's shadow is this many times longer along the sun's direction than across it
+export const TREE_TRUNK_SHADOW = 'rgba(15,30,10,0.22)'; // the trunk's thin shadow from the foot to the canopy's shadow
+export const TREE_TRUNK_SHADOW_FRAC = 0.22; // trunk shadow width as a fraction of the canopy radius
+export const TREE_TRUNK_SHADOW_MIN_YD = 0.5; // thinnest trunk shadow, yards
+export const TREE_FOOT_SHADE = 'rgba(12,26,10,0.4)'; // dark ground at the foot of a tree, under its canopy
+export const TREE_FOOT_SHADE_FRAC = 0.8; // the dark patch at the foot reaches this fraction of the canopy radius
+export const CANOPY_UNDER = '#274a29'; // shaded rim of the canopy's lower body
+export const CANOPY_CROWN_SHADE = 'rgba(10,26,12,0.22)'; // the crown's shade on the body below it
+export const CANOPY_CROWN_FRAC = 0.62; // the crown over the middle of a tree, as a fraction of the canopy radius
+export const TREE_LEAN_YD = 11; // top view: crowns lean away from the middle of the screen as if they stood this many yards up (0 = flat trees)
+export const TREE_LEAN_ALTITUDE = 1.1; // top view: ...seen by a camera this many screen heights above the ground (lower = more lean)
+export const TREE_LEAN_MAX = 0.055; // top view: most lean, as a fraction of the distance from the middle of the screen (close-up views stop here)
+export const TREE_LEAN_BODY = 0.45; // top view: the canopy's lower body leans this fraction of what the crowns do
 export const TRUNK = '#4a3d2c'; // player view: tree trunk
 export const CANOPY_SHADE = 'rgba(12,28,12,0.28)'; // player view: underside shade of a canopy
 
@@ -83,6 +102,17 @@ export const SKY_TOP = '#8fa9b8'; // top of the screen
 export const SKY_HORIZON = '#c9d3cf'; // just above the horizon
 export const HAZE = 'rgba(196,207,200,0.85)'; // distance haze at the horizon, fading to nothing toward the ball
 export const HAZE_CLEAR = 'rgba(196,207,200,0)'; // haze colour at its near edge
+
+// Skyline (render/horizon.ts): layers standing on the horizon, far to near. height: tallest point as
+// a fraction of the screen height; base: the lowest point as a share of that; cells: bumps around
+// the full compass (more = narrower hills); detail: share of the outline given to finer bumps.
+export const SKYLINE: readonly { color: string; height: number; base: number; cells: number; detail: number }[] = [
+  { color: '#b3c2c6', height: 0.075, base: 0.12, cells: 22, detail: 0.3 }, // far hills, almost sky
+  { color: '#9fb2b0', height: 0.042, base: 0.18, cells: 38, detail: 0.35 }, // nearer hills
+  { color: '#88a08e', height: 0.013, base: 0.45, cells: 420, detail: 0.5 }, // the line of woods on the horizon
+];
+export const SKYLINE_DETAIL_MUL = 3.7; // the finer bumps are this many times narrower than the layer's main ones
+export const SKYLINE_STEP_PX = 6; // the skyline outline is drawn in steps this wide, CSS px
 
 // ---- Sun ----
 export const SUN_SHADOW_DIR = { x: 0.78, y: 0.62 }; // world direction shadows fall (unit-ish, light from top-left)

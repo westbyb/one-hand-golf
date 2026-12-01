@@ -49,13 +49,27 @@ export const PLAYER_NEAR_YD = 0.5; // nothing is drawn closer to the eye than th
 export const PLAYER_FAR_YD = 700; // ground beyond this many yards along the view is left to the haze
 export const PLAYER_STRIP_FRAC = 0.015; // the ground is drawn in strips this tall as a fraction of their distance below the horizon (smaller is smoother but slower)
 export const PLAYER_STRIP_MIN_PX = 1; // thinnest ground strip, CSS px
+export const PLAYER_STRIP_PAD_PX = 1.5; // each ground strip runs on this many device px under the nearer one, so no seam shows between them
 export const PLAYER_HAZE_FRAC = 0.22; // distance haze reaches this far from the horizon toward the ball (fraction of that gap)
+export const PLAYER_HAZE_MIN_YD = 60; // ...but the haze never starts nearer the eye than this many yards (short shots stand close, and a bank just past the green should not be fogged)
 export const PLAYER_SQUASH_MIN = 0.15; // the cup, shadows and rings lying on the ground never flatten below this height to width ratio
 export const PLAYER_NEAR_TREE_ALPHA = 0.35; // trees between the eye and the ball are see-through to this alpha so they never hide the shot
 export const PLAYER_TREE_FADE_FROM = 0.6; // trees fade into the haze from this fraction of PLAYER_FAR_YD
 export const PLAYER_TRUNK_FRAC = 0.16; // trunk width as a fraction of the canopy radius
-export const PLAYER_PROFILE_STEP_YD = 4; // player view over terrain: the ground's rise along the view is sampled this often (yards of depth)
-export const PLAYER_PROFILE_SIDE_YD = 8; // ...each sample averages the ground this far left and right of the view's middle, so side mounds do not jolt the strip
+export const PLAYER_TERRAIN_EXAGGERATION = 1.5; // player view: hills are drawn this many times taller than they play, so climbs and drops read at a glance (1 = true height)
+export const PLAYER_CUP_TOP_Y = 0.125; // player view, playing uphill: the eye looks up (the horizon moves down the screen) so the cup stays below this fraction of the screen height, clear of the info strip
+export const PLAYER_LOOK_UP_MAX = 0.09; // ...but the horizon never moves down more than this fraction of the screen height
+export const PLAYER_LOOK_UP_FROM = 1.5; // ...and only for a cup further from the eye than this many times the eye's distance behind the ball (twice that for the full effect)
+export const PLAYER_TERRAIN_COLS = 6; // player view: the ground's rise is followed at this many columns across the screen, so banks and hollows beside the line stand up too (fewer is faster, 1 = one tilt across the whole view)
+export const PLAYER_TERRAIN_SMOOTH_YD = 8; // ...a column wider than this many yards of ground (far away) averages the ground across its width, so far hills do not shimmer as the view turns
+export const PLAYER_TERRAIN_TOL_PX = 1; // ...neighbouring columns are drawn as one piece while the ground between them is straight to within this many CSS px (higher is faster, lower follows small bumps more closely)
+export const PLAYER_PROFILE_STEP_YD = 2; // player view over terrain: the ground's rise is sampled this often (yards of depth) near the eye
+export const PLAYER_PROFILE_GROW = 0.025; // ...and further out every this fraction of the depth, whichever is longer
+export const PLAYER_AIM_LINE_STEPS = 32; // player view over hills: the aim line follows the ground in this many straight pieces
+export const PLAYER_HIDDEN_PIN_ALPHA = 0.55; // player view: the part of the pin behind a hill shows through it at this alpha, so the target is never lost
+export const PLAYER_GROUND_SMOOTH_YD = 40; // player view: past the hole bounds the land carries on at the level of the nearest edge, smoothed over about this many yards each way (the land beyond is not modelled, and unsmoothed every mound on the edge would run to the horizon as a rut)
+export const PLAYER_GROUND_FADE_YD = 40; // ...easing from the true ground to that smoothed level over this many yards past the bounds
+export const PLAYER_GROUND_OVERSCAN = 0.6; // player view over terrain: ground this far below the screen (fraction of its height) is still drawn, so near ground that rises comes into view
 export const VIEW_SWITCH_FADE_S = 0.25; // switching between the top and player views dips through the backdrop for this many seconds
 
 // ---- Rolling ball: its markings turn as it rolls (looks only; colours and sizes are in palette.ts) ----
