@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BallState } from '../core/types';
 import { Camera, fitZoom, puttZoom } from './camera';
 import {
-  AIM_TOP_MARGIN, BALL_ANCHOR_Y, GREEN_VIEW_BOTTOM, OVERVIEW_TOP_RESERVE, PLAYER_HORIZON_Y, PUTT_BOTTOM_MARGIN, PUTT_CUP_Y, PUTT_MAX_FIT_YD, PUTT_MIN_FIT_YD,
+  AIM_TOP_MARGIN, BALL_ANCHOR_Y, GREEN_VIEW_BOTTOM, OVERVIEW_TOP_RESERVE, PLAYER_HORIZON_Y, PLAYER_TERRAIN_COLS, PLAYER_TERRAIN_EXAGGERATION, PUTT_BOTTOM_MARGIN, PUTT_CUP_Y, PUTT_MAX_FIT_YD, PUTT_MIN_FIT_YD,
   PUTT_RESULT_HOLD_S, PUTT_SIDE_MARGIN,
 } from './tuning';
 
@@ -328,11 +328,42 @@ describe('Camera player view', () => {
     const atBall = { x: 100, y: 300 };
     const ahead = { x: 100, y: 150 };
     expect(hill.worldToScreen(atBall).y).toBeCloseTo(flat.worldToScreen(atBall).y, 6);
-    expect(hill.liftAt(hill.depthAt(ahead))).toBeCloseTo(15, 0);
+    // Drawn taller than it plays, by the exaggeration.
+    expect(hill.liftAt(hill.depthAt(ahead))).toBeCloseTo(15 * PLAYER_TERRAIN_EXAGGERATION, 0);
     expect(hill.worldToScreen(ahead).y).toBeLessThan(flat.worldToScreen(ahead).y - 10);
     // Top view ignores terrain.
     const top = new Camera();
     top.setGround((p) => p.y);
     expect(top.liftAt(50)).toBe(0);
+  });
+
+  it('player view lifts ground to the side of the line by the terrain there', () => {
+    const cam = new Camera();
+    cam.setViewport(390, 844);
+    cam.view = 'player';
+    // Looking up the screen toward -y: the ground climbs 1 yard per 10 yards to the right (+x).
+    cam.setGround((p) => (p.x - 100) / 10);
+    cam.follow('aiming', ball(100, 300), -Math.PI / 2, 160, { x: 0, y: 0 });
+    cam.snap();
+    expect(cam.terrainOn).toBe(true);
+    const depth = cam.depthAt({ x: 100, y: 200 });
+    expect(cam.liftAt(depth)).toBeCloseTo(0, 6);
+    expect(cam.liftAt(depth, 390)).toBeGreaterThan(1);
+    expect(cam.liftAt(depth, 0)).toBeCloseTo(-cam.liftAt(depth, 390), 6);
+    // A point out to the right is drawn higher than the same point on flat ground, one to the left lower.
+    const flat = new Camera();
+    flat.setViewport(390, 844);
+    flat.view = 'player';
+    flat.follow('aiming', ball(100, 300), -Math.PI / 2, 160, { x: 0, y: 0 });
+    flat.snap();
+    const right = { x: 120, y: 200 };
+    const left = { x: 80, y: 200 };
+    expect(cam.worldToScreen(right).y).toBeLessThan(flat.worldToScreen(right).y - 1);
+    expect(cam.worldToScreen(left).y).toBeGreaterThan(flat.worldToScreen(left).y + 1);
+    expect(cam.worldToScreen(right).x).toBeCloseTo(flat.worldToScreen(right).x, 6);
+    // Every column edge at one depth, left to right.
+    const across = new Float32Array(PLAYER_TERRAIN_COLS + 1);
+    cam.liftAcross(depth, across);
+    for (let j = 1; j < across.length; j++) expect(across[j]).toBeGreaterThan(across[j - 1]);
   });
 });

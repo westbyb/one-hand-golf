@@ -92,6 +92,33 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
+// Player view over terrain: the depths (yards along the view) the ground's lift is sampled at. Even
+// steps near the eye, then steps that grow with the distance, as the screen rows do.
+const LIFT_DEPTHS = ((): Float32Array => {
+  const d = [0];
+  while (d[d.length - 1] < T.PLAYER_FAR_YD) {
+    const last = d[d.length - 1];
+    d.push(last + Math.max(T.PLAYER_PROFILE_STEP_YD, last * T.PLAYER_PROFILE_GROW));
+  }
+  return Float32Array.from(d);
+})();
+const LIFT_STRIDE = T.PLAYER_TERRAIN_COLS + 1; // lift samples per depth: one per column edge
+
+/** Fractional row of LIFT_DEPTHS for a depth (clamped to the sampled range). */
+function liftRow(depth: number): number {
+  const n = LIFT_DEPTHS.length;
+  if (!(depth > 0)) return 0;
+  if (depth >= LIFT_DEPTHS[n - 1]) return n - 1;
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (LIFT_DEPTHS[mid] <= depth) lo = mid;
+    else hi = mid;
+  }
+  return lo + (depth - LIFT_DEPTHS[lo]) / (LIFT_DEPTHS[hi] - LIFT_DEPTHS[lo]);
+}
+
 /** Player view: how far behind the ball the eye stands (yards) and its height per yard stood back. */
 export function playerEye(mode: CameraMode, clubYd: number, puttYd: number): { back: number; slope: number } {
   if (mode === 'putting') {
@@ -133,12 +160,13 @@ export class Camera {
   private rollZoom = 0; // px per yard, putting zoom so far this roll (only closes in unless framing needs room)
   private holdLeft = 0; // seconds the finished putt's view still holds
   private greenPts: readonly Vec2[] = []; // green outline, yards (green view)
-  // Player view over terrain: ground height (yards) per point, and the ground's lift along the view
-  // (relative to the ground at the ball), sampled every PLAYER_PROFILE_STEP_YD of depth.
+  // Player view over terrain: ground height (yards) per point, and the lift grid of the current
+  // frame: how far the ground seen at each depth (LIFT_DEPTHS) and screen column (PLAYER_TERRAIN_COLS
+  // across the view) sits above the ground at the ball, already times PLAYER_TERRAIN_EXAGGERATION.
   private ground: ((p: Vec2) => number) | null = null;
-  private profile = new Float32Array(Math.ceil(T.PLAYER_FAR_YD / T.PLAYER_PROFILE_STEP_YD) + 2);
-  private profileOn = false;
-  private profileBase = 0; // the sampled profile's value at the ball, taken off every lift
+  private lift = new Float32Array(LIFT_DEPTHS.length * LIFT_STRIDE);
+  private liftOn = false;
+  private liftBase = 0; // the grid's value at the ball, taken off every lift
 
   /** Drop any putt hold or roll state (new hole). */
   clearHold(): void {
@@ -164,55 +192,87 @@ export class Camera {
 
   /**
    * Ground height of the hole (yards at a world point), or null for flat ground. Call once per hole.
-   * The player view lifts the ground and everything on it by the terrain along the view.
+   * The player view lifts the ground and everything on it by the terrain it looks over.
    */
   setGround(height: ((p: Vec2) => number) | null): void {
     this.ground = height;
     this.syncFrame();
   }
 
+  /** True when the player view has terrain to lift the ground by. */
+  get terrainOn(): boolean {
+    return this.liftOn;
+  }
+
   /**
-   * Player view: how far the ground at this depth along the view sits above the ground at the ball,
-   * yards (0 in the top view or on flat ground). Ground nearer than the ball counts as level with
-   * it, so a rise behind the ball never hides it. The terrain is read along the middle of the view,
-   * averaged a little across it, so the whole width of a strip lifts together.
+   * Player view: how far the ground seen at this depth along the view and this screen column
+   * (CSS px; the ball's column when left out) is drawn above the ground at the ball, yards. The true
+   * height difference times PLAYER_TERRAIN_EXAGGERATION; 0 in the top view or on flat ground.
    */
-  liftAt(depth: number): number {
-    if (!this.profileOn || depth <= this.pose.back) return 0;
-    return this.profileAt(depth) - this.profileBase;
+  liftAt(depth: number, x: number = this.pose.ax): number {
+    if (!this.liftOn) return 0;
+    return this.gridAt(depth, (x / this.w) * T.PLAYER_TERRAIN_COLS) - this.liftBase;
   }
 
-  private profileAt(depth: number): number {
-    const f = Math.max(0, depth) / T.PLAYER_PROFILE_STEP_YD;
-    const i = Math.min(this.profile.length - 2, Math.floor(f));
-    const t = Math.min(1, f - i);
-    return this.profile[i] + (this.profile[i + 1] - this.profile[i]) * t;
-  }
-
-  /** Rebuild the lift profile for the current player-view frame. */
-  private syncProfile(): void {
-    const g = this.ground;
-    this.profileOn = this.persp && g !== null;
-    if (!this.profileOn || !g) return;
-    const p = this.pose;
-    const q = { x: 0, y: 0 };
-    const side = T.PLAYER_PROFILE_SIDE_YD;
-    const across = (d: number): number => {
-      let sum = 0;
-      for (let k = -1; k <= 1; k++) {
-        q.x = this.ex + this.fx * d + this.rx * side * k;
-        q.y = this.ey + this.fy * d + this.ry * side * k;
-        sum += g(q);
-      }
-      return sum / 3;
-    };
-    const ref = across(p.back);
-    const step = T.PLAYER_PROFILE_STEP_YD;
-    for (let i = 0; i < this.profile.length; i++) {
-      const d = i * step;
-      this.profile[i] = d <= p.back ? 0 : across(d) - ref;
+  /** liftAt for every terrain column edge (PLAYER_TERRAIN_COLS + 1 of them, left to right) at one depth. */
+  liftAcross(depth: number, out: Float32Array, at = 0): void {
+    if (!this.liftOn) {
+      out.fill(0, at, at + LIFT_STRIDE);
+      return;
     }
-    this.profileBase = this.profileAt(p.back); // so the lift is exactly 0 at the ball
+    const f = liftRow(depth);
+    const i = Math.floor(f);
+    const t = f - i;
+    const r0 = i * LIFT_STRIDE;
+    const r1 = Math.min(LIFT_DEPTHS.length - 1, i + 1) * LIFT_STRIDE;
+    for (let j = 0; j < LIFT_STRIDE; j++) {
+      out[at + j] = this.lift[r0 + j] + (this.lift[r1 + j] - this.lift[r0 + j]) * t - this.liftBase;
+    }
+  }
+
+  /** The lift grid read between its rows (depth) and columns (col: 0 at the left edge of the view). */
+  private gridAt(depth: number, col: number): number {
+    const f = liftRow(depth);
+    const i = Math.floor(f);
+    const t = f - i;
+    const c = clamp(col, 0, T.PLAYER_TERRAIN_COLS);
+    const j = Math.min(T.PLAYER_TERRAIN_COLS - 1, Math.floor(c));
+    const u = c - j;
+    const r0 = i * LIFT_STRIDE + j;
+    const r1 = Math.min(LIFT_DEPTHS.length - 1, i + 1) * LIFT_STRIDE + j;
+    const a = this.lift[r0] + (this.lift[r0 + 1] - this.lift[r0]) * u;
+    const b = this.lift[r1] + (this.lift[r1 + 1] - this.lift[r1]) * u;
+    return a + (b - a) * t;
+  }
+
+  /** Rebuild the lift grid for the current player-view frame. */
+  private syncLift(): void {
+    const g = this.ground;
+    this.liftOn = this.persp && g !== null;
+    if (!this.liftOn || !g) return;
+    const p = this.pose;
+    const q = { x: p.cx, y: p.cy };
+    const ref = g(q);
+    const ex = T.PLAYER_TERRAIN_EXAGGERATION;
+    const colW = this.w / T.PLAYER_TERRAIN_COLS / this.focal; // yards across one column per yard of depth
+    const at = (d: number, lx: number): number => {
+      q.x = this.ex + this.fx * d + this.rx * lx;
+      q.y = this.ey + this.fy * d + this.ry * lx;
+      return g(q);
+    };
+    for (let i = 0; i < LIFT_DEPTHS.length; i++) {
+      const d = LIFT_DEPTHS[i];
+      const half = (colW * d) / 2;
+      // Far columns are wider than the hills: average across the column so far ground does not shimmer.
+      const wide = half * 2 > T.PLAYER_TERRAIN_SMOOTH_YD;
+      for (let j = 0; j < LIFT_STRIDE; j++) {
+        const lx = ((j * this.w) / T.PLAYER_TERRAIN_COLS - p.ax) * (d / this.focal);
+        const v = wide ? (at(d, lx - half) + 2 * at(d, lx) + at(d, lx + half)) / 4 : at(d, lx);
+        this.lift[i * LIFT_STRIDE + j] = (v - ref) * ex;
+      }
+    }
+    this.liftBase = 0;
+    this.liftBase = this.gridAt(p.back, (p.ax / this.w) * T.PLAYER_TERRAIN_COLS); // so the lift is exactly 0 at the ball
   }
 
   /** Green outline for the green view. Call once per hole. */
@@ -370,7 +430,7 @@ export class Camera {
     this.ex = p.cx - this.fx * p.back;
     this.ey = p.cy - this.fy * p.back;
     this.focal = p.zoom * p.back;
-    this.syncProfile();
+    this.syncLift();
   }
 
   /** Player view: yards from the eye to p along the view direction. Top view: 1. */
@@ -472,7 +532,7 @@ export class Camera {
 
   /**
    * Screen point of world point p; z (yards above the ground) only lifts it in the player view,
-   * where the terrain along the view (liftAt) lifts it too.
+   * where the terrain under it (liftAt) lifts it too.
    */
   worldToScreen(p: Vec2, out: Vec2 = { x: 0, y: 0 }, z = 0): Vec2 {
     if (this.persp) {
@@ -481,7 +541,7 @@ export class Camera {
       const depth = dx * this.fx + dy * this.fy;
       const k = this.focal / Math.max(T.PLAYER_NEAR_YD, depth);
       out.x = this.pose.ax + k * (dx * this.rx + dy * this.ry);
-      out.y = this.pose.hy + k * (this.pose.eyeH - z - this.liftAt(depth));
+      out.y = this.pose.hy + k * (this.pose.eyeH - z - this.liftAt(depth, out.x));
       return out;
     }
     const { cx, cy, rot, zoom, ax, ay } = this.pose;
