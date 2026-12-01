@@ -2,6 +2,7 @@
 import type { BallState, Hole, Vec2 } from '../core/types';
 import { bakeHole, type BakedHole, type BakedLayer } from './bake';
 import { Camera, type CameraMode } from './camera';
+import { drawCanopies } from './canopy';
 import { viewGround } from './ground';
 import * as P from './palette';
 import {
@@ -137,8 +138,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       drawCup(ctx, camera, hole, view.ball, view.mode === 'putting', view.time);
       drawBallShadow(ctx, camera, view.ball);
       if (!high) drawBall(ctx, camera, view.ball);
-      ctx.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
-      layer(baked.canopy);
+      drawCanopies(ctx, camera, baked, m, dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawPin(ctx, camera, hole, view.time);
       if (high) drawBall(ctx, camera, view.ball);
