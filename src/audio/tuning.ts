@@ -17,6 +17,7 @@ export const PUTT_TAP_GAIN = 0.35; // putter tap gain at power 1
 export const LAND_SPEED_FULL = 30; // yards per second that gives full landing gain
 export const LAND_GAIN_MIN = 0.15; // landing gain floor
 export const BOUNCE_GAIN_SCALE = 0.55; // bounces are quieter than the first landing
+export const LIP_OUT_GAIN = 0.5; // gain of the knock when a putt catches the far lip and stays out, at its hardest (scales down for a ball that barely noticed the cup)
 
 // Haptics, milliseconds
 export const HAPTIC_FULL_MS = 12; // tick at 100% backswing

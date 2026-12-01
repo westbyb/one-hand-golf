@@ -123,6 +123,7 @@ export type BallEvent =
   | { type: 'enteredWater'; pos: Vec2; crossing: Vec2 } // crossing: yards, last dry point where the ball crossed the water edge
   | { type: 'outOfBounds'; pos: Vec2; crossing: Vec2 } // crossing: yards, last in-bounds point
   | { type: 'holed'; pos: Vec2 }
+  | { type: 'lipOut'; pos: Vec2; strength: number } // crossed the cup too fast to drop; strength 0..1, 1 = only just too fast (the hardest knock off the lip)
   | { type: 'stopped'; pos: Vec2; surface: Surface };
 
 /** Seeded random stream. All logic randomness comes from here. */

@@ -24,6 +24,7 @@ export const BALL_CUES: { [K in BallEvent['type']]: (e: Extract<BallEvent, { typ
   enteredWater: () => ({ kind: 'splash' }),
   outOfBounds: () => null, // the message sheet covers it; no sound
   holed: () => ({ kind: 'cup' }),
+  lipOut: (e) => ({ kind: 'thud', surface: Surface.Green, gain: A.LIP_OUT_GAIN * e.strength }), // a soft knock off the far lip
   stopped: () => null, // a stop is silent, the last bounce already thudded
 };
 
