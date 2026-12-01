@@ -170,7 +170,8 @@ function segDist2(px: number, py: number, a: Vec2, b: Vec2): number {
 }
 
 /**
- * Short dashes that drift downhill and fade in and out; steeper ground gives longer, brighter,
+ * Teardrop streaks, round head downhill and tail pointing uphill, that drift downhill speeding up
+ * as they go and fade in and out; steeper ground gives longer, brighter,
  * faster dashes. Context is in world yards; sizes and drift are screen px at this zoom (CSS px
  * per yard). The grid is thinned for ref.zoom and kept clear of the ball-to-cup line.
  * With proj (the player view) the context is in screen CSS px instead and each dash is projected.
@@ -191,10 +192,10 @@ export function drawSlopeMarks(ctx: Ctx, data: SceneData, time: number, zoom: nu
   const full = P.SLOPE_MARK_LEN_PX / zoom;
   const travel = P.SLOPE_MARK_TRAVEL_PX / zoom;
   const L = P.SLOPE_MARK_LEVELS;
+  // Head radius: screen px in the player view (drawn in screen space), world yards from above.
+  const r = (proj ? P.SLOPE_MARK_HEAD_PX : P.SLOPE_MARK_HEAD_PX / zoom) / 2;
   ctx.save();
-  ctx.strokeStyle = P.SLOPE_MARK;
-  ctx.lineWidth = proj ? P.SLOPE_MARK_WIDTH_PX : P.SLOPE_MARK_WIDTH_PX / zoom;
-  ctx.lineCap = 'round';
+  ctx.fillStyle = P.SLOPE_MARK;
   for (let level = 0; level < L; level++) {
     const k = L > 1 ? level / (L - 1) : 1;
     const peak = P.SLOPE_MARK_ALPHA_MIN + (P.SLOPE_MARK_ALPHA - P.SLOPE_MARK_ALPHA_MIN) * k;
@@ -207,34 +208,55 @@ export function drawSlopeMarks(ctx: Ctx, data: SceneData, time: number, zoom: nu
         const t = time * m[o + 4] + m[o + 5];
         const f = t - Math.floor(t);
         if (Math.min(P.SLOPE_MARK_BANDS - 1, Math.floor(f * P.SLOPE_MARK_BANDS)) !== band) continue;
-        const half = (full * (P.SLOPE_MARK_LEN_MIN_FRAC + (1 - P.SLOPE_MARK_LEN_MIN_FRAC) * s)) / 2;
-        const along = (f - 0.5) * travel;
+        const len = full * (P.SLOPE_MARK_LEN_MIN_FRAC + (1 - P.SLOPE_MARK_LEN_MIN_FRAC) * s);
+        // Starts slow and speeds up, like something rolling away downhill.
+        const along = (Math.pow(f, P.SLOPE_MARK_ACCEL) - 0.5) * travel;
         const ux = m[o + 2];
         const uy = m[o + 3];
-        const x = m[o] + ux * along;
-        const y = m[o + 1] + uy * along;
+        const hx = m[o] + ux * (along + len / 2); // head: the downhill end
+        const hy = m[o + 1] + uy * (along + len / 2);
+        let tx = hx - ux * len; // tail: the uphill end, tapered to a point
+        let ty = hy - uy * len;
+        let ax = hx;
+        let ay = hy;
         if (proj) {
-          tmpA.x = x;
-          tmpA.y = y;
+          tmpA.x = hx;
+          tmpA.y = hy;
           if (proj.depthAt(tmpA) < PLAYER_NEAR_YD) continue;
-          tmpA.x = x - ux * half;
-          tmpA.y = y - uy * half;
-          const a = proj.worldToScreen(tmpA, tmpB);
-          ctx.moveTo(a.x, a.y);
-          tmpA.x = x + ux * half;
-          tmpA.y = y + uy * half;
-          const b = proj.worldToScreen(tmpA, tmpB);
-          ctx.lineTo(b.x, b.y);
-          continue;
+          const h = proj.worldToScreen(tmpA, tmpB);
+          ax = h.x;
+          ay = h.y;
+          tmpA.x = tx;
+          tmpA.y = ty;
+          const tl = proj.worldToScreen(tmpA, tmpB);
+          tx = tl.x;
+          ty = tl.y;
         }
-        ctx.moveTo(x - ux * half, y - uy * half);
-        ctx.lineTo(x + ux * half, y + uy * half);
+        traceStreak(ctx, tx, ty, ax, ay, r);
       }
       ctx.globalAlpha = peak * Math.sin((Math.PI * (band + 0.5)) / P.SLOPE_MARK_BANDS);
-      ctx.stroke();
+      ctx.fill();
     }
   }
   ctx.restore();
+}
+
+/** Add a teardrop to the path: a point at the tail (tx, ty) widening to a round head of radius r at (hx, hy). */
+function traceStreak(ctx: Ctx, tx: number, ty: number, hx: number, hy: number, r: number): void {
+  const dx = hx - tx;
+  const dy = hy - ty;
+  const d = Math.hypot(dx, dy);
+  if (d <= r) {
+    // Seen end-on (running straight toward or away from the eye): just the head.
+    ctx.moveTo(hx + r, hy);
+    ctx.arc(hx, hy, r, 0, Math.PI * 2);
+    return;
+  }
+  const a = Math.atan2(dy, dx);
+  const side = Math.asin(r / d); // tangent from the tail to the head circle
+  ctx.moveTo(tx, ty);
+  ctx.arc(hx, hy, r, a - Math.PI / 2 - side, a + Math.PI / 2 + side);
+  ctx.closePath();
 }
 
 // ---- Screen-space pieces (context in CSS px scaled by dpr) ----
