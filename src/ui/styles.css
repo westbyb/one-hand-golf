@@ -253,4 +253,4 @@
 .ohg-sheet-name { flex: 1; }
 .ohg-sheet-topar { min-width: 3ch; text-align: right; color: var(--ohg-accent); margin-left: auto; }
 .ohg-sheet-empty { padding: 12px 4px; color: var(--ohg-text-dim); }
-.ohg-sheet-share { min-width: 48px; min-height: 48px; padding: 0 8px; background: none; border: none; color: var(--ohg-accent); font: inherit; }
+.ohg-sheet-sel { background: var(--ohg-line); }
