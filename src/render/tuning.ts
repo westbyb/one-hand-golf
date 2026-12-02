@@ -57,7 +57,10 @@ export const PLAYER_HAZE_MIN_YD = 60; // ...but the haze never starts nearer the
 export const PLAYER_SQUASH_MIN = 0.15; // the cup, shadows and rings lying on the ground never flatten below this height to width ratio
 export const PLAYER_NEAR_TREE_ALPHA = 0.35; // trees between the eye and the ball are see-through to this alpha so they never hide the shot
 export const PLAYER_TREE_FADE_FROM = 0.6; // trees fade into the haze from this fraction of PLAYER_FAR_YD
-export const PLAYER_TRUNK_FRAC = 0.16; // trunk width as a fraction of the canopy radius
+export const PLAYER_TRUNK_FRAC = 0.2; // trunk width as a fraction of the canopy radius (twice sim TREE_TRUNK_FRAC, so the trunk drawn is the trunk hit)
+export const PLAYER_TREE_DETAIL_PX = 5; // trees whose canopy is narrower than this many px on screen (far away) are drawn plain: no limbs, no lobes
+export const PLAYER_TREE_LOBE = 0.45; // the lobes that break a canopy's outline are this fraction of its radius wide (they poke a few percent past the egg the ball meets)
+export const PLAYER_TREE_SHAPE_SEED = 0x7ee5; // seed of each tree's own limbs and lobes (any number: change it to reshuffle them)
 export const PLAYER_TERRAIN_EXAGGERATION = 1.5; // player view: hills are drawn this many times taller than they play, so climbs and drops read at a glance (1 = true height)
 export const PLAYER_CUP_TOP_Y = 0.125; // player view, playing uphill: the eye looks up (the horizon moves down the screen) so the cup stays below this fraction of the screen height, clear of the info strip
 export const PLAYER_LOOK_UP_MAX = 0.09; // ...but the horizon never moves down more than this fraction of the screen height

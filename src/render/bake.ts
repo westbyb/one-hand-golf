@@ -252,7 +252,7 @@ function drawTreeShadows(ctx: Ctx, hole: Hole): void {
   const q = { x: 0, y: 0 };
   for (const t of hole.trees) {
     // Height of the canopy's middle above the foot, and how far out its shadow lands.
-    const mid = Math.max(t.radius, t.height - t.radius);
+    const mid = t.base === undefined ? Math.max(t.radius, t.height - t.radius) : (t.base + t.height) / 2;
     const g0 = terrainHeight(hole.terrain, t.pos);
     let out = mid * P.TREE_SHADOW_LEN;
     for (let i = 0; i < 3; i++) {

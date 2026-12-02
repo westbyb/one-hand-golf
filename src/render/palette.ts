@@ -88,7 +88,7 @@ export const TREE_TRUNK_SHADOW_FRAC = 0.22; // trunk shadow width as a fraction 
 export const TREE_TRUNK_SHADOW_MIN_YD = 0.5; // thinnest trunk shadow, yards
 export const TREE_FOOT_SHADE = 'rgba(12,26,10,0.4)'; // dark ground at the foot of a tree, under its canopy
 export const TREE_FOOT_SHADE_FRAC = 0.8; // the dark patch at the foot reaches this fraction of the canopy radius
-export const CANOPY_UNDER = '#274a29'; // shaded rim of the canopy's lower body
+export const CANOPY_UNDER = '#274a29'; // shaded rim of the canopy's lower body (player view: the canopy's underside, over the open air below)
 export const CANOPY_CROWN_SHADE = 'rgba(10,26,12,0.22)'; // the crown's shade on the body below it
 export const CANOPY_CROWN_FRAC = 0.62; // the crown over the middle of a tree, as a fraction of the canopy radius
 export const TREE_LEAN_YD = 11; // top view: crowns lean away from the middle of the screen as if they stood this many yards up (0 = flat trees)

@@ -83,7 +83,7 @@ export const CUP_LIP_HOP_VZ = 1.2; // yd/s; upward speed of the hop off the far 
 
 // ---- Trees (DESIGN 5.4) ----
 export const TREE_BRANCH_KEEP_PER_YD = 0.88; // fraction of its speed (and spin and shape) a ball keeps for each yard it flies through a canopy: 0.88 = branches take 12% a yard, so a clipped edge costs little and the middle of a big tree most of the shot
-export const TREE_TRUNK_FRAC = 0.15; // trunk radius as a fraction of canopy radius
+export const TREE_TRUNK_FRAC = 0.1; // trunk radius as a fraction of canopy radius (drawn as wide: render PLAYER_TRUNK_FRAC is twice this)
 export const TREE_TRUNK_KEEP = 0.1; // fraction of speed kept when a rolling ball hits a trunk
 export const TREE_TRUNK_BOUNCE = 0.3; // a flying ball comes back off a trunk with this fraction of its speed into it
 export const TREE_TRUNK_GLANCE_KEEP = 0.7; // ...and keeps this fraction of its speed along the trunk's face (and up or down)
