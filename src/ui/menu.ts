@@ -5,13 +5,13 @@ import type { Mode, NineSummary, ScoreCard, Settings } from '../game';
 import { buildSeedLink, seedFromText } from '../game';
 import { button, el, setText, show, type Placer } from './dom';
 import type { ControlId } from './layout';
-import { courseLabel, modeLabel, roundInProgress, scoreRows, shareLink, summaryLines, tierLabel, tierNote, totalLine } from './menulogic';
+import { courseLabel, holesLabel, modeLabel, roundInProgress, scoreRows, shareLink, summaryLines, tierLabel, tierNote, totalLine } from './menulogic';
 
 export interface MenuHost {
   settings(): Settings;
   setSettings(s: Settings): void; // apply at once and save
   card(): ScoreCard;
-  course(): { seed: number; mode: Mode; strokes: number; holeIndex: number; tier: Tier };
+  course(): { seed: number; mode: Mode; strokes: number; holeIndex: number; tier: Tier; woods: boolean };
   startCourse(mode: Mode, seed?: number): void; // endless: fresh seed, daily: today's, seeded: seed
   dismissSummary(): void;
   onClose(): void;
@@ -46,12 +46,13 @@ export class Menu {
   private readonly handBtn: HTMLButtonElement;
   private readonly soundBtn: HTMLButtonElement;
   private readonly hapticsBtn: HTMLButtonElement;
+  private readonly woodsBtn: HTMLButtonElement; // Trees: normal or heavy (woods holes)
   private readonly tierBtns: [Tier, HTMLButtonElement][];
   private readonly pages = new Map<Page, HTMLElement[]>();
   private page: Page = 'main';
   private pending: { mode: Mode; seed?: number } | null = null;
-  private tierAsk: Tier | null = null; // set while the confirm page asks about switching to this tier
-  private tierDeclined: Tier | null = null; // tier the player already said "not now" to this visit
+  private tierAsk: string | null = null; // set while the confirm page asks about switching to these holes (their holesLabel)
+  private tierDeclined: string | null = null; // holes the player already said "not now" to this visit
   private summary: NineSummary | null = null;
   private note = '';
   private noteTimer = 0;
@@ -84,7 +85,8 @@ export class Menu {
     this.soundBtn = btn('setSound', '', () => this.change({ sound: !this.host.settings().sound }));
     this.hapticsBtn = btn('setHaptics', '', () => this.change({ haptics: !this.host.settings().haptics }));
     const tierBtn = (id: ControlId, tier: Tier): [Tier, HTMLButtonElement] => [tier, btn(id, '', () => this.change({ tier }))];
-    for (const b of [this.handBtn, this.soundBtn, this.hapticsBtn]) b.classList.add('ohg-tile');
+    this.woodsBtn = btn('setWoods', '', () => this.change({ woods: !this.host.settings().woods }));
+    for (const b of [this.handBtn, this.soundBtn, this.hapticsBtn, this.woodsBtn]) b.classList.add('ohg-tile');
     this.tierBtns = [tierBtn('setTierEasy', 'easy'), tierBtn('setTierMedium', 'medium'), tierBtn('setTierHard', 'hard'), tierBtn('setTierPro', 'pro'), tierBtn('setTierProPlus', 'proplus')];
     for (const [, b] of this.tierBtns) b.classList.add('ohg-tile', 'ohg-tier');
 
@@ -112,7 +114,7 @@ export class Menu {
 
     this.pages.set('main', [sc, se, nr, sd, this.closeBtn]);
     this.pages.set('card', [this.list, this.cardShareBtn, this.closeBtn]);
-    this.pages.set('settings', [...this.tierBtns.map(([, b]) => b), this.handBtn, this.soundBtn, this.hapticsBtn, this.closeBtn]);
+    this.pages.set('settings', [...this.tierBtns.map(([, b]) => b), this.handBtn, this.soundBtn, this.hapticsBtn, this.woodsBtn, this.closeBtn]);
     this.pages.set('seed', [this.input, go, en, da, sh, this.closeBtn]);
     this.pages.set('confirm', [no, yes]);
     this.pages.set('summary', [this.closeBtn]);
@@ -164,14 +166,15 @@ export class Menu {
 
   /** When the chosen difficulty differs from the round in play, offers a new round on it. */
   private askTier(): boolean {
-    const tier = this.host.settings().tier;
+    const s = this.host.settings();
     const c = this.host.course();
-    if (this.page === 'confirm' || this.page === 'summary' || tier === c.tier || tier === this.tierDeclined) return false;
+    const want = holesLabel(s.tier, s.woods);
+    if (this.page === 'confirm' || this.page === 'summary' || (s.tier === c.tier && s.woods === c.woods) || want === this.tierDeclined) return false;
     if (!roundInProgress({ strokes: c.strokes, holeIndex: c.holeIndex, played: this.host.card().played })) {
       this.start(c.mode, c.mode === 'seeded' ? c.seed : undefined); // nothing to lose: switch quietly
       return true;
     }
-    this.tierAsk = tier;
+    this.tierAsk = want;
     this.pending = { mode: c.mode, seed: c.mode === 'seeded' ? c.seed : undefined };
     this.go('confirm');
     return true;
@@ -197,7 +200,7 @@ export class Menu {
     let body = '';
     let close = 'Back';
     if (page === 'main') {
-      aside = courseLabel(h.mode, h.tier);
+      aside = courseLabel(h.mode, h.tier, h.woods);
       close = 'Close';
     } else if (page === 'card') {
       const card = this.host.card();
@@ -206,15 +209,15 @@ export class Menu {
       this.fillList(card);
     } else if (page === 'settings') {
       title = 'Settings';
-      body = tierNote(this.host.settings().tier, h.tier);
+      body = tierNote(this.host.settings().tier, h.tier, this.host.settings().woods, h.woods);
       this.syncSettings();
     } else if (page === 'seed') {
       title = 'Course seed';
       aside = modeLabel(h.mode);
       this.input.value = String(h.seed);
     } else if (page === 'confirm') {
-      title = this.tierAsk ? `Play ${tierLabel(this.tierAsk)} holes?` : 'Start a new round?';
-      body = this.tierAsk ? `Start a new round on ${tierLabel(this.tierAsk)}.
+      title = this.tierAsk ? `Play ${this.tierAsk} holes?` : 'Start a new round?';
+      body = this.tierAsk ? `Start a new round on ${this.tierAsk}.
 Your current round will be lost.` : 'Your current round will be lost.';
     } else if (this.summary) {
       title = 'Nine holes done';
@@ -267,7 +270,9 @@ Your current round will be lost.` : 'Your current round will be lost.';
     set(this.soundBtn, 'Sound', s.sound, s.sound ? 'On' : 'Off');
     set(this.hapticsBtn, 'Haptics', s.haptics, s.haptics ? 'On' : 'Off');
     for (const [tier, b] of this.tierBtns) set(b, 'Holes', s.tier === tier, tierLabel(tier));
-    if (this.page === 'settings') setText(this.body, tierNote(s.tier, this.host.course().tier));
+    set(this.woodsBtn, 'Trees', s.woods, s.woods ? 'Heavy' : 'Normal');
+    const c = this.host.course();
+    if (this.page === 'settings') setText(this.body, tierNote(s.tier, c.tier, s.woods, c.woods));
   }
 
   // ---------------------------------------------------------------- modes
@@ -299,7 +304,7 @@ Your current round will be lost.` : 'Your current round will be lost.';
   /** Shares a link to this course; with a hole number the link opens on that hole. */
   private async share(hole?: number): Promise<void> {
     const c = this.host.course();
-    const url = buildSeedLink(location.href, c.seed, { tier: c.tier, hole });
+    const url = buildSeedLink(location.href, c.seed, { tier: c.tier, hole, woods: c.woods });
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     const r = await shareLink(
       {

@@ -67,4 +67,12 @@ describe('difficulty tier labels', () => {
     expect(courseLabel('endless', 'pro')).toBe('Endless, Pro');
     expect(courseLabel('daily', 'proplus')).toBe('Daily, Pro+');
   });
+
+  it('names tree-heavy holes as woods, on any tier', () => {
+    expect(courseLabel('endless', 'easy', true)).toBe('Endless, Easy woods');
+    expect(courseLabel('seeded', 'pro', true)).toBe('Seeded, Pro woods');
+    expect(tierNote('easy', 'easy', true, true)).toBe('');
+    expect(tierNote('easy', 'easy', true, false)).toContain('Easy woods holes start with your next round');
+    expect(tierNote('hard', 'hard', false, true)).toContain('Hard holes start with your next round');
+  });
 });

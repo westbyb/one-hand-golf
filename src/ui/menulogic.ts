@@ -41,14 +41,20 @@ export function tierLabel(tier: Tier): string {
   return tier === 'proplus' ? 'Pro+' : tier === 'pro' ? 'Pro' : tier === 'hard' ? 'Hard' : tier === 'medium' ? 'Medium' : 'Easy';
 }
 
-/** Menu title for a course: the mode, plus the tier when it is not easy. */
-export function courseLabel(mode: Mode, tier: Tier): string {
-  return tier === 'easy' ? modeLabel(mode) : `${modeLabel(mode)}, ${tierLabel(tier)}`;
+/** Name of a set of holes: the tier, plus "woods" when they are the tree-heavy ones (the Trees setting). */
+export function holesLabel(tier: Tier, woods = false): string {
+  return woods ? `${tierLabel(tier)} woods` : tierLabel(tier);
 }
 
-/** Settings page note when the chosen tier differs from the round being played. */
-export function tierNote(chosen: Tier, playing: Tier): string {
-  return chosen === playing ? '' : `${tierLabel(chosen)} holes start with your next round.\nTap New round to play them now.`;
+/** Menu title for a course: the mode, plus its holes when they are not plain easy. */
+export function courseLabel(mode: Mode, tier: Tier, woods = false): string {
+  return tier === 'easy' && !woods ? modeLabel(mode) : `${modeLabel(mode)}, ${holesLabel(tier, woods)}`;
+}
+
+/** Settings page note when the chosen holes (tier, trees) differ from the round being played. */
+export function tierNote(chosen: Tier, playing: Tier, chosenWoods = false, playingWoods = false): string {
+  if (chosen === playing && chosenWoods === playingWoods) return '';
+  return `${holesLabel(chosen, chosenWoods)} holes start with your next round.\nTap New round to play them now.`;
 }
 
 /** Text lines of the nine-hole summary card (DESIGN 7). */

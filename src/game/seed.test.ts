@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { buildSeedLink, dailySeed, dateKey, parseHoleParam, parseSeedParam, parseTierParam, resolveSeed, seedFromText } from './seed';
+import { buildSeedLink, dailySeed, dateKey, parseHoleParam, parseSeedParam, parseTierParam, parseWoodsParam, resolveSeed, seedFromText } from './seed';
 
 describe('seed helpers', () => {
   it('parses ?seed= numbers and text', () => {
@@ -47,5 +47,14 @@ describe('shared course links', () => {
     expect(parseHoleParam('?seed=1')).toBe(0);
     expect(parseHoleParam('?hole=0')).toBe(0);
     expect(parseHoleParam('?hole=x')).toBe(0);
+  });
+  it('carries tree-heavy holes as woods=1 and drops it when they are off', () => {
+    const url = buildSeedLink('https://x.test/golf/', 42, { tier: 'easy', woods: true });
+    expect(parseWoodsParam(url)).toBe(true);
+    expect(parseTierParam(url)).toBe('easy');
+    const plain = buildSeedLink(url, 42, { tier: 'easy' });
+    expect(plain).not.toContain('woods');
+    expect(parseWoodsParam(plain)).toBe(false);
+    expect(parseWoodsParam('?seed=1&woods=yes')).toBe(false);
   });
 });

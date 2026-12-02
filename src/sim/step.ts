@@ -24,9 +24,10 @@ import {
   SLOPE_GAIN,
   TERRAIN_SLOPE_GAIN,
   STEEPNESS_LOSS,
-  TREE_DROP_VZ,
-  TREE_SPEED_KEEP,
+  TREE_BRANCH_KEEP_PER_YD,
+  TREE_TRUNK_BOUNCE,
   TREE_TRUNK_FRAC,
+  TREE_TRUNK_GLANCE_KEEP,
   TREE_TRUNK_KEEP,
 } from './tuning';
 
@@ -119,37 +120,87 @@ function landingBounce(b: BallState, hole: Hole, events: BallEvent[]): void {
   spinAtContact(b, surf);
 }
 
-function treeHitInFlight(b: BallState, hole: Hole, launching: boolean, events: BallEvent[]): void {
+/**
+ * A flying ball that met a trunk (a circle of radius tr about c) on its way from prev this step:
+ * it is put back at the bark and bounces off, weakly straight back and more freely along the
+ * face. A ball that started against the trunk plays away from it untouched.
+ */
+function trunkBounce(b: BallState, prev: Vec2, c: Vec2, tr: number): boolean {
+  const px = prev.x - c.x;
+  const py = prev.y - c.y;
+  const gap = px * px + py * py - tr * tr;
+  if (gap <= 0) return false;
+  const dx = b.pos.x - prev.x;
+  const dy = b.pos.y - prev.y;
+  const a = dx * dx + dy * dy;
+  const toward = px * dx + py * dy;
+  if (a < 1e-12 || toward >= 0) return false;
+  const disc = toward * toward - a * gap;
+  if (disc < 0) return false;
+  const s = (-toward - Math.sqrt(disc)) / a; // fraction of the step until the bark
+  if (s > 1) return false;
+  const nx = (px + dx * s) / tr;
+  const ny = (py + dy * s) / tr;
+  const vn = b.vel.x * nx + b.vel.y * ny; // speed into the trunk, negative
+  b.vel.x = (b.vel.x - vn * nx) * TREE_TRUNK_GLANCE_KEEP - vn * TREE_TRUNK_BOUNCE * nx;
+  b.vel.y = (b.vel.y - vn * ny) * TREE_TRUNK_GLANCE_KEEP - vn * TREE_TRUNK_BOUNCE * ny;
+  b.vz *= TREE_TRUNK_GLANCE_KEEP;
+  b.pos.x = c.x + nx * tr;
+  b.pos.y = c.y + ny * tr;
+  return true;
+}
+
+/**
+ * Trees in flight (DESIGN 5.4). A canopy is an egg of leaves from the tree's base height to its
+ * top, as wide as its radius: every yard the ball flies through one takes a share of its speed,
+ * spin and shape, so a clipped edge costs little and the middle most of the shot. Under the
+ * canopy the air is clear but for the trunk, which the ball bounces off. Over it the ball is free.
+ * Each tree reports one hitTree per visit.
+ */
+function treesInFlight(b: BallState, hole: Hole, prev: Vec2, dt: number, events: BallEvent[]): void {
   const trees = hole.trees;
   const cur = b.inTree ?? -1;
   if (cur >= 0) {
     const t = trees[cur];
     if (!t || Math.hypot(b.pos.x - t.pos.x, b.pos.y - t.pos.y) >= t.radius || b.z >= t.height) b.inTree = -1;
   }
-  // `launching`: trees around the lie do not block the first step out.
+  let slowed = false;
   for (let i = 0; i < trees.length; i++) {
     const t = trees[i];
     if (b.z >= t.height) continue;
-    if (Math.hypot(b.pos.x - t.pos.x, b.pos.y - t.pos.y) >= t.radius) continue;
-    if (b.inTree === i) return;
-    if (launching) {
-      b.inTree = i;
-      return;
+    const dx = b.pos.x - t.pos.x;
+    const dy = b.pos.y - t.pos.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= t.radius * t.radius) continue;
+    const base = t.base ?? 0;
+    const half = (t.height - base) / 2;
+    const mid = base + half;
+    let hit = b.z < mid && trunkBounce(b, prev, t.pos, t.radius * TREE_TRUNK_FRAC);
+    if (!hit && !slowed && half > 0) {
+      const u = (b.z - mid) / half;
+      if (d2 / (t.radius * t.radius) + u * u < 1) {
+        const speed = Math.sqrt(b.vel.x * b.vel.x + b.vel.y * b.vel.y + b.vz * b.vz);
+        const keep = Math.pow(TREE_BRANCH_KEEP_PER_YD, speed * dt);
+        b.vel.x *= keep;
+        b.vel.y *= keep;
+        b.vz *= keep;
+        b.spin *= keep;
+        if (b.shape) b.shape *= keep;
+        hit = slowed = true;
+      }
     }
-    b.vel.x *= TREE_SPEED_KEEP;
-    b.vel.y *= TREE_SPEED_KEEP;
-    b.vz = -TREE_DROP_VZ;
-    b.inTree = i;
-    events.push({ type: 'hitTree', pos: copy(b.pos), tree: i });
-    return;
+    if (hit && b.inTree !== i) {
+      b.inTree = i;
+      events.push({ type: 'hitTree', pos: copy(b.pos), tree: i });
+    }
   }
 }
 
 function stepAirborne(b: BallState, hole: Hole, dt: number, events: BallEvent[]): void {
-  const launching = (b.age ?? 0) === 0;
+  const prev = copy(b.pos);
   spinInFlight(b, dt);
   const grounded = stepFlight(b, windVector(hole), dt, hole.terrain);
-  treeHitInFlight(b, hole, launching, events);
+  treesInFlight(b, hole, prev, dt, events);
   if (grounded) landingBounce(b, hole, events);
 }
 

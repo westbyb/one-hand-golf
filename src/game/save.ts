@@ -18,9 +18,10 @@ export interface Settings {
   sound: boolean;
   haptics: boolean;
   tier: Tier; // hole difficulty for new rounds
+  woods: boolean; // tree-heavy holes for new rounds (the Trees tile)
 }
 
-export const DEFAULT_SETTINGS: Settings = { leftHanded: false, sound: true, haptics: true, tier: 'easy' };
+export const DEFAULT_SETTINGS: Settings = { leftHanded: false, sound: true, haptics: true, tier: 'easy', woods: false };
 
 interface Envelope {
   v: number;
@@ -100,6 +101,7 @@ function validSnapshot(d: unknown): d is RoundSnapshot {
     isVec(d.shotFrom) && isNum(d.shotLie) &&
     (d.penalty === null || d.penalty === 'water' || d.penalty === 'outOfBounds') &&
     (d.tier === undefined || TIERS.includes(d.tier)) &&
+    (d.woods === undefined || typeof d.woods === 'boolean') &&
     (d.result === null || (isObj(d.result) && isNum(d.result.strokes) && isNum(d.result.score) && typeof d.result.pickedUp === 'boolean'))
   );
 }

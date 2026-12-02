@@ -88,38 +88,76 @@ describe('out of bounds', () => {
 
 describe('trees', () => {
   const tee = { x: 60, y: 460 };
+  const shot = (hole: Hole, club: string, from = tee) => takeShot(hole, from, AIM_UP, getClub(club), FULL, Surface.Fairway, createRng(1));
+  const free = (club: string) => dist(shot(treeHole({ pos: { x: 5, y: 5 } }), club).ball.pos, tee);
 
-  it('a ball below the canopy loses its speed and drops', () => {
-    const hole = treeHole({ pos: { x: 60, y: 360 }, radius: 6, height: 40 }); // 100 yd up the line
-    const r = takeShot(hole, tee, AIM_UP, getClub('9i'), FULL, Surface.Fairway, createRng(1));
+  it('a ball through the middle of a canopy loses most of its speed and comes down short', () => {
+    const hole = treeHole({ pos: { x: 60, y: 360 }, radius: 6, height: 40, base: 5 }); // 100 yd up the line
+    const r = shot(hole, '9i');
     const hit = find(r.events, 'hitTree')!;
     expect(hit).toBeDefined();
     expect(hit.tree).toBe(0);
     expect(dist(hit.pos, hole.trees[0].pos)).toBeLessThan(6);
     expect(r.events.filter((e) => e.type === 'hitTree')).toHaveLength(1);
-    expect(dist(r.ball.pos, tee)).toBeLessThan(120); // the 9i would have gone 140
+    expect(dist(r.ball.pos, tee)).toBeLessThan(118); // the 9i would have carried 136
     expect(r.events[0]).toBe(hit); // before landing
     expect(r.ball.phase).toBe('rest');
   });
 
+  it('a clipped edge takes less speed than the middle, and both cost distance', () => {
+    const through = (x: number) => dist(shot(treeHole({ pos: { x, y: 360 }, radius: 6, height: 40, base: 5 }), '9i').ball.pos, tee);
+    const middle = through(61.5);
+    const edge = through(64.5); // a yard and a half inside the canopy's rim
+    expect(edge).toBeGreaterThan(middle + 10);
+    expect(edge).toBeLessThan(free('9i') - 1);
+  });
+
   it('a ball above the canopy flies over', () => {
     const hole = treeHole({ pos: { x: 60, y: 360 }, radius: 6, height: 2 });
-    const r = takeShot(hole, tee, AIM_UP, getClub('9i'), FULL, Surface.Fairway, createRng(1));
+    const r = shot(hole, '9i');
     expect(find(r.events, 'hitTree')).toBeUndefined();
     expect(dist(r.carryPos!, tee)).toBeGreaterThan(130);
   });
 
   it('a ball that misses the tree sideways is not touched', () => {
     const hole = treeHole({ pos: { x: 75, y: 360 }, radius: 6, height: 40 });
-    const r = takeShot(hole, tee, AIM_UP, getClub('9i'), FULL, Surface.Fairway, createRng(1));
+    const r = shot(hole, '9i');
     expect(find(r.events, 'hitTree')).toBeUndefined();
   });
 
-  it('a ball lying inside a canopy can still hit out of it', () => {
-    const hole = treeHole({ pos: { x: 60, y: 460 }, radius: 6, height: 40 });
-    const r = takeShot(hole, { x: 62, y: 460 }, AIM_UP, getClub('9i'), FULL, Surface.Fairway, createRng(1));
+  it('a low ball flies under the branches untouched', () => {
+    const hole = treeHole({ pos: { x: 63, y: 440 }, radius: 6, height: 40, base: 12 }); // 20 yd out, trunk 3 yd off the line
+    const r = shot(hole, 'driver');
     expect(find(r.events, 'hitTree')).toBeUndefined();
-    expect(dist(r.carryPos!, { x: 62, y: 460 })).toBeGreaterThan(125);
+    expect(dist(r.ball.pos, tee)).toBeCloseTo(free('driver'), 6);
+  });
+
+  it('the same low ball one tree lower catches the branches', () => {
+    const hole = treeHole({ pos: { x: 63, y: 440 }, radius: 6, height: 40, base: 3 });
+    const r = shot(hole, 'driver');
+    expect(find(r.events, 'hitTree')).toBeDefined();
+    expect(dist(r.ball.pos, tee)).toBeLessThan(free('driver') - 20);
+  });
+
+  it('a trunk under the canopy knocks a flying ball back', () => {
+    const hole = treeHole({ pos: { x: 60, y: 440 }, radius: 6, height: 40, base: 12 });
+    const r = shot(hole, 'driver');
+    const hits = r.events.filter((e) => e.type === 'hitTree');
+    expect(hits).toHaveLength(1);
+    expect(r.events[0]).toBe(hits[0]);
+    expect(r.ball.pos.y).toBeGreaterThan(440); // came back toward the tee
+    expect(r.ball.phase).toBe('rest');
+  });
+
+  it('a ball lying under a canopy can punch out below it but not lob up through it', () => {
+    const hole = treeHole({ pos: { x: 60, y: 460 }, radius: 6, height: 20, base: 4 });
+    const from = { x: 61.5, y: 463 }; // 3 yd short of the trunk and beside it
+    const low = shot(hole, '4i', from);
+    expect(find(low.events, 'hitTree')).toBeUndefined();
+    expect(dist(low.carryPos!, from)).toBeGreaterThan(180);
+    const high = shot(hole, 'lw', from);
+    expect(find(high.events, 'hitTree')).toBeDefined();
+    expect(dist(high.ball.pos, from)).toBeLessThan(dist(shot(treeHole({ pos: { x: 5, y: 5 } }), 'lw', from).ball.pos, from) - 15);
   });
 
   it('a ball rolling into a trunk loses its speed', () => {

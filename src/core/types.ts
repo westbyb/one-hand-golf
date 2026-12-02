@@ -23,6 +23,7 @@ export interface TreeObstacle {
   pos: Vec2; // yards, trunk position
   radius: number; // yards, canopy radius
   height: number; // yards, top of canopy above ground
+  base?: number; // yards, bottom of the canopy above ground: below it only the trunk stands in the way. Absent = 0 (leaves to the ground)
 }
 
 export interface GreenBump {
@@ -148,7 +149,7 @@ export interface BallState {
   shape?: number; // -1..1, sideways push still active in flight
   bounces?: number; // ground impacts so far (0 = still on first flight)
   rollFactor?: number; // multiplier on horizontal speed kept at landing
-  inTree?: number; // index into Hole.trees of the tree the ball is inside (no repeat hit), -1 none
+  inTree?: number; // index into Hole.trees of the tree the ball is in or under (its hit is reported once), -1 none
   fringePutt?: boolean; // a putt that has not reached the green yet: fairway (the fringe) rolls like green
   addedSpin?: Vec2; // spin swiped on after the strike (sim/spin.ts), each -1..1: x side (+ right of travel), y top (+) or back (-)
 }
@@ -184,7 +185,8 @@ export interface Rng {
  * proplus (Pro+) keeps the pro swing on calm holes whose test is course management.
  */
 export type Tier = 'easy' | 'medium' | 'hard' | 'pro' | 'proplus';
-export type GenerateHole = (courseSeed: number, index: number, tier?: Tier) => Hole;
+/** `woods`: the tree-heavy version of the same hole (the Trees setting), off when absent. */
+export type GenerateHole = (courseSeed: number, index: number, tier?: Tier, woods?: boolean) => Hole;
 export type SurfaceAt = (hole: Hole, p: Vec2) => Surface;
 /** Ground slope on the green at p; yards of fall per yard, pointing downhill. */
 export type GreenSlopeAt = (hole: Hole, p: Vec2) => Vec2;

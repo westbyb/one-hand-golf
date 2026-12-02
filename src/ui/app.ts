@@ -2,7 +2,7 @@
 // requestAnimationFrame render with interpolation (DESIGN 10.4), behind the one-thumb HUD.
 import { Surface, type BallEvent, type BallState, type Club, type SwingResult, type Vec2 } from '../core/types';
 import {
-  Round, carryOverGround, clearRound, dailySeed, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseHoleParam, parseSeedParam, parseTierParam, saveRound, saveSettings,
+  Round, carryOverGround, clearRound, dailySeed, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseHoleParam, parseSeedParam, parseTierParam, parseWoodsParam, saveRound, saveSettings,
   type KeyValueStorage, type Mode, type Settings, type ShotOutcome,
 } from '../game';
 import { AimControl, wrapAngle } from '../input/aim';
@@ -125,7 +125,7 @@ export class Game {
       settings: () => this.settings,
       setSettings: (s) => this.applySettings(s),
       card: () => this.round.card,
-      course: () => ({ seed: this.round.seed, mode: this.round.mode, strokes: this.round.strokes, holeIndex: this.round.holeIndex, tier: this.round.tier }),
+      course: () => ({ seed: this.round.seed, mode: this.round.mode, strokes: this.round.strokes, holeIndex: this.round.holeIndex, tier: this.round.tier, woods: this.round.woods }),
       startCourse: (mode, seed) => this.startCourse(mode, seed),
       dismissSummary: () => {
         this.menuOpen = false; // the summary sheet set it; leaving it on would freeze the next hole
@@ -166,17 +166,20 @@ export class Game {
     if (saved && (urlSeed === null || saved.seed === urlSeed)) return saved;
     if (urlSeed !== null) {
       // A shared link may carry the tier and hole it was shared from.
-      const tier = parseTierParam(location.search) ?? this.settings.tier;
-      return Round.start({ mode: 'seeded', seed: urlSeed, card: newCard(saved?.card.bests), tier, holeIndex: parseHoleParam(location.search) });
+      const linkTier = parseTierParam(location.search);
+      const tier = linkTier ?? this.settings.tier;
+      // A link with a tier says exactly which holes it means; a bare seed plays the player's own settings.
+      const woods = parseWoodsParam(location.search) || (linkTier === null && this.settings.woods);
+      return Round.start({ mode: 'seeded', seed: urlSeed, card: newCard(saved?.card.bests), tier, woods, holeIndex: parseHoleParam(location.search) });
     }
-    return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests), tier: this.settings.tier });
+    return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests), tier: this.settings.tier, woods: this.settings.woods });
   }
 
   /** Endless (fresh seed), daily (today's seed) or a given seed; the URL follows the course. */
   private startCourse(mode: Mode, seed?: number): void {
     clearRound(this.storage);
     const s = mode === 'daily' ? dailySeed(dateKey(new Date())) : mode === 'seeded' ? (seed ?? freshSeed()) : freshSeed();
-    this.round = Round.start({ mode, seed: s, card: newCard(this.round.card.bests), tier: this.settings.tier });
+    this.round = Round.start({ mode, seed: s, card: newCard(this.round.card.bests), tier: this.settings.tier, woods: this.settings.woods });
     const url = new URL(location.href);
     if (mode === 'seeded') url.searchParams.set(SEED_PARAM, String(s));
     else url.searchParams.delete(SEED_PARAM);
