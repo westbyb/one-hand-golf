@@ -11,6 +11,9 @@ describe('save and load', () => {
     expect(loadSettings(st)).toEqual(DEFAULT_SETTINGS);
     saveSettings(st, { leftHanded: true, sound: false, haptics: true, tier: 'pro', woods: true });
     expect(loadSettings(st)).toEqual({ leftHanded: true, sound: false, haptics: true, tier: 'pro', woods: true });
+    st.setItem(SAVE_KEY_SETTINGS, JSON.stringify({ v: SAVE_VERSION, data: { tier: 'proplus' } }));
+    expect(loadSettings(st).tier).toBe('pro'); // Pro+ was merged into Pro
+    expect(DEFAULT_SETTINGS.tier).toBe('pro');
     st.setItem(SAVE_KEY_SETTINGS, JSON.stringify({ v: SAVE_VERSION, data: { leftHanded: 'yes', sound: false, tier: 'brutal' } }));
     expect(loadSettings(st)).toEqual({ ...DEFAULT_SETTINGS, sound: false });
   });

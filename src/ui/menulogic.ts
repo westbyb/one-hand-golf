@@ -38,7 +38,17 @@ export function modeLabel(mode: Mode): string {
 }
 
 export function tierLabel(tier: Tier): string {
-  return tier === 'proplus' ? 'Pro+' : tier === 'pro' ? 'Pro' : tier === 'hard' ? 'Hard' : tier === 'medium' ? 'Medium' : 'Easy';
+  return tier === 'pro' ? 'Pro' : tier === 'hard' ? 'Hard' : tier === 'medium' ? 'Medium' : 'Easy';
+}
+
+/** One-line explanation of each difficulty, shown on the settings page under the chosen tier. */
+export function tierBlurb(tier: Tier): string {
+  switch (tier) {
+    case 'easy': return 'Easy: short, wide, forgiving holes with light wind and few hazards.';
+    case 'medium': return 'Medium: longer holes, narrower fairways, more wind, sand and water.';
+    case 'hard': return 'Hard: long, tight holes with strong wind, lots of hazards and tricky greens.';
+    case 'pro': return 'Pro: hard lengths, sand-guarded targets and trees. Tighter swings, no putt line.';
+  }
 }
 
 /** Name of a set of holes: the tier, plus "woods" when they are the tree-heavy ones (the Trees setting). */
@@ -91,4 +101,11 @@ export async function shareLink(env: ShareEnv, title: string, url: string): Prom
     }
   }
   return 'failed';
+}
+
+/** Settings page text: what the chosen difficulty means, then the next-round note when it differs. */
+export function settingsText(chosen: Tier, playing: Tier, chosenWoods = false, playingWoods = false): string {
+  const note = tierNote(chosen, playing, chosenWoods, playingWoods);
+  return note ? `${tierBlurb(chosen)}
+${note}` : tierBlurb(chosen);
 }

@@ -266,7 +266,7 @@ better. This is the guard that keeps "infinite" from meaning "sometimes broken".
 A difficulty value rises from 0 to 1 over the first 18 holes, then wobbles between 0.6 and 1.
 It narrows fairways, adds hazards, strengthens wind and steepens greens. Hole 1 is always gentle.
 
-On top of that curve the player picks a tier in Settings (Easy, Medium, Hard, Pro, Pro+), kept with the round
+On top of that curve the player picks a tier in Settings (Easy, Medium, Hard, Pro; each has a one-line explanation on the settings page; Pro is the default), kept with the round
 and applied from the next round. Easy is the curve above, unchanged. Medium and Hard lift the
 curve's floor (Hard starts at full difficulty on hole 1) and borrow from championship set-ups:
 longer tees (Hard: par 3 150-240 y, par 4 370-480 y, par 5 520-610 y), narrower fairways and
@@ -276,14 +276,14 @@ green (Hell Bunker, Church Pews), water hugging one side of the hole (Sawgrass 1
 up to 1.5x the wind, and contoured greens (shelves, false fronts, crowns; more often and taller
 on Hard). The same fairness checks and bot playtest apply to every tier.
 
-Pro plays the Hard holes and makes the player more precise. Full swings (driver to wedges) read
+Pro makes the player more precise and plays course-management holes (below). Full swings (driver to wedges) read
 the drawn stroke with less forgiveness: the straight start window shrinks from 5 to 2 degrees and
 the no-curve window from 12 to 6, and a crooked stroke pushes the ball further offline (up to 4
 degrees, about 17 y at 250 y) and bends it more. Putting keeps its normal stroke but loses the
 predicted putt line: only the straight aim line shows, so the player reads the break alone.
 
-Pro+ keeps the Pro swing and putting but moves the test from the weather to course management.
-Its holes have Hard lengths and greens with only 0.6x the wind (calmer than Easy), and are set
+The Pro holes move the test from the weather to course management (the old Pro+ set-up, now merged
+into Pro; saved or linked "proplus" reads as Pro). They have Hard lengths and greens with only 0.6x the wind (calmer than Easy), and are set
 up to punish the wrong target: sand at every landing zone, often on both sides and biting into
 the fairway edge, a wide bunker straight across the front of most greens so the run-up is shut,
 front ponds on most watery par 3s and creeks close to greens, more pot bunkers, and rows of

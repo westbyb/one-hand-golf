@@ -514,10 +514,7 @@ export interface TierProfile {
   woods?: boolean;
 }
 
-/** Holes the pro tier plays: pro's extra difficulty is in the swing and on the green, not the course. */
-export const PRO_HOLE_TIER = 'hard' as const;
-
-export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard' | 'proplus', TierProfile>> = {
+export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard' | 'pro', TierProfile>> = {
   easy: {
     diffFloor: 0,
     parLengthYd: PAR_LENGTH_YD,
@@ -593,10 +590,10 @@ export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard' | 'proplu
     frontBunkerChance: 0,
     treeLineChance: 0,
   },
-  // Pro+ (with the pro swing): the test is where to put the ball, not the weather. Hard lengths
+  // Pro (with the pro swing): the test is where to put the ball, not the weather. Hard lengths
   // and greens, calm air, but sand pinching every landing zone, the front of the green guarded
   // and trees lining the fairways, so each shot needs a planned target and the right club.
-  proplus: {
+  pro: {
     diffFloor: 1,
     parLengthYd: { 3: [150, 240], 4: [370, 480], 5: [520, 610] },
     doglegChanceBonus: 0.2,

@@ -5,7 +5,7 @@ import type { Mode, NineSummary, ScoreCard, Settings } from '../game';
 import { buildSeedLink, seedFromText } from '../game';
 import { button, el, setText, show, type Placer } from './dom';
 import type { ControlId } from './layout';
-import { courseLabel, holesLabel, modeLabel, roundInProgress, scoreRows, shareLink, summaryLines, tierLabel, tierNote, totalLine } from './menulogic';
+import { courseLabel, holesLabel, modeLabel, roundInProgress, scoreRows, settingsText, shareLink, summaryLines, tierLabel, totalLine } from './menulogic';
 
 export interface MenuHost {
   settings(): Settings;
@@ -87,7 +87,7 @@ export class Menu {
     const tierBtn = (id: ControlId, tier: Tier): [Tier, HTMLButtonElement] => [tier, btn(id, '', () => this.change({ tier }))];
     this.woodsBtn = btn('setWoods', '', () => this.change({ woods: !this.host.settings().woods }));
     for (const b of [this.handBtn, this.soundBtn, this.hapticsBtn, this.woodsBtn]) b.classList.add('ohg-tile');
-    this.tierBtns = [tierBtn('setTierEasy', 'easy'), tierBtn('setTierMedium', 'medium'), tierBtn('setTierHard', 'hard'), tierBtn('setTierPro', 'pro'), tierBtn('setTierProPlus', 'proplus')];
+    this.tierBtns = [tierBtn('setTierEasy', 'easy'), tierBtn('setTierMedium', 'medium'), tierBtn('setTierHard', 'hard'), tierBtn('setTierPro', 'pro')];
     for (const [, b] of this.tierBtns) b.classList.add('ohg-tile', 'ohg-tier');
 
     this.input = placer.place(el('input', 'ohg-sheet-input', this.wrap), 'seedInput');
@@ -209,7 +209,7 @@ export class Menu {
       this.fillList(card);
     } else if (page === 'settings') {
       title = 'Settings';
-      body = tierNote(this.host.settings().tier, h.tier, this.host.settings().woods, h.woods);
+      body = settingsText(this.host.settings().tier, h.tier, this.host.settings().woods, h.woods);
       this.syncSettings();
     } else if (page === 'seed') {
       title = 'Course seed';
@@ -272,7 +272,7 @@ Your current round will be lost.` : 'Your current round will be lost.';
     for (const [tier, b] of this.tierBtns) set(b, 'Holes', s.tier === tier, tierLabel(tier));
     set(this.woodsBtn, 'Trees', s.woods, s.woods ? 'Heavy' : 'Normal');
     const c = this.host.course();
-    if (this.page === 'settings') setText(this.body, tierNote(s.tier, c.tier, s.woods, c.woods));
+    if (this.page === 'settings') setText(this.body, settingsText(s.tier, c.tier, s.woods, c.woods));
   }
 
   // ---------------------------------------------------------------- modes

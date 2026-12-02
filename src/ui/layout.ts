@@ -43,7 +43,7 @@ const GREEN_FROM_RIGHT = CLUB_ICON_FROM_RIGHT + GAP + BTN; // green view button'
 const CLUB_COLS = 5; // columns in the club picker grid (3 rows hold 14 clubs and Close)
 const SHEET_ROWS = 3; // buttons in the menu sheet
 const SHEET_TITLE = 48; // sheet title band, CSS px
-const SHEET_NOTE = 44; // settings sheet: room for a two-line note under the title, CSS px
+const SHEET_NOTE = 92; // settings sheet: room for the difficulty blurb and a two-line note under the title, CSS px
 const SHEET_BODY = 76; // short sheets (confirm, nine-hole summary): room for three lines of text, CSS px
 const INFO_H = 48; // info strip height, CSS px
 
@@ -98,11 +98,10 @@ export const LAYOUT = {
   // Tree-heavy holes for new rounds (settings page, beside the other switches).
   setWoods: colAt(3, 4, sheetRow(1)),
   // Hole difficulty tier for new rounds (settings page, top row).
-  setTierEasy: colAt(0, 5, sheetRow(0)),
-  setTierMedium: colAt(1, 5, sheetRow(0)),
-  setTierHard: colAt(2, 5, sheetRow(0)),
-  setTierPro: colAt(3, 5, sheetRow(0)),
-  setTierProPlus: colAt(4, 5, sheetRow(0)),
+  setTierEasy: colAt(0, 4, sheetRow(0)),
+  setTierMedium: colAt(1, 4, sheetRow(0)),
+  setTierHard: colAt(2, 4, sheetRow(0)),
+  setTierPro: colAt(3, 4, sheetRow(0)),
   seedInput: { left: L(0, G), top: sheetRow(0), width: L(2 / 3, (-2 * G - 2 * GAP) * 2 / 3 + GAP), height: L(0, BTN), interactive: true },
   seedGo: colAt(2, 3, sheetRow(0)),
   seedEndless: colAt(0, 3, sheetRow(1)),
