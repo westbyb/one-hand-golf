@@ -117,6 +117,28 @@ describe('rough cuts in the bake', () => {
   });
 });
 
+describe('rough cuts: ground that is painted over', () => {
+  it('is left plain rough well inside other surfaces, and worked out up to a cell from any rough', () => {
+    // Fairway everywhere but a strip of deep rough in columns 40..49.
+    const h = makeHole({ width: SIZE, height: SIZE, base: Surface.Fairway, paints: [{ rect: [40, 0, 50, SIZE], surface: Surface.Rough }] });
+    h.rough = { data: new Uint8Array(SIZE * SIZE).fill(120), unit: 0.25, firstCutYd: FIRST_YD, deepYd: DEEP_YD };
+    const out = new Uint8ClampedArray(N * N * 4);
+    expect(roughPixels(h, 99, 0, 0, SIZE, SIZE, N, N, 1, 0, out)).toBe(out);
+    const plain = hex(P.ROUGH);
+    const isPlain = (x: number, y: number): boolean => plain.every((v, k) => out[(y * PPY * N + x * PPY) * 4 + k] === v);
+    expect(isPlain(10, 40)).toBe(true);
+    expect(isPlain(70, 40)).toBe(true);
+    // The strip itself is deep rough, tufted, so no long run of it is one flat colour.
+    let flat = 0;
+    for (let x = 41; x < 49; x++) if (isPlain(x, 40)) flat++;
+    expect(flat).toBeLessThan(2);
+    const deep = meanRgb(out, 42, 10, 48, 70);
+    hex(P.ROUGH_DEEP).forEach((v, k) => expect(Math.abs(deep[k] - v)).toBeLessThan(12));
+    // The fairway cell touching the strip is worked out too (the fairway's smooth edge may not cover it).
+    expect(isPlain(39.5, 40)).toBe(false);
+  });
+});
+
 describe('NoiseLattice', () => {
   it('stays in -1..1 and gives the same value at the same world point from any rect', () => {
     const a = new NoiseLattice(7, 0, 0, 100, 60, 1.7, 1.2);

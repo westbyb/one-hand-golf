@@ -7,6 +7,7 @@ export const GREEN_BAKE_PX_PER_YD = 32; // sharper green bake for putting (drops
 export const GREEN_BAKE_MAX_PX = 2048; // largest green bake side
 export const GREEN_BAKE_MARGIN_YD = 6; // green bake reaches this far past the green
 export const NOISE_COARSE_YD = 7; // cell size of the slow mottling noise
+export const ROUGH_BAKE_MAX_PX_PER_YD = 8; // the cuts of rough are drawn no finer than this and scaled up (the sharp green bake would cost 16 times the work for tufts nobody can tell apart)
 export const GREEN_BAKE_MIN_ZOOM = 5; // CSS px per yard above which the green bake is drawn
 export const MAX_DPR = 2; // device pixel ratio cap
 

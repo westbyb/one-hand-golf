@@ -206,6 +206,7 @@ the daily course change with it).
 | `ROUGH_FIRST_CUT` / `ROUGH_DEEP` / `ROUGH_DEEP_TIP` | render/palette.ts (Cuts of rough) | Colours of the first cut, deep rough and its straw tips (ordinary rough is `ROUGH`) | `#557d3e` / `#53673a` / `#8a8c5c` | "Deep rough looks like dirt": move ROUGH_DEEP toward ROUGH. "Can't tell the cuts apart": move them away from it |
 | `ROUGH_HEIGHTS` / `ROUGH_TUFT` | render/palette.ts (Cuts of rough) | How tall each cut stands for shading, and how tufty it is (first cut, rough, deep) | [0, 1, 2.6] / [0.1, 0.55, 1.2] | "Rough looks flat": raise the later numbers. "Rough looks noisy": lower ROUGH_TUFT |
 | `ROUGH_RELIEF` / `ROUGH_SHADOW` / `ROUGH_SHADOW_YD` | render/palette.ts (Cuts of rough) | Strength of the light and dark sides of tufts and cut edges, the darkness of the shadow taller grass throws, and its length | 0.11 / 0.2 / 1 | "Can't see where the deep rough starts": raise ROUGH_SHADOW or its length. "Edges look outlined": lower |
+| `ROUGH_BAKE_MAX_PX_PER_YD` | render/tuning.ts | Finest resolution the cuts of rough are drawn at (the sharp green bake scales them up) | 8 | "Rough looks soft when zoomed in on the green": raise (slower hole load) |
 | Colours | render/palette.ts:5-50 | Rough, fairway, green, sand, water colours and textures | DESIGN 8.1 | "Too dark": lighten the hex values |
 | HUD colours | ui/styles.css:2-10 | Panels, text, amber accent | | |
 | `MASTER_GAIN` | audio/tuning.ts:3 | Overall volume | 0.6 | "Too loud": lower |
