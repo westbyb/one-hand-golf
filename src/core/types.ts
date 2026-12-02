@@ -185,7 +185,8 @@ export interface Rng {
  * proplus (Pro+) keeps the pro swing on calm holes whose test is course management.
  */
 export type Tier = 'easy' | 'medium' | 'hard' | 'pro' | 'proplus';
-export type GenerateHole = (courseSeed: number, index: number, tier?: Tier) => Hole;
+/** `woods`: the tree-heavy version of the same hole (the Trees setting), off when absent. */
+export type GenerateHole = (courseSeed: number, index: number, tier?: Tier, woods?: boolean) => Hole;
 export type SurfaceAt = (hole: Hole, p: Vec2) => Surface;
 /** Ground slope on the green at p; yards of fall per yard, pointing downhill. */
 export type GreenSlopeAt = (hole: Hole, p: Vec2) => Vec2;
