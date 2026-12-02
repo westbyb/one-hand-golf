@@ -170,7 +170,7 @@ export const CUP_MIN_PX = 5; // minimum drawn cup radius, CSS px, before CUP_APP
 // but never under CUP_PUTT_MIN_PX, and the ball is always PUTT_BALL_CUP_FRAC of a cup at its zoom,
 // so the ball always looks like it fits the hole it is rolling at.
 export const CUP_PUTT_MIN_PX = 10; // putting view: minimum drawn cup radius, CSS px (true size takes over above it, near 111 px/yd)
-export const PUTT_BALL_CUP_FRAC = 0.44; // putting view: ball radius over cup radius at the same zoom (a real ball is 0.4 of a real cup; keep at or under CUP_BALL_MAX_FRAC)
+export const PUTT_BALL_CUP_FRAC = 0.3; // putting view: ball radius over cup radius at the same zoom (true size: a real ball is 0.4 of a real cup, but the drawn cup is the 1.5x capture hole, so 0.26; must stay at or under CUP_BALL_MAX_FRAC)
 export const PUTT_HOP_GROW_PER_YD = 4; // putting view from above: the ball swells by this fraction per yard off the green, so a hop off the lip shows (the player view shows it by position)
 export const CUP_WALL = 'rgb(66,62,44)'; // lit far wall of the hole (side away from the sun)
 export const CUP_DEEP = 'rgb(13,16,9)'; // shadowed interior
