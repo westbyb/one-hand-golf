@@ -1,6 +1,7 @@
 // Green contour features for medium and hard holes (tuning.ts "Green contours"): a two-tier shelf,
 // a raised corner plateau, a false front, a crowned turtleback, a swale or a spine, each made of
-// GreenTier circles. Works in the green's own frame: centre at the origin, +x away from the approach.
+// GreenTier arcs and ovals, which the green's warp (green.ts) then bends so none reads as a circle
+// or a ruled line. Works in the green's own frame: centre at the origin, +x away from the approach.
 import type { GreenTier, Rng, Vec2 } from '../core/types';
 import { fromAngle, scale } from '../core/vec';
 import { pointInPolygon } from './geom';

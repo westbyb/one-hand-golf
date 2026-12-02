@@ -173,8 +173,8 @@ export const CUP_SCORE_JITTER = 0.004;
 export const CUP_RADIUS_YD = 0.09;
 
 // ---- Green contours (green.ts; medium and hard tiers only) ----
-// One feature per contoured green, each built from tiers (GreenTier: a raised circle with a smooth
-// bank). Modelled on real greens: two-tier greens split front to back or side to side (Augusta 18,
+// One feature per contoured green, each built from tiers (GreenTier: a raised circle or oval with a
+// smooth bank, bent by the green's warp). Modelled on real greens: two-tier greens split front to back or side to side (Augusta 18,
 // Oakmont), a raised shelf in one corner (Augusta 6's table top, 16's back right shelf), a false
 // front that rolls short shots off the green (Augusta 9 and 14), a crowned turtleback that sheds
 // balls off every side (Pinehurst No. 2), a Biarritz swale through the middle (Yale 9, Chicago

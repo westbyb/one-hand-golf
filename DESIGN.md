@@ -201,12 +201,14 @@ never used there.
 4. **Fairway**: a ribbon around the centerline with slowly varying width (25-45 y), starting
    60-100 y off the tee. Par 3s have little or none.
 5. **Green**: a blobby rounded shape 22-38 y across with a fringe of fairway. Its surface is a
-   smooth height field (a tilted plane plus one or two gentle bumps), max slope about 4%. Medium
-   and hard greens often add one contour feature built from tiers (a raised circle joined by a
-   smooth bank up to 18%, steeper than any ball can rest on): a two-tier shelf, a raised corner
+   smooth height field (a tilted plane plus a few broad, stretched rolls that overlap and run off
+   the edges: one or two on easy holes, up to four on hard), max slope about 4%. Medium and hard
+   greens often add one contour feature built from tiers (a raised arc or oval joined by a soft
+   bank up to 18%, steeper than any ball can rest on): a two-tier shelf, a raised corner
    plateau, a false front, a crowned turtleback, a swale or a spine (Augusta, Pinehurst No. 2,
-   Biarritz greens; `gen/contours.ts`). Easy greens never get one. The cup sits at least 4 y from
-   the edge on a flatter spot, clear of every bank.
+   Biarritz greens; `gen/contours.ts`). Easy greens never get one. A warp of a few long waves bends
+   every roll and bank, so nothing on a green is a plain circle or a ruled line. The cup sits at
+   least 4 y from the edge on a flatter spot, clear of every bank.
 6. **Hazards**: bunkers beside landing zones and around the green; water (a pond beside the line,
    or sometimes a creek across it) on some holes; trees clustered in the rough and at dogleg
    corners. Tee box is a small rectangle.

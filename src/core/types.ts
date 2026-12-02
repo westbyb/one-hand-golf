@@ -52,9 +52,10 @@ export interface GreenWarp {
 
 /**
  * A shelf on the green: ground inside the circle (pos, radius) sits `height` yards above the ground
- * outside it, joined by a smooth bank `width` yards wide centred on the circle. A huge radius gives
- * a nearly straight tier line across the green, a small one a plateau or a crown; negative height a
- * hollow. Off the bank a tier is flat, so it only adds slope on its bank (gen/green.ts).
+ * outside it, joined by a smooth bank `width` yards wide centred on the circle. A large radius gives
+ * a gently bowed tier line across the green, a small one a plateau or a crown; negative height a
+ * hollow. Off the bank a tier is flat, so it only adds slope on its bank (gen/green.ts). The green's
+ * warp bends the circle, so on the ground it is never exactly round.
  */
 export interface GreenTier {
   pos: Vec2; // yards, circle centre

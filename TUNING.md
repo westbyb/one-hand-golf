@@ -70,7 +70,7 @@ Paths are relative to `src/`.
 | Knob | File:line | What it does | Now | Complaint: move it |
 |---|---|---|---|---|
 | `WIND_GAIN` | sim/tuning.ts:14 | Multiplier on every hole's wind effect | 1 | "Wind pushes the ball too much": lower (0.6). "Wind never matters": raise |
-| `WIND_MAX_MPH` | gen/tuning.ts:301 | Highest wind a hole can roll, [easy hole, hard hole] | [5, 15] | "Too windy": lower the second number. Changes which courses a seed makes |
+| `WIND_MAX_MPH` | gen/tuning.ts:385 | Highest wind a hole can roll, [easy hole, hard hole] | [5, 15] | "Too windy": lower the second number. Changes which courses a seed makes |
 | `WIND_FULL_HEIGHT` | sim/tuning.ts:15 | Height (yd) at which the ball feels full wind; low shots feel less | 14 | "Low punch shots get blown around": raise |
 
 ## Putting and the cup
@@ -106,7 +106,7 @@ Paths are relative to `src/`.
 | `BALL_MARK_ALPHA` / `BALL_MARK_MIN_PX` / `BALL_MARK_FULL_PX` | render/palette.ts:104, 111-112 | Strength of the printed line and dots on the ball; no markings at or under the first radius (CSS px), full from the second | 0.8 / 3 / 4.2 | "The line on the ball is too loud": lower the alpha (0.5). "I want a plain white ball": set it to 0 |
 | `BALL_SHADE` | render/palette.ts:97 | Colour of the shaded side of the ball (it is lit as a sphere) | rgb(168,175,165) | "Ball looks grey": lighten it. "Ball looks flat": darken it |
 | `PUTT_PATH_PX` / `PUTT_STOP_PX` | render/palette.ts:142, 147 | Width of the predicted roll line and radius of its stop marker, CSS px | 1.5 / 4 | "Putt line is hard to see": raise the width (2) |
-| Capture radius | gen/tuning.ts:153 `CUP_RADIUS_YD` | Cup capture radius in yards. The sim uses the larger of this and `REAL_CUP_RADIUS_YD * CUP_RADIUS_MUL` (sim/tuning.ts:69, now 0.0885), so this is the one that counts | 0.09 | "Putts lip out too much": raise (0.11). "Too easy": lower, and lower `CUP_RADIUS_MUL` too |
+| Capture radius | gen/tuning.ts:173 `CUP_RADIUS_YD` | Cup capture radius in yards. The sim uses the larger of this and `REAL_CUP_RADIUS_YD * CUP_RADIUS_MUL` (sim/tuning.ts:69, now 0.0885), so this is the one that counts | 0.09 | "Putts lip out too much": raise (0.11). "Too easy": lower, and lower `CUP_RADIUS_MUL` too |
 | `CUP_CAPTURE_SPEED` | sim/tuning.ts | Fastest ball (through the middle) that still drops, yd/s (1.5 is a putt that would run about 5.5 ft past) | 1.5 | "Firm putts that hit the cup don't drop": raise (1.8). "Anything near the hole goes in": lower (1.2) |
 | `CUP_EDGE_SPEED_FRAC` | sim/tuning.ts:71 | At the lip only this fraction of that speed drops | 0.55 | "Lip-outs feel unfair": raise |
 | `CUP_LIP_SPEED_LOSS` / `CUP_LIP_TURN_RAD` | sim/tuning.ts | A ball that crosses the cup too fast to drop catches the far lip: the share of its speed one only just too fast loses, and how far (radians) it turns toward the hole on a half-cup miss. Both fade quickly for firmer putts | 0.6 / 0.6 | "Hard putts sail over the hole as if it was not there": raise the loss (0.75). "Lip-outs kill the ball too much": lower it (0.4). "Lip-outs kick sideways too much": lower the turn (0.3) |
@@ -124,15 +124,18 @@ Paths are relative to `src/`.
 | `FAIRWAY_BASE_WIDTH_YD` | gen/tuning.ts:89 | Fairway width [easy, hard] | [41, 30] | "Fairways too narrow": raise the second. Fairness needs 22 y at landing zones |
 | `GREEN_DIAMETER_EASY_YD` / `_HARD_YD` | gen/tuning.ts:113-115 | Green size ranges | [31,38] / [22,30] | "Greens too small to hit": raise the hard range |
 | `GREEN_TILT_HARD_PCT` | gen/tuning.ts:131 | Green tilt on hard holes, % | [1.2, 2.6] | "Greens too steep": lower. `GREEN_MAX_SLOPE` (line 125, 4%) caps everything |
-| `WATER_CHANCE` | gen/tuning.ts:193 | Chance of water [easy, hard] | [0, 0.45] | "Too much water": lower the second |
-| `LZ_BUNKER_CHANCE` | gen/tuning.ts:157 | Bunkers at landing zones [easy, hard] | [0.2, 0.75] | "Too many bunkers": lower |
-| `TREE_CLUSTERS_HARD` | gen/tuning.ts:251 | Tree clusters per hard hole | [3, 6] | "Too many trees": lower |
+| `GREEN_ROLL_SLOPE_EASY` / `_HARD` | gen/tuning.ts:146-147 | How steep a green's rolls (its swells and hollows) get, as a share of the slope its tilt leaves. `GREEN_ROLLS_EASY` / `_HARD` (lines 135-136) set how many rolls | [0.15, 0.38] / [0.4, 0.72] | "Putts barely break": raise. "Greens too wild": lower |
+| `GREEN_WARP_STRAIN` | gen/tuning.ts:153 | How far each green's rolls and tier banks are bent out of round (per wave; three waves must sum under 1) | [0.16, 0.28] | "Green features look like circles or ruled lines": raise (0.3 at most). "Banks wander too much": lower |
+| `GREEN_BANK_WIDTH_YD` | gen/tuning.ts:186 | Width of a tier bank on medium and hard greens. Wider is gentler and leaves fewer greens room for a cup beside it (those lose the feature) | [3.4, 5.4] | "Tiers look like stripes": raise. "Tiers are too gentle to matter": lower |
+| `WATER_CHANCE` | gen/tuning.ts:277 | Chance of water [easy, hard] | [0, 0.45] | "Too much water": lower the second |
+| `LZ_BUNKER_CHANCE` | gen/tuning.ts:241 | Bunkers at landing zones [easy, hard] | [0.2, 0.75] | "Too many bunkers": lower |
+| `TREE_CLUSTERS_HARD` | gen/tuning.ts:335 | Tree clusters per hard hole | [3, 6] | "Too many trees": lower |
 | `CORRIDOR_PAD_YD` | gen/tuning.ts:53 | Out of bounds this far from the centreline | [60, 80] | "Too many out-of-bounds": raise |
-| `TERRAIN_CLIMB_EASY_YD` / `_HARD_YD` | gen/tuning.ts:500-502 | Height change of a hole's shape (climb, drop, valley, crest, terrace step) | [3,7] / [7,14] | "Courses feel flat": raise both. "Uphill holes too long": lower the hard range |
-| `TERRAIN_KIND_WEIGHTS` | gen/tuning.ts:491 | How often each hole shape is picked | rolling 1.5, up 2, down 2, valley 1.5, crest 1, terrace 1.5 | "Too many uphill holes": lower `uphill` |
-| `TERRAIN_MOUND_YD` | gen/tuning.ts:518 | Mounds in the rough [easy, hard] | [1.1, 2.4] | "Rough is too bumpy": lower |
-| `TERRAIN_PLATEAU_CHANCE` | gen/tuning.ts:532 | Chance of a raised green [easy, hard] | [0.25, 0.5] | "Too many shots roll back off the green's bank": lower |
-| `TERRAIN_PAD_MAX_GRADE` | gen/tuning.ts:544 | Steepest bank around raised greens and tees | 0.35 | "Banks too steep": lower (longer, gentler banks) |
+| `TERRAIN_CLIMB_EASY_YD` / `_HARD_YD` | gen/tuning.ts:594-596 | Height change of a hole's shape (climb, drop, valley, crest, terrace step) | [3,7] / [7,14] | "Courses feel flat": raise both. "Uphill holes too long": lower the hard range |
+| `TERRAIN_KIND_WEIGHTS` | gen/tuning.ts:585 | How often each hole shape is picked | rolling 1.5, up 2, down 2, valley 1.5, crest 1, terrace 1.5 | "Too many uphill holes": lower `uphill` |
+| `TERRAIN_MOUND_YD` | gen/tuning.ts:612 | Mounds in the rough [easy, hard] | [1.1, 2.4] | "Rough is too bumpy": lower |
+| `TERRAIN_PLATEAU_CHANCE` | gen/tuning.ts:626 | Chance of a raised green [easy, hard] | [0.25, 0.5] | "Too many shots roll back off the green's bank": lower |
+| `TERRAIN_PAD_MAX_GRADE` | gen/tuning.ts:638 | Steepest bank around raised greens and tees | 0.35 | "Banks too steep": lower (longer, gentler banks) |
 | `TERRAIN_SLOPE_GAIN` | sim/tuning.ts:69 | How hard hills pull a rolling ball off the green | 1 | "Hills barely matter": raise (1.5). "Ball runs away on every slope": lower |
 | `HILLSHADE_EXAGGERATION` | render/palette.ts:33 | How strongly hills are shaded from above | 2.4 | "Can't see the hills": raise. "Looks crumpled": lower |
 | `HILLSHADE_BROAD_EXAGGERATION` / `HILLSHADE_BROAD_YD` | render/palette.ts:34-35 | From above: how strongly the hole's broad shape (climb, valley, crest, step) is shaded, and how many yards it is smoothed over | 6 / 14 | "Can't tell an uphill hole from a flat one": raise the first (8). "Whole hole looks half lit, half dark": lower it (4) |
@@ -193,7 +196,8 @@ the daily course change with it).
 |---|---|---|---|---|
 | `THUMB_ZONE_TOP` | ui/layout.ts:8 | Where the thumb zone starts (all controls below) | 0.55 | "Controls too low/high": move a little; the layout test checks every control |
 | `BTN` / `G` | ui/layout.ts:35, 33 | Button size and side gutter, CSS px | 56 / 16 | Keep BTN at 48 or more (tested) |
-| Colours | render/palette.ts:5-49 | Rough, fairway, green, sand, water colours and textures | DESIGN 8.1 | "Too dark": lighten the hex values |
+| `GREEN_BUMP_SHADE_SLOPE` | render/palette.ts:47 | Green shading: the slope that gets half the full light or shade. `GREEN_BUMP_SHADE_MAX` (line 30, 0.17) is the full amount | 0.014 | "Can't see the rolls on the green": lower (0.008). "Hard line between a roll's light and dark sides": raise (0.02) |
+| Colours | render/palette.ts:5-50 | Rough, fairway, green, sand, water colours and textures | DESIGN 8.1 | "Too dark": lighten the hex values |
 | HUD colours | ui/styles.css:2-10 | Panels, text, amber accent | | |
 | `MASTER_GAIN` | audio/tuning.ts:3 | Overall volume | 0.6 | "Too loud": lower |
 | `HAPTIC_FULL_MS` / `HAPTIC_IMPACT_MS` / `HAPTIC_HOLED_MS` | audio/tuning.ts:22-24 | Vibration lengths (Android only; iOS Safari has none) | 12 / 22 / [40,60,90] ms | "Can't feel the full-backswing tick": raise the first |

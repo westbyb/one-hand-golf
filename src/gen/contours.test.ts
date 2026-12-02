@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { GreenTier, Hole, Tier } from '../core/types';
 import { len } from '../core/vec';
-import { fieldSlope, onTierBank, tierField } from './green';
+import { fieldSlope, onTierBank, reliefField, tierField } from './green';
 import { checkFairness, generateHole } from './index';
-import { CUP_BANK_CLEAR_YD, GREEN_MAX_SLOPE } from './tuning';
+import { CUP_BANK_CLEAR_YD, GREEN_MAX_SLOPE, GREEN_WARP_WAVES } from './tuning';
 
 const cache = new Map<Tier, Hole[]>();
 const holes = (tier: Tier): Hole[] => {
@@ -30,6 +30,59 @@ describe('green contours', () => {
     expect(len(at(10, 5))).toBe(0);
     expect(onTierBank({ tiers }, { x: 16, y: 4 })).toBe(true);
     expect(onTierBank({ tiers }, { x: 10, y: 4 })).toBe(false);
+  });
+
+  it('relief slope is the downhill gradient of relief height through the warp, stretched rolls and oval tiers', () => {
+    const green: Hole['green'] = {
+      tilt: { x: 0, y: 0 },
+      bumps: [
+        { pos: { x: 2, y: -1 }, radius: 7, height: 0.12, stretch: 1.7, axis: { x: Math.cos(0.6), y: Math.sin(0.6) } },
+        { pos: { x: -4, y: 3 }, radius: 6, height: -0.08 },
+      ],
+      tiers: [
+        { pos: { x: 5, y: 2 }, radius: 5, width: 4, height: 0.2, stretch: 1.5, axis: { x: Math.cos(2), y: Math.sin(2) } },
+        { pos: { x: -30, y: 0 }, radius: 28, width: 3.5, height: -0.15 },
+      ],
+      warp: {
+        origin: { x: 1, y: 1 },
+        waves: [
+          { dir: { x: 1, y: 0 }, shift: { x: 0.3, y: 1.1 }, k: 0.25, phase: 0.4 },
+          { dir: { x: Math.cos(2.2), y: Math.sin(2.2) }, shift: { x: -0.9, y: 0.2 }, k: 0.3, phase: 2 },
+        ],
+      },
+    };
+    const at = (x: number, y: number) => reliefField(green, x, y, { h: 0, x: 0, y: 0 });
+    const e = 1e-4;
+    let sloped = 0;
+    for (let x = -9; x <= 9; x += 1.5) {
+      for (let y = -9; y <= 9; y += 1.5) {
+        const s = at(x, y);
+        expect(s.x).toBeCloseTo(-(at(x + e, y).h - at(x - e, y).h) / (2 * e), 6);
+        expect(s.y).toBeCloseTo(-(at(x, y + e).h - at(x, y - e).h) / (2 * e), 6);
+        if (len(s) > 0.01) sloped++;
+      }
+    }
+    expect(sloped).toBeGreaterThan(50);
+    // The ball feels the same field: tilt plus relief.
+    expect(fieldSlope({ ...green, tilt: { x: 2, y: -1 } }, { x: 3, y: 4 }).x).toBeCloseTo(0.02 + at(3, 4).x, 12);
+  });
+
+  it('every generated green is warped without folding, and its rolls are stretched, on every tier', () => {
+    for (const tier of ['easy', 'medium', 'hard'] as const) {
+      for (const hole of holes(tier)) {
+        const where = `${tier} seed ${hole.courseSeed} hole ${hole.index}`;
+        const waves = hole.green.warp?.waves ?? [];
+        expect(waves.length, where).toBe(GREEN_WARP_WAVES);
+        // Strain (shift times wave number) summed over the waves stays under 1: the warp never folds the ground.
+        expect(waves.reduce((s, w) => s + len(w.shift) * w.k, 0), where).toBeLessThan(1);
+        for (const w of waves) expect(len(w.dir), where).toBeCloseTo(1, 9);
+        expect(hole.green.bumps.length, where).toBeGreaterThan(0);
+        for (const b of hole.green.bumps) {
+          expect(b.stretch, where).toBeGreaterThan(1);
+          expect(len(b.axis!), where).toBeCloseTo(1, 9);
+        }
+      }
+    }
   });
 
   it('easy greens stay plain; medium and hard greens often carry a feature, hard more often', () => {

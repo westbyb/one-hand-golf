@@ -1,6 +1,6 @@
-// Green relief shading for the bake: makes the height field read on screen. Bumps get a soft
-// hillshade (lit toward the sun, shaded away), with a knee so gentle rolls still show; the whole
-// green gets a height tint (high side lighter and a touch warmer, low side darker and cooler)
+// Green relief shading for the bake: makes the height field read on screen. Rolls and tier banks
+// get a soft hillshade (lit toward the sun, shaded away) that rises fast on gentle slopes, so they
+// still show, and levels off on steep ones; the whole green gets a height tint (high side lighter and a touch warmer, low side darker and cooler)
 // so the overall tilt reads as a gradient, plus the old weak tilt hillshade.
 import type { Hole, Vec2 } from '../core/types';
 import { reliefField, type TierSample } from '../gen/green';
