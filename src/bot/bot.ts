@@ -89,6 +89,8 @@ function score(hole: Hole, from: Vec2, lie: Surface, cand: Candidate, goal: Vec2
   if (tree) cost += T.TREE_COST_YD;
   if (end === Surface.Sand) cost += T.SAND_COST_YD;
   if (end === Surface.Rough) cost += T.ROUGH_COST_YD;
+  if (end === Surface.FirstCut) cost += T.FIRST_CUT_COST_YD;
+  if (end === Surface.DeepRough) cost += T.DEEP_ROUGH_COST_YD;
   return { cand, cost, penalty, risky: false, tree };
 }
 

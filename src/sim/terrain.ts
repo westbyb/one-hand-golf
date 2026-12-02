@@ -2,16 +2,22 @@
 import { Surface } from '../core/types';
 import type { Hole, Vec2 } from '../core/types';
 import { fieldSlope } from '../gen/green';
+import { roughCutAt } from '../gen/rough';
 import { terrainHeight, terrainSlope } from '../gen/terrain';
 
-/** Surface at p. Anything outside the hole's bounds or grid is OutOfBounds. */
+/**
+ * Surface at p. Anything outside the hole's bounds or grid is OutOfBounds. Rough comes back as its
+ * cut (FirstCut, Rough or DeepRough) on a hole that has cuts (Hole.rough).
+ */
 export function surfaceAt(hole: Hole, p: Vec2): Surface {
   if (p.x < 0 || p.y < 0 || p.x >= hole.width || p.y >= hole.height) return Surface.OutOfBounds;
   const g = hole.grid;
   const cx = Math.floor(p.x / g.cell);
   const cy = Math.floor(p.y / g.cell);
   if (cx < 0 || cy < 0 || cx >= g.cols || cy >= g.rows) return Surface.OutOfBounds;
-  return g.data[cy * g.cols + cx] as Surface;
+  const i = cy * g.cols + cx;
+  const s = g.data[i] as Surface;
+  return s === Surface.Rough && hole.rough ? roughCutAt(hole.rough, i) : s;
 }
 
 /**

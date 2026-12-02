@@ -10,6 +10,7 @@ import { hillshadePixels } from './hillshade';
 import * as P from './palette';
 import * as T from './tuning';
 import { hash2, holeSeed } from './noise';
+import { paintRoughCuts } from './rough';
 
 /** One baked image and the world rectangle (yards) it covers. */
 export interface BakedLayer {
@@ -99,6 +100,7 @@ function drawGround(ctx: Ctx, hole: Hole): void {
   const s = hole.shapes;
   ctx.fillStyle = P.ROUGH;
   ctx.fillRect(-1, -1, hole.width + 2, hole.height + 2);
+  paintRoughCuts(ctx, hole); // first cut, rough and deep rough, lit as grass of three lengths
   drawOutOfBounds(ctx, hole);
 
   // Fairways: a darker first cut stroke softens the edge, then the fill and mow stripes.

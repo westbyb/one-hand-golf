@@ -165,12 +165,18 @@ The ball has a ground position, a height, and velocity for each. Fixed 120 Hz st
 | Surface | Distance | Accuracy | Roll |
 |---|---|---|---|
 | Tee, fairway | 100% | best | medium |
+| First cut | 94% | a little wider | fairly short |
 | Rough | 85% | wider | short |
+| Deep rough | 72% | wider still | almost none |
 | Sand | 70% (wedges 90%) | wider | very short |
 | Green | putter only by default | — | long, slope matters |
 
 A small random spread is applied per shot (about 1% power, half a degree on the fairway, more
 from rough and sand). It is drawn from a seeded stream so a round can be replayed.
+
+The rough comes in three cuts (6.2 step 10). The first cut is a mild miss, deep rough costs about
+as much distance as sand and the ball drops and stops in it; spin bites less the longer the grass.
+The carry on the club button already counts the cut the ball lies in.
 
 ### 5.4 Hazards and rules
 
@@ -231,6 +237,14 @@ never used there.
    on a plateau or sunk in a bowl, with banks kept under 35%. The green's own tilt and bumps ride
    on its pad, so putting is unchanged. Sand and water sit in shallow hollows. Built only for the
    attempt that passes the fairness checks, from its own stream, so the layout never shifts.
+10. **Cuts of rough** (gen/rough.ts): the rough is mown to three lengths by its distance from the
+   nearest mown grass (fairway, fringe, green, tee). A **first cut** 3.5-5.5 y wide runs beside
+   all of it, then ordinary **rough**, then **deep rough** from 15-24 y out (nearer and with a
+   narrower first cut on harder holes). The deep rough's edge wanders up to 8 y either way on
+   seeded noise, and none grows within 30 y of the green or the tee box. Stored as one depth
+   value per grid cell (`Hole.rough`); the grid keeps all three as Rough, and the sim's
+   `surfaceAt` returns `FirstCut`, `Rough` or `DeepRough`. Built after the fairness checks with
+   hashed noise (no draws from the hole's streams), so the layout never shifts.
 
 ### 6.3 Fairness checks
 
@@ -300,7 +314,7 @@ no thick strokes, no bouncy animation, no faces on anything.
 
 | Element | Treatment |
 |---|---|
-| Rough | Deep green `#4c7038`, fine noise speckle |
+| Rough | Three cuts, each drawn as grass of its own length: a lighter first cut `#557d3e` beside the mown grass, ordinary rough in deep green `#4c7038`, and deep rough in a drier olive `#53673a` with straw-tipped clumps. Longer cuts are tuftier; the tufts and the edge of each taller cut catch the sun on one side and throw a soft shadow on the other, so the rough has depth from above. Fine noise speckle over all of it |
 | Fairway | `#6a9a4a`, alternating mow stripes at about 4% lightness difference |
 | Green | `#7db35c`, smoother, thin lighter fringe |
 | Sand | `#d8c79a`, soft inner shadow at the lip, light grain |
@@ -406,7 +420,7 @@ next to the code as `*.test.ts`.
 
 ```ts
 type Vec2 = { x: number; y: number };
-enum Surface { Rough, Fairway, Green, Tee, Sand, Water, OutOfBounds }
+enum Surface { Rough, Fairway, Green, Tee, Sand, Water, OutOfBounds, FirstCut, DeepRough }
 
 interface Hole {
   courseSeed: number; index: number; par: 3 | 4 | 5; lengthYd: number;
@@ -417,6 +431,7 @@ interface Hole {
   grid: { cell: number; cols: number; rows: number; data: Uint8Array };   // Surface per cell
   green: { tilt: Vec2; bumps: { pos: Vec2; radius: number; height: number }[] };
   wind: { dir: number; speedMph: number };
+  rough?: { data: Uint8Array; unit: number; firstCutYd: number; deepYd: number };  // cuts of rough: depth per cell
 }
 
 interface SwingResult { power: number; tempo: number; shape: number }     // 0..1, 0.8..1, -1..1

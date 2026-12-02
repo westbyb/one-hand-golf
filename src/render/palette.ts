@@ -8,6 +8,26 @@ export const ROUGH_NOISE_COARSE = 0.06; // rough slow mottling, +- fraction of b
 export const OOB = '#3c5a2f'; // out of bounds: darker, unkept ground
 export const OOB_NOISE_FINE = 0.09; // out-of-bounds speckle
 export const BACKDROP = '#3c5a2f'; // beyond the hole bounds
+// Cuts of rough (render/rough.ts): each cut has its own colour and stands taller than the last, so
+// its sun side catches a light rim, its lee throws a soft shadow and its tufts shade one another.
+export const ROUGH_FIRST_CUT = '#557d3e'; // first cut: between the fairway's edge and the rough
+export const ROUGH_DEEP = '#53673a'; // deep rough: drier, olive long grass
+export const ROUGH_DEEP_TIP = '#8a8c5c'; // straw seed heads on the tallest deep-rough tufts
+export const ROUGH_DEEP_TIP_MIX = 0.3; // how far the tallest tufts shift to that colour
+export const ROUGH_CUT_EDGE_YD = 0.3; // the mown line between first cut and rough is blended over this far each side
+export const ROUGH_DEEP_EDGE_YD = 0.7; // the deep rough's edge is blended over this far each side...
+export const ROUGH_DEEP_RAG_YD = 1.3; // ...and its clumps push that edge in and out by up to this much
+export const ROUGH_HEIGHTS: readonly [number, number, number] = [0, 1, 2.6]; // how tall each cut stands for shading (first cut, rough, deep), in shade units
+export const ROUGH_TUFT: readonly [number, number, number] = [0.1, 0.55, 1.2]; // tuft height +- per cut, same units
+export const ROUGH_TUFT_FINE_YD = 0.55; // size of the small tufts
+export const ROUGH_TUFT_CLUMP_YD = 1.7; // size of the clumps
+export const ROUGH_TUFT_CLUMP_MIX: readonly [number, number] = [0.3, 0.7]; // share of clumps in the tufts [rough, deep rough]
+export const ROUGH_RELIEF_YD = 0.3; // a tuft or cut edge is lit by its height change over this far each way along the sun's line
+export const ROUGH_RELIEF = 0.11; // brightness change per shade unit of that height change
+export const ROUGH_RELIEF_MAX = 0.2; // cap on it, lighter or darker
+export const ROUGH_SHADOW_YD = 1; // taller grass this far toward the sun shades a spot
+export const ROUGH_SHADOW_SOFT = 1.5; // full shadow once it stands this many shade units taller
+export const ROUGH_SHADOW = 0.2; // light lost in full shadow
 
 export const FAIRWAY = '#6a9a4a'; // fairway base
 export const FAIRWAY_CUT = '#5c8742'; // first cut between rough and fairway, soft edge

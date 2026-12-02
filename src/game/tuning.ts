@@ -22,7 +22,9 @@ export const PIN_RANGE_YD = 250; // yards, aim at the pin when it is within the 
 export const MIN_WAYPOINT_YD = 30; // yards, waypoints nearer than this are skipped as targets
 export const DEFAULT_LIE_FACTOR = 1; // fraction of carry kept from tee and fairway
 export const LIE_FACTOR: Partial<Record<Surface, number>> = {
+  [Surface.FirstCut]: 0.94, // DESIGN 5.3
   [Surface.Rough]: 0.85, // DESIGN 5.3
+  [Surface.DeepRough]: 0.72, // DESIGN 5.3
   [Surface.Sand]: 0.7, // DESIGN 5.3
 };
 export const CARRY_OVER_GROUND_ITERS = 6; // steps used to find where a shot over hills comes down (aim ring)

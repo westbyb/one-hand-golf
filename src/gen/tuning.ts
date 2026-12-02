@@ -752,3 +752,23 @@ export const TERRAIN_SEAM_BLUR_YD = 6;
 export const TERRAIN_SEAM_BLUR_PASSES = 2;
 /** Plain fallback holes keep this fraction of every height feature. */
 export const TERRAIN_PLAIN_MUL = 0.4;
+
+// ---- Cuts of rough (gen/rough.ts) ----
+/** Rough depth is stored in steps of this many yards (one byte per cell, so it tops out at 255 steps). */
+export const ROUGH_DEPTH_UNIT_YD = 0.25;
+/** The first cut beside the fairway, fringe and tee is this wide [easy, hard]. */
+export const ROUGH_FIRST_CUT_YD: Range = [5.5, 3.5];
+/** Deep rough starts this far from mown grass [easy, hard]. */
+export const ROUGH_DEEP_YD: Range = [24, 15];
+/** The deep rough's edge wanders this far either side of that line. */
+export const ROUGH_DEEP_WOBBLE_YD = 8;
+/** Size of the big bends in that edge. */
+export const ROUGH_WOBBLE_BROAD_YD = 38;
+/** Size of the small bends laid over them. */
+export const ROUGH_WOBBLE_FINE_YD = 13;
+/** Share of the wander that comes from the small bends. */
+export const ROUGH_WOBBLE_FINE_MIX = 0.35;
+/** No deep rough within this far of the green or the tee box (the surrounds are kept cut). */
+export const ROUGH_APRON_YD = 30;
+/** Inside that apron the depth stays this far under the deep line. */
+export const ROUGH_APRON_MARGIN_YD = 1;
