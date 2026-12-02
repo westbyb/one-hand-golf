@@ -72,6 +72,11 @@ export class Round {
     this.generate = generate;
   }
 
+  /** Pro and Pro+ rounds: tighter full swings and no predicted putt line. */
+  get proSwing(): boolean {
+    return this.tier === 'pro' || this.tier === 'proplus';
+  }
+
   /** Starts hole 1 in the intro. */
   static start(opts: StartOptions): Round {
     const r = new Round(opts.mode, opts.seed, opts.card ?? newCard(), opts.generate ?? generateHole, opts.tier);
