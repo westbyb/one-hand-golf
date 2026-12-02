@@ -11,8 +11,8 @@ export const BACKDROP = '#3c5a2f'; // beyond the hole bounds
 // Cuts of rough (render/rough.ts): each cut has its own colour and stands taller than the last, so
 // its sun side catches a light rim, its lee throws a soft shadow and its tufts shade one another.
 export const ROUGH_FIRST_CUT = '#557d3e'; // first cut: between the fairway's edge and the rough
-export const ROUGH_DEEP = '#55663a'; // deep rough: drier, olive long grass
-export const ROUGH_DEEP_TIP = '#8d8c5c'; // straw seed heads on the tallest deep-rough tufts
+export const ROUGH_DEEP = '#53673a'; // deep rough: drier, olive long grass
+export const ROUGH_DEEP_TIP = '#8a8c5c'; // straw seed heads on the tallest deep-rough tufts
 export const ROUGH_DEEP_TIP_MIX = 0.3; // how far the tallest tufts shift to that colour
 export const ROUGH_CUT_EDGE_YD = 0.3; // the mown line between first cut and rough is blended over this far each side
 export const ROUGH_DEEP_EDGE_YD = 0.7; // the deep rough's edge is blended over this far each side...

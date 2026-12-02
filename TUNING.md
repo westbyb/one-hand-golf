@@ -50,6 +50,7 @@ Paths are relative to `src/`.
 | `GROUND[Fairway].rollDecel` | sim/tuning.ts:51 | Fairway friction, yd/s^2 (Tee is line 50, keep them equal) | 3 | "Ball rolls too far on the fairway": raise. "Drives stop dead": lower |
 | `GROUND[Fairway].keepHorizontal` | sim/tuning.ts:51 | Speed kept on the first bounce | 0.45 | "Too much release after landing": lower |
 | `GROUND[Rough].rollDecel` | sim/tuning.ts:53 | Rough friction | 9 | "Rough is too sticky": lower |
+| `GROUND[FirstCut]` / `GROUND[DeepRough]` | sim/tuning.ts (GROUND) | Bounce and friction of the first cut (5.5) and deep rough (16), beside ordinary rough (9) | as listed | "Ball plugs in deep rough": lower its rollDecel, raise keepHorizontal. "First cut plays like fairway": raise its rollDecel |
 | `GROUND[Sand].rollDecel` | sim/tuning.ts:54 | Sand friction | 25 | Rarely needed |
 | `GROUND[Green].rollDecel` | sim/tuning.ts:52 | Green speed. Putts keep their promised length (the putter uses this same number), so lowering it mainly makes slopes break more and approach shots run out more | 0.6 | "Approach shots roll too far on greens" or "breaks are too big": raise (0.8). "Greens feel dead": lower |
 | `GROUND[Green].keepHorizontal` | sim/tuning.ts:52 | Speed kept when a shot lands on the green | 0.5 | "Approaches don't hold the green": lower |
@@ -63,8 +64,8 @@ Paths are relative to `src/`.
 | `SPIN_SIDE_ACCEL` / `SPIN_SIDE_KICK` | sim/tuning.ts:115-116 | Full side spin: sideways push in flight (yd/s^2) and kick at the first bounce (yd/s) | 1.5 / 1.5 | "Side spin bends it too much": lower the push |
 | `SPIN_BACK_KEEP_LOSS` / `SPIN_BACK_ROLL_SPEED` | sim/tuning.ts:118, 120 | Full backspin: share of speed lost at each bounce, then speed taken off as it starts to roll (past zero it spins back). A full PW onto a green spins back about 6 yd | 0.75 / 3 | "Backspin doesn't bite": raise. "Everything spins back off the green": lower the roll speed |
 | `SPIN_TOP_KEEP_GAIN` / `SPIN_TOP_ROLL_SPEED` | sim/tuning.ts:117, 119 | Full topspin: extra share of speed kept at each bounce, then speed added as it starts to roll. A full PW onto a green runs about 9 yd further | 0.3 / 2 | "Topspin does nothing": raise |
-| `SPIN_GRIP` | sim/tuning.ts:121-129 | How much of the spin bites per surface (green 1, fairway 0.8, rough 0.35, sand 0.2) | as listed | "Spin works from the rough": lower Rough |
-| Lie `distanceMul` | sim/tuning.ts:32-33 | Distance kept from rough (0.85) and sand (0.7, wedges 0.9) | as listed | Change `LIE_FACTOR` and `SAND_WEDGE_FACTOR` in game/tuning.ts:24-28 to match, or the carry shown on the club label will be wrong |
+| `SPIN_GRIP` | sim/tuning.ts:121-129 | How much of the spin bites per surface (green 1, fairway 0.8, first cut 0.6, rough 0.35, deep rough 0.2, sand 0.2) | as listed | "Spin works from the rough": lower Rough |
+| Lie `distanceMul` | sim/tuning.ts (LIES) | Distance kept from the first cut (0.94), rough (0.85), deep rough (0.72) and sand (0.7, wedges 0.9); `powerSpread` / `angleSpread` beside it are each lie's accuracy | as listed | "Deep rough is too punishing": raise its distanceMul. Change `LIE_FACTOR` and `SAND_WEDGE_FACTOR` in game/tuning.ts to match, or the carry shown on the club label will be wrong |
 
 ## Wind
 
@@ -134,6 +135,10 @@ Paths are relative to `src/`.
 | `CORRIDOR_PAD_YD` | gen/tuning.ts:53 | Out of bounds this far from the centreline | [60, 80] | "Too many out-of-bounds": raise |
 | `TERRAIN_CLIMB_EASY_YD` / `_HARD_YD` | gen/tuning.ts:594-596 | Height change of a hole's shape (climb, drop, valley, crest, terrace step) | [3,7] / [7,14] | "Courses feel flat": raise both. "Uphill holes too long": lower the hard range |
 | `TERRAIN_KIND_WEIGHTS` | gen/tuning.ts:585 | How often each hole shape is picked | rolling 1.5, up 2, down 2, valley 1.5, crest 1, terrace 1.5 | "Too many uphill holes": lower `uphill` |
+| `ROUGH_FIRST_CUT_YD` | gen/tuning.ts (Cuts of rough) | Width of the first cut beside mown grass [easy, hard] | [5.5, 3.5] | "First cut is too thin to see or land in": raise |
+| `ROUGH_DEEP_YD` | gen/tuning.ts (Cuts of rough) | Deep rough starts this far from mown grass [easy, hard] | [24, 15] | "Every miss finds deep rough": raise. "Never in it": lower |
+| `ROUGH_DEEP_WOBBLE_YD` | gen/tuning.ts (Cuts of rough) | How far the deep rough's edge wanders (`ROUGH_WOBBLE_BROAD_YD` / `_FINE_YD` set the size of the bends) | 8 | "Deep rough is a plain band round the fairway": raise. Keep it under ROUGH_DEEP_YD minus ROUGH_FIRST_CUT_YD |
+| `ROUGH_APRON_YD` | gen/tuning.ts (Cuts of rough) | No deep rough this near the green or tee box | 30 | "A missed green is always deep rough": raise |
 | `TERRAIN_MOUND_YD` | gen/tuning.ts:612 | Mounds in the rough [easy, hard] | [1.1, 2.4] | "Rough is too bumpy": lower |
 | `TERRAIN_PLATEAU_CHANCE` | gen/tuning.ts:626 | Chance of a raised green [easy, hard] | [0.25, 0.5] | "Too many shots roll back off the green's bank": lower |
 | `TERRAIN_PAD_MAX_GRADE` | gen/tuning.ts:638 | Steepest bank around raised greens and tees | 0.35 | "Banks too steep": lower (longer, gentler banks) |
@@ -198,6 +203,9 @@ the daily course change with it).
 | `THUMB_ZONE_TOP` | ui/layout.ts:8 | Where the thumb zone starts (all controls below) | 0.55 | "Controls too low/high": move a little; the layout test checks every control |
 | `BTN` / `G` | ui/layout.ts:35, 33 | Button size and side gutter, CSS px | 56 / 16 | Keep BTN at 48 or more (tested) |
 | `GREEN_BUMP_SHADE_SLOPE` | render/palette.ts:47 | Green shading: the slope that gets half the full light or shade. `GREEN_BUMP_SHADE_MAX` (line 30, 0.17) is the full amount | 0.014 | "Can't see the rolls on the green": lower (0.008). "Hard line between a roll's light and dark sides": raise (0.02) |
+| `ROUGH_FIRST_CUT` / `ROUGH_DEEP` / `ROUGH_DEEP_TIP` | render/palette.ts (Cuts of rough) | Colours of the first cut, deep rough and its straw tips (ordinary rough is `ROUGH`) | `#557d3e` / `#53673a` / `#8a8c5c` | "Deep rough looks like dirt": move ROUGH_DEEP toward ROUGH. "Can't tell the cuts apart": move them away from it |
+| `ROUGH_HEIGHTS` / `ROUGH_TUFT` | render/palette.ts (Cuts of rough) | How tall each cut stands for shading, and how tufty it is (first cut, rough, deep) | [0, 1, 2.6] / [0.1, 0.55, 1.2] | "Rough looks flat": raise the later numbers. "Rough looks noisy": lower ROUGH_TUFT |
+| `ROUGH_RELIEF` / `ROUGH_SHADOW` / `ROUGH_SHADOW_YD` | render/palette.ts (Cuts of rough) | Strength of the light and dark sides of tufts and cut edges, the darkness of the shadow taller grass throws, and its length | 0.11 / 0.2 / 1 | "Can't see where the deep rough starts": raise ROUGH_SHADOW or its length. "Edges look outlined": lower |
 | Colours | render/palette.ts:5-50 | Rough, fairway, green, sand, water colours and textures | DESIGN 8.1 | "Too dark": lighten the hex values |
 | HUD colours | ui/styles.css:2-10 | Panels, text, amber accent | | |
 | `MASTER_GAIN` | audio/tuning.ts:3 | Overall volume | 0.6 | "Too loud": lower |
