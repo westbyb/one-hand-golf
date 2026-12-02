@@ -16,7 +16,7 @@ export function landingBunkers(rng: Rng, lay: Layout): Vec2[][] {
     if (rng.float() >= chance) continue;
     const first = side(rng);
     const specs: [number, number][] =
-      rng.float() < lay.diff * T.LZ_TWO_BUNKER_CHANCE
+      rng.float() < lay.diff * T.LZ_TWO_BUNKER_CHANCE + lay.tier.lzBunkerPairBonus
         ? [
             [first, -range(rng, T.LZ_BUNKER_PAIR_OFFSET_YD)],
             [-first, range(rng, T.LZ_BUNKER_PAIR_OFFSET_YD)],
@@ -28,7 +28,7 @@ export function landingBunkers(rng: Rng, lay: Layout): Vec2[][] {
       const [hl, hr] = lay.halfAt(s);
       const r = range(rng, T.LZ_BUNKER_RADIUS_YD);
       const aspect = range(rng, T.LZ_BUNKER_ASPECT);
-      const off = (sd > 0 ? hl : hr) + (r / aspect) * T.BUNKER_EDGE_OFFSET;
+      const off = (sd > 0 ? hl : hr) + (r / aspect) * T.BUNKER_EDGE_OFFSET - lay.tier.lzBunkerInsetYd;
       const c = add(p, scale(perp(t), sd * off));
       out.push(blob(rng, c, r, aspect, angleOf(t), T.BUNKER_IRREGULARITY, T.BUNKER_POINTS));
     }

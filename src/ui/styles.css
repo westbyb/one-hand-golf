@@ -267,6 +267,7 @@
 .ohg-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; overflow: hidden; }
 .ohg-tile-label { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1; opacity: 0.65; }
 .ohg-tile-value { font-size: 15px; font-weight: 600; line-height: 1.1; }
+.ohg-tier .ohg-tile-value { font-size: 14px; } /* five difficulty tiles share one row */
 .ohg-sheet-input {
   border: 1px solid var(--ohg-line); border-radius: 14px; background: rgba(241, 238, 230, 0.1); color: var(--ohg-text);
   font: inherit; font-size: 18px; padding: 0 14px; z-index: 11; touch-action: manipulation;

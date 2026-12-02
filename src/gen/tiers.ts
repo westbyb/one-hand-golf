@@ -1,8 +1,8 @@
-// Difficulty tiers (player setting): the profile for a tier, and the hazards only medium and
-// hard holes get. Easy profiles have zero chances, so easy holes never reach these.
+// Difficulty tiers (player setting): the profile for a tier, and the hazards only medium, hard
+// and pro+ holes get. Easy profiles have zero chances, so easy holes never reach these.
 import type { Rng, Tier, Vec2 } from '../core/types';
-import { add, angleOf, perp, scale } from '../core/vec';
-import { distToPolygonEdge, pathAt, pointInPolygon, polygonsTouch, resample } from './geom';
+import { add, angleOf, fromAngle, perp, scale } from '../core/vec';
+import { distToPolygonEdge, pathAt, pointInPolygon, polygonsTouch, rayToPolygon, resample } from './geom';
 import type { Layout } from './layout';
 import { blob, ribbon } from './shapes';
 import * as T from './tuning';
@@ -21,6 +21,7 @@ export const tierDifficulty = (base: number, prof: TierProfile): number =>
 export function tierHazards(rng: Rng, lay: Layout, bunkers: Vec2[][], ponds: Vec2[][]): void {
   ponds.push(...lateralWater(rng.fork('lateral'), lay, ponds));
   bunkers.push(...potBunkers(rng.fork('pots'), lay, ponds));
+  bunkers.push(...frontBunker(rng.fork('front'), lay, bunkers, ponds));
 }
 
 const touchesAny = (poly: Vec2[], others: readonly Vec2[][]): boolean => others.some((o) => polygonsTouch(poly, o));
@@ -56,6 +57,29 @@ export function potBunkers(rng: Rng, lay: Layout, water: readonly Vec2[][]): Vec
     }
   }
   return out;
+}
+
+/**
+ * A wide bunker squarely in front of the green (Augusta 12, Riviera 6): the run-up is shut, so the
+ * approach has to carry onto the green. The sides stay open for the fairness check.
+ */
+export function frontBunker(rng: Rng, lay: Layout, bunkers: readonly Vec2[][], water: readonly Vec2[][]): Vec2[][] {
+  const chance = lay.tier.frontBunkerChance;
+  if (lay.plain || chance <= 0 || rng.float() >= chance) return [];
+  for (let tries = 0; tries < T.FRONT_BUNKER_TRIES; tries++) {
+    // Straight back down the approach from the green centre, give or take the arc.
+    const dirAngle = lay.approach + Math.PI + rng.range(-T.FRONT_BUNKER_ARC, T.FRONT_BUNKER_ARC);
+    const dir = fromAngle(dirAngle);
+    const edge = rayToPolygon(lay.greenCentre, dir, lay.greenPoly);
+    const r = range(rng, T.FRONT_BUNKER_RADIUS_YD);
+    const aspect = range(rng, T.FRONT_BUNKER_ASPECT);
+    const c = add(lay.greenCentre, scale(dir, edge + T.FRINGE_YD + (r / aspect) * T.GREEN_BUNKER_OFFSET));
+    const poly = blob(rng, c, r, aspect, dirAngle + Math.PI / 2, T.BUNKER_IRREGULARITY, T.BUNKER_POINTS);
+    if (touchesAny(poly, [lay.greenPoly, lay.teePoly, ...bunkers, ...water])) continue;
+    if (!clearOfLz(poly, lay, T.POT_LZ_CLEAR_YD)) continue;
+    return [poly];
+  }
+  return [];
 }
 
 /**

@@ -85,8 +85,8 @@ export class Menu {
     this.hapticsBtn = btn('setHaptics', '', () => this.change({ haptics: !this.host.settings().haptics }));
     const tierBtn = (id: ControlId, tier: Tier): [Tier, HTMLButtonElement] => [tier, btn(id, '', () => this.change({ tier }))];
     for (const b of [this.handBtn, this.soundBtn, this.hapticsBtn]) b.classList.add('ohg-tile');
-    this.tierBtns = [tierBtn('setTierEasy', 'easy'), tierBtn('setTierMedium', 'medium'), tierBtn('setTierHard', 'hard'), tierBtn('setTierPro', 'pro')];
-    for (const [, b] of this.tierBtns) b.classList.add('ohg-tile');
+    this.tierBtns = [tierBtn('setTierEasy', 'easy'), tierBtn('setTierMedium', 'medium'), tierBtn('setTierHard', 'hard'), tierBtn('setTierPro', 'pro'), tierBtn('setTierProPlus', 'proplus')];
+    for (const [, b] of this.tierBtns) b.classList.add('ohg-tile', 'ohg-tier');
 
     this.input = placer.place(el('input', 'ohg-sheet-input', this.wrap), 'seedInput');
     this.input.type = 'text';
