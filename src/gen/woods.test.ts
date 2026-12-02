@@ -7,7 +7,7 @@ import { TREE_BASE_FRAC } from './tuning';
 // The Trees setting: the same course with far more, bigger trees (woods), on any tier.
 const COURSES = [11, 2024];
 const HOLES = 9;
-const TIERS: Tier[] = ['easy', 'hard', 'proplus'];
+const TIERS: Tier[] = ['easy', 'hard', 'pro'];
 
 const pairs: { tier: Tier; open: Hole; woods: Hole }[] = [];
 for (const tier of TIERS) {
@@ -29,8 +29,8 @@ describe('woods holes', () => {
   });
 
   it('have many more trees on every tier', () => {
-    // Pro+ is tree-lined already, so it gains least.
-    for (const tier of TIERS) expect(trees((p) => p.woods, tier)).toBeGreaterThan(trees((p) => p.open, tier) * (tier === 'proplus' ? 1.3 : 2));
+    // Pro is tree-lined already, so it gains least.
+    for (const tier of TIERS) expect(trees((p) => p.woods, tier)).toBeGreaterThan(trees((p) => p.open, tier) * (tier === 'pro' ? 1.3 : 2));
     expect(trees((p) => p.woods, 'easy') / (COURSES.length * HOLES)).toBeGreaterThan(40);
   });
 

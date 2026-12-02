@@ -61,7 +61,7 @@ function queryParams(search: string): URLSearchParams {
 /** Tier from ?tier= (null when absent or unknown). */
 export function parseTierParam(search: string): Tier | null {
   const v = queryParams(search).get(TIER_PARAM);
-  return v === 'easy' || v === 'medium' || v === 'hard' || v === 'pro' || v === 'proplus' ? v : null;
+  return v === 'easy' || v === 'medium' || v === 'hard' || v === 'pro' ? v : v === 'proplus' ? 'pro' : null; // proplus: old links, merged into pro
 }
 
 /** True when the link asks for tree-heavy holes (?woods=1). */

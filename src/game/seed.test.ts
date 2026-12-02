@@ -43,7 +43,7 @@ describe('shared course links', () => {
   it('defaults when tier and hole are absent or bad', () => {
     expect(parseTierParam('?seed=1')).toBeNull();
     expect(parseTierParam('?tier=nope')).toBeNull();
-    expect(parseTierParam('?seed=1&tier=proplus')).toBe('proplus');
+    expect(parseTierParam('?seed=1&tier=pro')).toBe('pro');
     expect(parseHoleParam('?seed=1')).toBe(0);
     expect(parseHoleParam('?hole=0')).toBe(0);
     expect(parseHoleParam('?hole=x')).toBe(0);

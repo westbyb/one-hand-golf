@@ -1,5 +1,5 @@
 // Difficulty tiers (player setting): the profile for a tier, and the hazards only medium, hard
-// and pro+ holes get. Easy profiles have zero chances, so easy holes never reach these.
+// and pro holes get. Easy profiles have zero chances, so easy holes never reach these.
 import type { Rng, Tier, Vec2 } from '../core/types';
 import { add, angleOf, fromAngle, perp, scale } from '../core/vec';
 import { distToPolygonEdge, pathAt, pointInPolygon, polygonsTouch, rayToPolygon, resample } from './geom';
@@ -11,7 +11,7 @@ import { intRange, range, side } from './util';
 
 /** Tuning profile of a tier; easy when none is given. `woods` adds the tree-heavy set-up on top. */
 export const tierProfile = (tier: Tier = 'easy', woods = false): TierProfile => {
-  const p = T.TIER_PROFILES[tier === 'pro' ? T.PRO_HOLE_TIER : tier] ?? T.TIER_PROFILES.easy;
+  const p = T.TIER_PROFILES[tier] ?? T.TIER_PROFILES.easy;
   if (!woods) return p;
   return { ...p, woods: true, treeBonus: p.treeBonus + T.WOODS_TREE_BONUS, treeLineChance: Math.max(p.treeLineChance, T.WOODS_TREE_LINE_CHANCE) };
 };

@@ -5,7 +5,7 @@ import { MAX_ATTEMPTS, TIER_PROFILES } from './tuning';
 
 const COURSES = [11, 2024, 77777, 42];
 const HOLES = 18;
-const TIERS: Tier[] = ['easy', 'medium', 'hard', 'proplus'];
+const TIERS: Tier[] = ['easy', 'medium', 'hard', 'pro'];
 
 const gens = new Map<Tier, { hole: Hole; attempts: number }[]>();
 
@@ -34,8 +34,8 @@ describe('difficulty tiers', () => {
     for (let i = 0; i < 6; i++) expect(generateHole(2024, i, 'easy')).toEqual(generateHole(2024, i));
   });
 
-  it('medium, hard and pro+ holes are fair, rarely fall back, and keep their tee lengths', () => {
-    for (const tier of ['medium', 'hard', 'proplus'] as const) {
+  it('medium, hard and pro holes are fair, rarely fall back, and keep their tee lengths', () => {
+    for (const tier of ['medium', 'hard', 'pro'] as const) {
       const list = gens.get(tier)!;
       const fallbacks = list.filter((g) => g.attempts > MAX_ATTEMPTS).length;
       expect(fallbacks).toBeLessThan(list.length * 0.05);
@@ -58,7 +58,7 @@ describe('difficulty tiers', () => {
     }
   });
 
-  it('pro+ trades hard wind for course management: guarded landing zones and greens, tree-lined, calm', () => {
+  it('pro trades hard wind for course management: guarded landing zones and greens, tree-lined, calm', () => {
     const near = (q: Vec2, poly: Vec2[], d: number): boolean => poly.some((v) => Math.hypot(v.x - q.x, v.y - q.y) < d);
     // Sand within 30 y of the tee shot's landing zone (par 4s and 5s).
     const lzGuarded = (h: Hole): number => (h.par === 3 ? 0 : +h.shapes.bunkers.some((b) => near(h.centerline[1], b, 30)));
@@ -76,10 +76,10 @@ describe('difficulty tiers', () => {
       return list.reduce((s, h) => s + f(h), 0) / list.length;
     };
     const long = (h: Hole): boolean => h.par !== 3;
-    expect(share('proplus', lzGuarded, long)).toBeGreaterThan(share('hard', lzGuarded, long));
-    expect(share('proplus', frontGuarded)).toBeGreaterThan(share('hard', frontGuarded) + 0.1);
-    expect(avg('proplus', (h) => h.trees.length)).toBeGreaterThan(avg('hard', (h) => h.trees.length) * 1.5);
-    expect(avg('proplus', (h) => h.wind.speedMph)).toBeLessThan(avg('medium', (h) => h.wind.speedMph));
+    expect(share('pro', lzGuarded, long)).toBeGreaterThan(share('hard', lzGuarded, long));
+    expect(share('pro', frontGuarded)).toBeGreaterThan(share('hard', frontGuarded) + 0.1);
+    expect(avg('pro', (h) => h.trees.length)).toBeGreaterThan(avg('hard', (h) => h.trees.length) * 1.5);
+    expect(avg('pro', (h) => h.wind.speedMph)).toBeLessThan(avg('medium', (h) => h.wind.speedMph));
   });
 
   it('hard hole 1 is already a test: it does not start gentle', () => {
