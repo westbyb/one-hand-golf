@@ -4,6 +4,7 @@ import { Surface } from '../core/types';
 // ---- Time step ----
 export const STEP_HZ = 120; // fixed simulation rate
 export const DT = 1 / STEP_HZ; // seconds per step
+export const CARRY_MEMO_LEVELS = 10; // launch-speed search: top bisection levels whose flights are memoised (speed only, results unchanged)
 export const MAX_SHOT_SECONDS = 60; // simulateShot gives up and stops the ball after this long
 export const PATH_SAMPLE_DT = 1 / 30; // seconds between path samples returned by simulateShot
 
