@@ -28,8 +28,8 @@ describe('green contours', () => {
     expect(at(10, 4).h).toBe(0.25); // on the shelf
     expect(at(30, 4).h).toBe(0); // below it
     expect(len(at(10, 5))).toBe(0);
-    expect(onTierBank(tiers, { x: 16, y: 4 })).toBe(true);
-    expect(onTierBank(tiers, { x: 10, y: 4 })).toBe(false);
+    expect(onTierBank({ tiers }, { x: 16, y: 4 })).toBe(true);
+    expect(onTierBank({ tiers }, { x: 10, y: 4 })).toBe(false);
   });
 
   it('easy greens stay plain; medium and hard greens often carry a feature, hard more often', () => {
@@ -44,7 +44,7 @@ describe('green contours', () => {
       if (!hole.green.tiers) continue;
       const where = `seed ${hole.courseSeed} hole ${hole.index}`;
       expect(checkFairness(hole), where).toEqual([]);
-      expect(onTierBank(hole.green.tiers, hole.cup, CUP_BANK_CLEAR_YD - 0.01), where).toBe(false);
+      expect(onTierBank(hole.green, hole.cup, CUP_BANK_CLEAR_YD - 0.01), where).toBe(false);
       expect(len(fieldSlope(hole.green, hole.cup)), where).toBeLessThanOrEqual(GREEN_MAX_SLOPE);
     }
   });

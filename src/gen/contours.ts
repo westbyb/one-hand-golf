@@ -9,8 +9,8 @@ import { range } from './util';
 
 type Feature = keyof typeof T.GREEN_FEATURE_WEIGHTS;
 
-/** Max of d/du of smoothstep u^2 (3 - 2u) on [0, 1], at u = 1/2: a bank's max slope is this * height / width. */
-const TIER_MAX_GRAD = 1.5;
+/** Max of d/du of the bank profile u^3 (6u^2 - 15u + 10) on [0, 1], at u = 1/2: a bank's max slope is this * height / width. */
+const TIER_MAX_GRAD = 1.875;
 
 /** Highest rise a bank of width w may have so the tilt and bumps on top keep it under the bank max. */
 const maxRise = (w: number): number =>
@@ -26,10 +26,12 @@ function edgeDist(poly: Vec2[], a: number, radius: number): number {
   return t;
 }
 
-/** A nearly straight tier line: ground on the n side of the line p.n = offset rises by height. */
-function line(n: Vec2, offset: number, width: number, height: number): GreenTier {
-  const r = T.GREEN_TIER_LINE_RADIUS_YD;
-  return { pos: scale(n, offset + r), radius: r, width, height };
+/**
+ * A gently curved tier line: an arc centred at n * centre that crosses the n axis at offset, with
+ * the ground on its n side `height` higher. centre may lie on either side, so the line bows either way.
+ */
+function line(n: Vec2, centre: number, offset: number, width: number, height: number): GreenTier {
+  return { pos: scale(n, centre), radius: Math.abs(centre - offset), width, height: centre > offset ? height : -height };
 }
 
 function pickFeature(rng: Rng): Feature {
@@ -62,14 +64,21 @@ export function buildContours(rng: Rng, poly: Vec2[], radius: number, chance: nu
   const w = range(rng, T.GREEN_BANK_WIDTH_YD);
   const h = Math.min(range(rng, T.GREEN_FEATURE_HEIGHT_YD[feature]) * scaleRise, maxRise(w));
   const off = (frac: number): number => rng.range(-frac, frac) * radius;
+  /** Centre of a tier line's arc, measured along its normal from a line at `at`. */
+  const bow = (at: number): number => at + (rng.float() < 0.5 ? -1 : 1) * radius * range(rng, T.GREEN_TIER_BOW_FRAC);
 
   switch (feature) {
-    case 'shelf':
-      return [line(fromAngle(shelfAngle(rng)), off(T.GREEN_SHELF_OFFSET_FRAC), w, h)];
+    case 'shelf': {
+      const at = off(T.GREEN_SHELF_OFFSET_FRAC);
+      return [line(fromAngle(shelfAngle(rng)), bow(at), at, w, h)];
+    }
     case 'plateau': {
       const a = rng.range(-T.GREEN_PLATEAU_SPREAD, T.GREEN_PLATEAU_SPREAD);
       const pos = scale(fromAngle(a), edgeDist(poly, a, radius) * range(rng, T.GREEN_PLATEAU_POS_FRAC));
-      return [{ pos, radius: radius * range(rng, T.GREEN_PLATEAU_RADIUS_FRAC), width: w, height: h }];
+      // An oval lying along the edge it sits against, so it reads as a shelf in a corner, not a disc.
+      const axis = fromAngle(a + Math.PI / 2 + rng.range(-T.GREEN_PLATEAU_AXIS_SPREAD, T.GREEN_PLATEAU_AXIS_SPREAD));
+      const stretch = range(rng, T.GREEN_PLATEAU_STRETCH);
+      return [{ pos, radius: radius * range(rng, T.GREEN_PLATEAU_RADIUS_FRAC), width: w, height: h, stretch, axis }];
     }
     case 'falseFront': {
       // The bank sits just in from the front edge; everything behind it is the raised green.
@@ -79,7 +88,10 @@ export function buildContours(rng: Rng, poly: Vec2[], radius: number, chance: nu
     }
     case 'crown': {
       const pos = { x: off(T.GREEN_CROWN_OFFSET_FRAC), y: off(T.GREEN_CROWN_OFFSET_FRAC) };
-      return [{ pos, radius: radius * range(rng, T.GREEN_CROWN_RADIUS_FRAC), width: w, height: h }];
+      // An oval longer than the green: its banks fall off two sides and run out through the edge at the ends.
+      const axis = fromAngle(rng.range(0, Math.PI));
+      const stretch = range(rng, T.GREEN_CROWN_STRETCH);
+      return [{ pos, radius: radius * range(rng, T.GREEN_CROWN_RADIUS_FRAC), width: w, height: h, stretch, axis }];
     }
     case 'swale': {
       // Raised front and back with a hollow running across the green between them.
@@ -87,14 +99,16 @@ export function buildContours(rng: Rng, poly: Vec2[], radius: number, chance: nu
       const mid = off(T.GREEN_SHELF_OFFSET_FRAC / 2);
       const gap = w + range(rng, T.GREEN_BAND_GAP_YD);
       const hFront = Math.min(range(rng, T.GREEN_FEATURE_HEIGHT_YD.swale) * scaleRise, maxRise(w));
-      return [line(n, mid + gap / 2, w, h), line(scale(n, -1), -(mid - gap / 2), w, hFront)];
+      const c = bow(mid);
+      return [line(n, c, mid + gap / 2, w, h), line(scale(n, -1), -c, -(mid - gap / 2), w, hFront)];
     }
     case 'spine': {
       // A raised band running along the approach: a rise then a fall of the same height.
       const n = fromAngle(Math.PI / 2 + rng.range(-T.GREEN_BAND_SPREAD, T.GREEN_BAND_SPREAD));
       const mid = off(T.GREEN_SHELF_OFFSET_FRAC);
       const gap = w + range(rng, T.GREEN_BAND_GAP_YD);
-      return [line(n, mid - gap / 2, w, h), line(n, mid + gap / 2, w, -h)];
+      const c = bow(mid);
+      return [line(n, c, mid - gap / 2, w, h), line(n, c, mid + gap / 2, w, -h)];
     }
   }
 }
