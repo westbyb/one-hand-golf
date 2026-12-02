@@ -2,7 +2,7 @@
 // requestAnimationFrame render with interpolation (DESIGN 10.4), behind the one-thumb HUD.
 import { Surface, type BallEvent, type BallState, type Club, type SwingResult, type Vec2 } from '../core/types';
 import {
-  Round, carryOverGround, clearRound, dailySeed, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseHoleParam, parseSeedParam, parseTierParam, parseWoodsParam, saveRound, saveSettings,
+  Round, carryOverGround, clearRound, dailySeed, dailyStartHole, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseHoleParam, parseSeedParam, parseTierParam, parseWoodsParam, saveRound, saveSettings,
   type KeyValueStorage, type Mode, type Settings, type ShotOutcome,
 } from '../game';
 import { AimControl, wrapAngle } from '../input/aim';
@@ -172,14 +172,14 @@ export class Game {
       const woods = parseWoodsParam(location.search) || (linkTier === null && this.settings.woods);
       return Round.start({ mode: 'seeded', seed: urlSeed, card: newCard(saved?.card.bests), tier, woods, holeIndex: parseHoleParam(location.search) });
     }
-    return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests), tier: this.settings.tier, woods: this.settings.woods });
+    return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests), tier: this.settings.tier, woods: this.settings.woods, holeIndex: dailyStartHole(dateKey(new Date())) });
   }
 
   /** Endless (fresh seed), daily (today's seed) or a given seed; the URL follows the course. */
   private startCourse(mode: Mode, seed?: number): void {
     clearRound(this.storage);
     const s = mode === 'daily' ? dailySeed(dateKey(new Date())) : mode === 'seeded' ? (seed ?? freshSeed()) : freshSeed();
-    this.round = Round.start({ mode, seed: s, card: newCard(this.round.card.bests), tier: this.settings.tier, woods: this.settings.woods });
+    this.round = Round.start({ mode, seed: s, card: newCard(this.round.card.bests), tier: this.settings.tier, woods: this.settings.woods, holeIndex: mode === 'endless' ? dailyStartHole(dateKey(new Date())) : 0 });
     const url = new URL(location.href);
     if (mode === 'seeded') url.searchParams.set(SEED_PARAM, String(s));
     else url.searchParams.delete(SEED_PARAM);

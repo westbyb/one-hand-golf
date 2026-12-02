@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { buildSeedLink, dailySeed, dateKey, parseHoleParam, parseSeedParam, parseTierParam, parseWoodsParam, resolveSeed, seedFromText } from './seed';
+import { buildSeedLink, dailySeed, dailyStartHole, dateKey, parseHoleParam, parseSeedParam, parseTierParam, parseWoodsParam, resolveSeed, seedFromText } from './seed';
 
 describe('seed helpers', () => {
   it('parses ?seed= numbers and text', () => {
@@ -25,6 +25,7 @@ describe('seed helpers', () => {
     expect(dailySeed('2026-11-24')).not.toBe(dailySeed('2026-11-25'));
   });
 
+it('start hole is stable within a day and varies across days', () => {    expect(dailyStartHole('2026-12-02')).toBe(dailyStartHole('2026-12-02'));    const days = Array.from({ length: 30 }, (_, i) => dailyStartHole('2026-12-' + String(i + 1).padStart(2, '0')));    expect(new Set(days).size).toBeGreaterThan(8);    expect(Math.min(...days)).toBeGreaterThanOrEqual(0);  });
   it('resolves a seed per mode', () => {
     expect(resolveSeed({ mode: 'seeded', urlSeed: 77 })).toBe(77);
     expect(resolveSeed({ mode: 'daily', dateKey: '2026-11-24' })).toBe(dailySeed('2026-11-24'));
