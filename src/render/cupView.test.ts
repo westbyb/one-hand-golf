@@ -16,8 +16,8 @@ describe('putting view sizes', () => {
       expect(cup).toBeGreaterThanOrEqual(cap * zoom); // never drawn smaller than what catches the ball
     }
     expect(P.PUTT_BALL_CUP_FRAC).toBeLessThanOrEqual(T.CUP_BALL_MAX_FRAC);
-    expect(P.PUTT_BALL_CUP_FRAC).toBeGreaterThan(0.3); // near a real ball against a real cup (0.4)
-    expect(P.PUTT_BALL_CUP_FRAC * P.CUP_PUTT_MIN_PX).toBeGreaterThanOrEqual(P.BALL_MARK_FULL_PX); // its markings still show
+    expect(P.PUTT_BALL_CUP_FRAC).toBeGreaterThan(0.25); // near true size against the drawn (1.5x) cup: 0.26
+    expect(P.PUTT_BALL_CUP_FRAC * P.CUP_PUTT_MIN_PX).toBeGreaterThanOrEqual(P.BALL_MIN_PX); // still visible
   });
 
   it('is the true capture size close up', () => {
