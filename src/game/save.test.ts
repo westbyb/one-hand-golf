@@ -9,8 +9,8 @@ describe('save and load', () => {
   it('settings round trip and default merge', () => {
     const st = fakeStorage();
     expect(loadSettings(st)).toEqual(DEFAULT_SETTINGS);
-    saveSettings(st, { leftHanded: true, sound: false, haptics: true, tier: 'pro' });
-    expect(loadSettings(st)).toEqual({ leftHanded: true, sound: false, haptics: true, tier: 'pro' });
+    saveSettings(st, { leftHanded: true, sound: false, haptics: true, tier: 'pro', woods: true });
+    expect(loadSettings(st)).toEqual({ leftHanded: true, sound: false, haptics: true, tier: 'pro', woods: true });
     st.setItem(SAVE_KEY_SETTINGS, JSON.stringify({ v: SAVE_VERSION, data: { leftHanded: 'yes', sound: false, tier: 'brutal' } }));
     expect(loadSettings(st)).toEqual({ ...DEFAULT_SETTINGS, sound: false });
   });
@@ -27,6 +27,28 @@ describe('save and load', () => {
     raw.data.tier = 'brutal';
     st.setItem(SAVE_KEY_ROUND, JSON.stringify(raw));
     expect(loadRound(st)).toBeNull();
+  });
+
+  it('round woods survives a save and reaches the generator, and old saves without it load with it off', () => {
+    const st = fakeStorage();
+    const asked: (boolean | undefined)[] = [];
+    const plain = Round.start({ mode: 'seeded', seed: 99 }).hole;
+    const generate = (_s: number, _i: number, _t?: unknown, woods?: boolean) => {
+      asked.push(woods);
+      return plain;
+    };
+    const r = Round.start({ mode: 'seeded', seed: 99, woods: true, generate });
+    expect(r.hole).toBe(plain);
+    expect(asked).toEqual([true]);
+    saveRound(st, r);
+    expect(loadRound(st, generate)?.woods).toBe(true);
+    const raw = JSON.parse(st.getItem(SAVE_KEY_ROUND)!);
+    delete raw.data.woods;
+    st.setItem(SAVE_KEY_ROUND, JSON.stringify(raw));
+    expect(loadRound(st, generate)?.woods).toBe(false);
+    raw.data.woods = 'lots';
+    st.setItem(SAVE_KEY_ROUND, JSON.stringify(raw));
+    expect(loadRound(st, generate)).toBeNull();
   });
 
   it('score card round trip', () => {
