@@ -11,6 +11,8 @@ export const NO_PENALTY_COST = 500; // cost units; a candidate whose cost reache
 export const TREE_COST_YD = 25; // cost units added when a candidate hits a tree
 export const SAND_COST_YD = 8; // cost units added for ending in sand
 export const ROUGH_COST_YD = 3; // cost units added for ending in rough
+export const FIRST_CUT_COST_YD = 1; // cost units added for ending in the first cut
+export const DEEP_ROUGH_COST_YD = 7; // cost units added for ending in deep rough
 export const RISK_SPREAD_MUL = 1.5; // a shot must avoid water and bounds at this multiple of the lie's power and aim spread
 export const HOLED_COST = -1; // cost of a candidate that drops in the cup (below any distance cost)
 

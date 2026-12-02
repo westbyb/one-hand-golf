@@ -17,6 +17,10 @@ export enum Surface {
   Sand = 4,
   Water = 5,
   OutOfBounds = 6,
+  // Cuts of rough (gen/rough.ts). The grid stores every cut as Rough; Hole.rough tells them apart
+  // and the sim's surfaceAt returns these two, so a lie or a landing can be any of the three.
+  FirstCut = 7, // the short band beside mown grass
+  DeepRough = 8, // long, unmown grass far from the fairway
 }
 
 export interface TreeObstacle {
@@ -78,6 +82,19 @@ export interface HoleTerrain {
   data: Float32Array; // yards of height per sample, row-major, length cols*rows
 }
 
+/**
+ * How long the rough is (gen/rough.ts). `data` is each grid cell's depth into the rough: its
+ * distance from the nearest mown grass (fairway, fringe, green, tee), bent by noise further out so
+ * the long grass has a natural edge. Under firstCutYd it is the first cut, from deepYd on deep
+ * rough, between them ordinary rough. Only cells the grid marks Rough use it.
+ */
+export interface HoleRough {
+  data: Uint8Array; // depth per grid cell in steps of `unit`, row-major, same layout as grid.data
+  unit: number; // yards per step of data
+  firstCutYd: number; // yards, the first cut is this wide
+  deepYd: number; // yards of depth where deep rough starts
+}
+
 export interface Hole {
   courseSeed: number; // integer seed of the course
   index: number; // hole number within the course, 0-based
@@ -114,6 +131,7 @@ export interface Hole {
     speedMph: number; // miles per hour
   };
   terrain?: HoleTerrain; // ground height off the green; absent = flat (hand-built holes)
+  rough?: HoleRough; // cuts of rough; absent = one ordinary cut everywhere (hand-built holes)
 }
 
 export interface Club {

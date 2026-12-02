@@ -29,7 +29,9 @@ export const LIES: Record<Surface, LieTuning> = {
   [Surface.Tee]: { distanceMul: 1, wedgeDistanceMul: 1, powerSpread: 0.01, angleSpread: 0.0087 },
   [Surface.Fairway]: { distanceMul: 1, wedgeDistanceMul: 1, powerSpread: 0.01, angleSpread: 0.0087 },
   [Surface.Green]: { distanceMul: 1, wedgeDistanceMul: 1, powerSpread: 0.01, angleSpread: 0.0087 },
+  [Surface.FirstCut]: { distanceMul: 0.94, wedgeDistanceMul: 0.94, powerSpread: 0.018, angleSpread: 0.016 }, // a mild miss
   [Surface.Rough]: { distanceMul: 0.85, wedgeDistanceMul: 0.85, powerSpread: 0.03, angleSpread: 0.026 },
+  [Surface.DeepRough]: { distanceMul: 0.72, wedgeDistanceMul: 0.72, powerSpread: 0.04, angleSpread: 0.036 }, // long grass grabs the club
   [Surface.Sand]: { distanceMul: 0.7, wedgeDistanceMul: 0.9, powerSpread: 0.04, angleSpread: 0.035 },
   [Surface.Water]: { distanceMul: 0.7, wedgeDistanceMul: 0.9, powerSpread: 0.04, angleSpread: 0.035 }, // not a real lie
   [Surface.OutOfBounds]: { distanceMul: 0.85, wedgeDistanceMul: 0.85, powerSpread: 0.03, angleSpread: 0.026 }, // not a real lie
@@ -50,7 +52,9 @@ export const GROUND: Record<Surface, GroundTuning> = {
   [Surface.Tee]: { restitution: 0.3, keepHorizontal: 0.45, rollDecel: 3 },
   [Surface.Fairway]: { restitution: 0.3, keepHorizontal: 0.45, rollDecel: 3 },
   [Surface.Green]: { restitution: 0.25, keepHorizontal: 0.5, rollDecel: 0.6 },
+  [Surface.FirstCut]: { restitution: 0.22, keepHorizontal: 0.38, rollDecel: 5.5 },
   [Surface.Rough]: { restitution: 0.12, keepHorizontal: 0.3, rollDecel: 9 },
+  [Surface.DeepRough]: { restitution: 0.06, keepHorizontal: 0.2, rollDecel: 16 }, // the ball drops and sits down
   [Surface.Sand]: { restitution: 0.04, keepHorizontal: 0.12, rollDecel: 25 },
   [Surface.Water]: { restitution: 0, keepHorizontal: 0, rollDecel: 100 }, // unused, ball sinks
   [Surface.OutOfBounds]: { restitution: 0.12, keepHorizontal: 0.3, rollDecel: 9 },
@@ -134,7 +138,9 @@ export const SPIN_GRIP: Record<Surface, number> = {
   [Surface.Tee]: 0.8,
   [Surface.Fairway]: 0.8,
   [Surface.Green]: 1,
+  [Surface.FirstCut]: 0.6,
   [Surface.Rough]: 0.35,
+  [Surface.DeepRough]: 0.2,
   [Surface.Sand]: 0.2,
   [Surface.Water]: 0, // unused, ball sinks
   [Surface.OutOfBounds]: 0.35,

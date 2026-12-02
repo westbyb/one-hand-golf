@@ -1,6 +1,6 @@
 // Procedural hole generator (DESIGN.md 6.2), with fairness retries and a plain fallback (6.3).
 import { createRng, hash } from '../core/rng';
-import type { GenerateHole, Hole, HoleTerrain, Rng, SurfaceAt, Tier, Vec2 } from '../core/types';
+import type { GenerateHole, Hole, HoleRough, HoleTerrain, Rng, SurfaceAt, Tier, Vec2 } from '../core/types';
 import { Surface } from '../core/types';
 import { add, clamp, fromAngle, norm, rotate, scale, sub } from '../core/vec';
 import { checkFairness } from './fairness';
@@ -9,6 +9,7 @@ import { buildGreen } from './green';
 import { greenBunkers, landingBunkers, water } from './hazards';
 import type { Layout } from './layout';
 import { fillPolygon, makeGrid, stampOutOfBounds, surfaceIn } from './raster';
+import { buildRough } from './rough';
 import { difficultyAt, parFor } from './sequence';
 import { type HalfWidths, ribbon, roundedRect } from './shapes';
 import { tierDifficulty, tierHazards, tierProfile } from './tiers';
@@ -25,7 +26,7 @@ const UP = -Math.PI / 2; // straight up the portrait screen (+y is down)
 // Hash salt that separates attempt streams from other uses of the hole seed.
 const ATTEMPT_SALT = 0x5eed0;
 
-/** Surface under p, read from the hole's grid. */
+/** Surface under p, read from the hole's grid (rough is plain Rough here; the sim's surfaceAt splits it into its cuts). */
 export const surfaceAt: SurfaceAt = (hole, p) => surfaceIn(hole.grid, p);
 
 interface Route {
@@ -102,6 +103,7 @@ function fairwayHalfWidths(rng: Rng, par: Par, diff: number, plain: boolean, pro
 interface Candidate {
   hole: Hole;
   terrain: () => HoleTerrain;
+  rough: () => HoleRough; // cuts of rough (rough.ts), also only for the attempt that passes
 }
 
 /** Builds one candidate hole from an attempt stream. */
@@ -260,12 +262,17 @@ function buildHole(
     },
     wind: { dir: windRng.range(0, TAU), speedMph: Math.round(windRng.range(0, windMax)) },
   };
-  return { hole, terrain: () => buildTerrain(rng.fork('terrain'), lay, hole.width, hole.height, bunkers, ponds) };
+  return {
+    hole,
+    terrain: () => buildTerrain(rng.fork('terrain'), lay, hole.width, hole.height, bunkers, ponds),
+    rough: () => buildRough(hole, diff),
+  };
 }
 
 /** The candidate with its ground heights filled in. */
 function finish(c: Candidate): Hole {
   c.hole.terrain = c.terrain();
+  c.hole.rough = c.rough();
   return c.hole;
 }
 

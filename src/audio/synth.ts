@@ -104,6 +104,7 @@ function thud(c: Ctx, t: number, surface: Surface, gain: number): void {
       noise(c, t, 0.05, 'lowpass', 900, 0.7, gain * 0.25);
       break;
     case Surface.Rough:
+    case Surface.DeepRough: // the first cut is firm enough to sound like turf
       noise(c, t, 0.16, 'bandpass', 800, 0.6, gain * 0.5, 400);
       tone(c, t, 100, 60, 0.08, gain * 0.2);
       break;
