@@ -29,19 +29,41 @@ export interface GreenBump {
   pos: Vec2; // yards, centre
   radius: number; // yards, influence radius
   height: number; // yards, peak height (negative for a dip)
+  stretch?: number; // long axis as a multiple of radius (absent = round); radius is then the short axis
+  axis?: Vec2; // unit direction of the long axis (with stretch)
+}
+
+/** One wave of a green's warp: features slide by `shift` at its crests, back at its troughs. */
+export interface GreenWarpWave {
+  dir: Vec2; // unit, the direction the wave runs
+  shift: Vec2; // yards, how far it moves the bumps and tiers at a crest
+  k: number; // radians per yard along dir
+  phase: number; // radians, at the warp origin
+}
+
+/**
+ * Bends a green's bumps and tiers so none stays a plain circle or straight line: the relief at p
+ * is the unwarped relief at p plus the sum of the waves (gen/green.ts reliefField). Tilt is not warped.
+ */
+export interface GreenWarp {
+  origin: Vec2; // yards, where the wave phases are measured from (the green centre)
+  waves: GreenWarpWave[];
 }
 
 /**
  * A shelf on the green: ground inside the circle (pos, radius) sits `height` yards above the ground
- * outside it, joined by a smooth bank `width` yards wide centred on the circle. A huge radius gives
- * a nearly straight tier line across the green, a small one a plateau or a crown; negative height a
- * hollow. Off the bank a tier is flat, so it only adds slope on its bank (gen/green.ts).
+ * outside it, joined by a smooth bank `width` yards wide centred on the circle. A large radius gives
+ * a gently bowed tier line across the green, a small one a plateau or a crown; negative height a
+ * hollow. Off the bank a tier is flat, so it only adds slope on its bank (gen/green.ts). The green's
+ * warp bends the circle, so on the ground it is never exactly round.
  */
 export interface GreenTier {
   pos: Vec2; // yards, circle centre
   radius: number; // yards, to the middle of the bank
   width: number; // yards, bank width
   height: number; // yards, rise from outside to inside
+  stretch?: number; // the circle becomes an oval this many times longer along axis (absent = round); the bank widens with it at the long ends
+  axis?: Vec2; // unit direction of the long axis (with stretch)
 }
 
 /**
@@ -85,6 +107,7 @@ export interface Hole {
     tilt: Vec2; // yards of fall per 100 yards, direction ball is pushed
     bumps: GreenBump[];
     tiers?: GreenTier[]; // shelves, false fronts, crowns (medium and hard holes); absent = none
+    warp?: GreenWarp; // bends the bumps and tiers into natural shapes; absent = none
   };
   wind: {
     dir: number; // radians, direction the wind blows toward

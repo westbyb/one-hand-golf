@@ -131,16 +131,36 @@ export const GREEN_TILT_EASY_PCT: Range = [0.4, 1.2];
 export const GREEN_TILT_HARD_PCT: Range = [1.2, 2.6];
 /** Tilt direction spread around back-to-front. */
 export const GREEN_TILT_DIR_SPREAD = 1.2;
-/** Number of bumps or dips on a green [min, max]. */
-export const GREEN_BUMPS: Range = [1, 2];
-/** Bump centre distance from green centre, fraction of green radius (max). */
+/** Rolls (broad swells and hollows) on a green at easy and hard difficulty [min, max]; easy greens stay simpler. */
+export const GREEN_ROLLS_EASY: Range = [1, 2];
+export const GREEN_ROLLS_HARD: Range = [2, 4];
+/** Roll centre distance from the green centre, fraction of the green radius (max): near the edge, a roll reads as a shoulder or a valley running off the green. */
+export const GREEN_ROLL_POS_FRAC = 0.9;
+/** Roll short-axis radius, fraction of the green radius [min, max]. */
+export const GREEN_ROLL_RADIUS_FRAC: Range = [0.45, 0.75];
+/** Roll long axis as a multiple of its short axis [min, max]. */
+export const GREEN_ROLL_STRETCH: Range = [1.1, 2];
+/** Relative size of each roll on one green before they are scaled together [min, max]. */
+export const GREEN_ROLL_WEIGHT: Range = [0.5, 1];
+/** Steepest slope of the rolls on a green, as a share of the slope the tilt leaves, at easy and hard difficulty [min, max]. */
+export const GREEN_ROLL_SLOPE_EASY: Range = [0.15, 0.38];
+export const GREEN_ROLL_SLOPE_HARD: Range = [0.4, 0.72];
+/** Waves in a green's warp, which bends its rolls and tiers so none is a plain circle or straight line. */
+export const GREEN_WARP_WAVES = 3;
+/** Warp wavelength, as a multiple of the green radius [min, max]. */
+export const GREEN_WARP_WAVELENGTH_FRAC: Range = [1.2, 2.4];
+/** Warp strength per wave: its shift times its wave number [min, max]. The waves must sum under 1 or the ground folds. */
+export const GREEN_WARP_STRAIN: Range = [0.16, 0.28];
+/** Spacing of the sample points used to measure a green's steepest slope. */
+export const GREEN_FIELD_SAMPLE_YD = 0.5;
+/** Those samples reach this far past the green edge. */
+export const GREEN_FIELD_EDGE_YD = 1;
+/** Fallback green: bump centre distance from the green centre, fraction of the green radius (max). */
 export const GREEN_BUMP_POS_FRAC = 0.5;
-/** Bump radius, fraction of green radius [min, max]. */
+/** Fallback green: bump radius, fraction of the green radius [min, max]. */
 export const GREEN_BUMP_RADIUS_FRAC: Range = [0.35, 0.65];
-/** Bump height as fraction of its slope budget at easy difficulty [min, max]. */
+/** Fallback green: bump height as a fraction of its slope budget [min, max]. */
 export const GREEN_BUMP_HEIGHT_EASY: Range = [0.2, 0.5];
-/** Bump height as fraction of its slope budget at hard difficulty [min, max]. */
-export const GREEN_BUMP_HEIGHT_HARD: Range = [0.5, 1];
 /** Cup distance from the green edge: 4 y spec plus a cell of rasterisation margin. */
 export const CUP_EDGE_MIN_YD = 5;
 /** Valid cup spots compared when picking the flattest. */
@@ -153,8 +173,8 @@ export const CUP_SCORE_JITTER = 0.004;
 export const CUP_RADIUS_YD = 0.09;
 
 // ---- Green contours (green.ts; medium and hard tiers only) ----
-// One feature per contoured green, each built from tiers (GreenTier: a raised circle with a smooth
-// bank). Modelled on real greens: two-tier greens split front to back or side to side (Augusta 18,
+// One feature per contoured green, each built from tiers (GreenTier: a raised circle or oval with a
+// smooth bank, bent by the green's warp). Modelled on real greens: two-tier greens split front to back or side to side (Augusta 18,
 // Oakmont), a raised shelf in one corner (Augusta 6's table top, 16's back right shelf), a false
 // front that rolls short shots off the green (Augusta 9 and 14), a crowned turtleback that sheds
 // balls off every side (Pinehurst No. 2), a Biarritz swale through the middle (Yale 9, Chicago
@@ -163,9 +183,9 @@ export const CUP_RADIUS_YD = 0.09;
 /** Steepest a tier bank may get, yards of fall per yard (no ball rests on it). */
 export const GREEN_BANK_MAX_SLOPE = 0.18;
 /** Bank width across [min, max]. */
-export const GREEN_BANK_WIDTH_YD: Range = [2.6, 4];
-/** Radius of the circle behind a nearly straight tier line. */
-export const GREEN_TIER_LINE_RADIUS_YD = 80;
+export const GREEN_BANK_WIDTH_YD: Range = [3.4, 5.4];
+/** Tier lines (shelf, swale, spine) bow gently: the radius of their arc, as a multiple of the green radius [min, max]. They bow either way. */
+export const GREEN_TIER_BOW_FRAC: Range = [1.6, 5];
 /** Relative weights of the contour features, in GreenFeature order. */
 export const GREEN_FEATURE_WEIGHTS = {
   shelf: 0.3,
@@ -193,12 +213,17 @@ export const GREEN_SHELF_FRONT = { weight: 0.15, spread: 0.4 } as const;
 /** Corner plateau: half-angle around the back it sits in, its centre's distance as a fraction of the way to the edge, its radius as a fraction of the green radius. */
 export const GREEN_PLATEAU_SPREAD = 1.6;
 export const GREEN_PLATEAU_POS_FRAC: Range = [0.55, 0.8];
-export const GREEN_PLATEAU_RADIUS_FRAC: Range = [0.45, 0.62];
+export const GREEN_PLATEAU_RADIUS_FRAC: Range = [0.4, 0.55];
+/** Corner plateau: an oval this many times longer than wide [min, max], its long axis within this angle of the edge it sits against. */
+export const GREEN_PLATEAU_STRETCH: Range = [1.3, 2];
+export const GREEN_PLATEAU_AXIS_SPREAD = 0.5;
 /** False front: bank middle this far in from the front edge [min, max], on a circle this many green radii across. */
 export const GREEN_FALSE_FRONT_DEPTH_YD: Range = [3.5, 5];
 export const GREEN_FALSE_FRONT_RADIUS_FRAC = 1.6;
 /** Crown: radius as a fraction of the green radius, centre offset as a fraction of the green radius (max). */
-export const GREEN_CROWN_RADIUS_FRAC: Range = [0.7, 0.85];
+export const GREEN_CROWN_RADIUS_FRAC: Range = [0.6, 0.8];
+/** Crown: an oval this many times longer than wide [min, max]. */
+export const GREEN_CROWN_STRETCH: Range = [1.25, 1.8];
 export const GREEN_CROWN_OFFSET_FRAC = 0.15;
 /** Swale and spine: gap between their two banks beyond one bank width [min, max]. */
 export const GREEN_BAND_GAP_YD: Range = [1, 3.5];
@@ -209,7 +234,7 @@ export const GREEN_EDGE_STEP_YD = 0.25;
 /** That search gives up this many green radii out. */
 export const GREEN_EDGE_SEARCH_FRAC = 2;
 /** Cups keep this far past the edge of any bank. */
-export const CUP_BANK_CLEAR_YD = 2;
+export const CUP_BANK_CLEAR_YD = 1.5;
 
 // ---- Bunkers (6.2.6) ----
 /** Chance of bunkers at each landing zone [easy, hard]. */
@@ -508,7 +533,7 @@ export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard' | 'proplu
     treeBonus: 1,
     potBunkerChance: 0.3,
     lateralWaterChance: 0.15,
-    greenContourChance: 0.55,
+    greenContourChance: 0.62,
     greenContourScale: 0.7,
     lzBunkerPairBonus: 0,
     lzBunkerInsetYd: 0,
@@ -533,7 +558,7 @@ export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard' | 'proplu
     treeBonus: 2,
     potBunkerChance: 0.6,
     lateralWaterChance: 0.35,
-    greenContourChance: 0.85,
+    greenContourChance: 1,
     greenContourScale: 1,
     lzBunkerPairBonus: 0,
     lzBunkerInsetYd: 0,

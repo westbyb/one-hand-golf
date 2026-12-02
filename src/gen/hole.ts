@@ -238,10 +238,24 @@ function buildHole(
     grid,
     green: {
       tilt: rotate(g.tilt, r.heading),
-      bumps: g.bumps.map((b) => ({ pos: toWorld(greenToLocal(b.pos)), radius: b.radius, height: b.height })),
-      // Only contoured greens carry tiers, so easy holes stay exactly as they were.
+      bumps: g.bumps.map((b) => ({
+        ...b,
+        pos: toWorld(greenToLocal(b.pos)),
+        ...(b.axis && { axis: rotate(b.axis, r.heading) }),
+      })),
+      // Only contoured greens carry tiers (easy holes have none).
       ...(g.tiers.length > 0 && {
-        tiers: g.tiers.map((t) => ({ ...t, pos: toWorld(greenToLocal(t.pos)) })),
+        tiers: g.tiers.map((t) => ({
+          ...t,
+          pos: toWorld(greenToLocal(t.pos)),
+          ...(t.axis && { axis: rotate(t.axis, r.heading) }),
+        })),
+      }),
+      ...(g.warp && {
+        warp: {
+          origin: toWorld(greenToLocal(g.warp.origin)),
+          waves: g.warp.waves.map((w) => ({ ...w, dir: rotate(w.dir, r.heading), shift: rotate(w.shift, r.heading) })),
+        },
       }),
     },
     wind: { dir: windRng.range(0, TAU), speedMph: Math.round(windRng.range(0, windMax)) },

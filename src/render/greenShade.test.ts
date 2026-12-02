@@ -22,6 +22,21 @@ describe('GreenShade', () => {
     expect(shaded).toBeLessThan(0.95);
   });
 
+  it('shades a tier bank as a soft fold: neutral at its edges, strongest in the middle', () => {
+    // A straight-ish bank across x = 0, 4 yards wide, high side at +x, facing away from a sun at +x.
+    const tiers = [{ pos: { x: 100, y: 0 }, radius: 100, width: 4, height: 0.25 }];
+    const s = new GreenShade({ tilt: { x: 0, y: 0 }, bumps: [], tiers }, { x: -10, y: 0 }, -1, 0);
+    const hill = (x: number): number => {
+      s.at(x, 0);
+      return s.g;
+    };
+    const low = hill(-3);
+    expect(low).toBeCloseTo(1, 6); // below the bank: flat and at the reference height
+    expect(hill(-1.9)).toBeGreaterThan(low - 0.02); // just onto the bank: barely shaded yet
+    expect(hill(0)).toBeLessThan(low - 0.08); // the middle of the bank: clearly shaded
+    expect(hill(-1.9)).toBeGreaterThan(hill(-1) + 0.05); // and deepening toward the middle
+  });
+
   it('makes the high side of a tilted green lighter and warmer than the low side', () => {
     // Tilt pushes the ball toward -x, so +x is uphill.
     const s = new GreenShade({ tilt: { x: -2, y: 0 }, bumps: [] }, { x: 0, y: 0 }, 0, 1);

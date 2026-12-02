@@ -80,7 +80,7 @@ function greenTooSteep(hole: Hole): boolean {
     for (let c = 0; c < cols; c++) {
       if (data[r * cols + c] !== Surface.Green) continue;
       const p = { x: (c + 0.5) * cell, y: (r + 0.5) * cell };
-      const max = onTierBank(hole.green.tiers, p) ? T.GREEN_BANK_MAX_SLOPE : T.GREEN_MAX_SLOPE;
+      const max = onTierBank(hole.green, p) ? T.GREEN_BANK_MAX_SLOPE : T.GREEN_MAX_SLOPE;
       if (len(greenSlopeAt(hole, p)) > max) return true;
     }
   }
