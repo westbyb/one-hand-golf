@@ -45,6 +45,7 @@ export const HILLSHADE_MAX_ALPHA = 0.42; // never more overlay than this, even o
 export const HILLSHADE_LIGHT_RGB: readonly [number, number, number] = [236, 238, 196]; // warm sunlit tint
 export const HILLSHADE_SHADE_RGB: readonly [number, number, number] = [14, 32, 26]; // cool shade tint
 export const GREEN_BUMP_SHADE_SLOPE = 0.014; // slope (yd/yd) toward or away from the sun that gives half the max hillshade: lower shows gentle rolls more but hardens the line between a roll's lit and shaded sides
+export const GREEN_SHADE_FADE_STEPS = 6; // the green's relief shading fades out across the fringe in this many steps (more = smoother, a little slower to bake)
 export const GREEN_HEIGHT_SHADE = 0.35; // brightness change per yard above/below the green centre (high side lighter)
 export const GREEN_HEIGHT_MAX = 0.1; // cap on the height brightening/darkening
 export const GREEN_HEIGHT_WARM = 0.25; // warm/cool hue shift as a share of the height shade (crowns warmer, hollows cooler)

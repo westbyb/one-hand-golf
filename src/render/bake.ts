@@ -4,6 +4,7 @@
 // All texture noise is hashed from the hole seed and world position, so it never flickers.
 import { Surface, type Hole, type Vec2 } from '../core/types';
 import { terrainHeight } from '../gen/terrain';
+import { greenShadeMask } from './greenMask';
 import { GreenShade } from './greenShade';
 import { hillshadePixels } from './hillshade';
 import * as P from './palette';
@@ -430,6 +431,7 @@ function texture(
   const fineSeed = seed + Math.round(1 / sx); // separate speckle per resolution
   const gb = bounds(hole.shapes.green.length ? hole.shapes.green : [hole.cup]);
   const gs = new GreenShade(hole.green, { x: (gb.x0 + gb.x1) / 2, y: (gb.y0 + gb.y1) / 2 }, SUN_X, SUN_Y);
+  const mask = canopy ? null : greenShadeMask(hole, W, H, x0, y0, sx, sy);
   for (let py = 0; py < H; py++) {
     const wy = y0 + (py + 0.5) * sy;
     const row = Math.min(g.rows - 1, Math.max(0, Math.floor(wy / g.cell))) * g.cols;
@@ -445,15 +447,23 @@ function texture(
       } else {
         const col = Math.min(g.cols - 1, Math.max(0, Math.floor(wx / g.cell)));
         const surf = g.data[row + col];
-        const amp = AMP[surf] ?? AMP[Surface.Rough];
+        let amp = AMP[surf] ?? AMP[Surface.Rough];
+        // Green relief shading and grain go by the mask (smooth at the edge, shading fading over
+        // the fringe), not the grid, whose yard cells would step along the green's edge.
+        const mx = mask ? px - mask.x : -1;
+        const my = mask ? py - mask.y : -1;
+        let k = 0;
+        if (mask && mx >= 0 && my >= 0 && mx < mask.w && my < mask.h) k = mask.data[(my * mask.w + mx) * 4] / 255;
+        if (k > 0) {
+          gs.at(wx, wy);
+          sr = 1 + (gs.r - 1) * k;
+          sg = 1 + (gs.g - 1) * k;
+          sb = 1 + (gs.b - 1) * k;
+        }
+        if (k === 1) amp = AMP[Surface.Green];
+        else if (surf === Surface.Green) amp = AMP[Surface.Fairway];
         fine = amp[0];
         crs = amp[1];
-        if (surf === Surface.Green) {
-          gs.at(wx, wy);
-          sr = gs.r;
-          sg = gs.g;
-          sb = gs.b;
-        }
       }
       const n = 1 + (hash2(fineSeed, px, py) * 2 - 1) * fine
         + (coarse.sample(wx, wy) * 0.65 + coarse2.sample(wx, wy) * 0.35) * crs;
