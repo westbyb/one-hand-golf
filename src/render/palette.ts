@@ -108,7 +108,7 @@ export const TREE_TRUNK_SHADOW_FRAC = 0.22; // trunk shadow width as a fraction 
 export const TREE_TRUNK_SHADOW_MIN_YD = 0.5; // thinnest trunk shadow, yards
 export const TREE_FOOT_SHADE = 'rgba(12,26,10,0.4)'; // dark ground at the foot of a tree, under its canopy
 export const TREE_FOOT_SHADE_FRAC = 0.8; // the dark patch at the foot reaches this fraction of the canopy radius
-export const CANOPY_UNDER = '#274a29'; // shaded rim of the canopy's lower body
+export const CANOPY_UNDER = '#274a29'; // shaded rim of the canopy's lower body (player view: the canopy's underside, over the open air below)
 export const CANOPY_CROWN_SHADE = 'rgba(10,26,12,0.22)'; // the crown's shade on the body below it
 export const CANOPY_CROWN_FRAC = 0.62; // the crown over the middle of a tree, as a fraction of the canopy radius
 export const TREE_LEAN_YD = 11; // top view: crowns lean away from the middle of the screen as if they stood this many yards up (0 = flat trees)
@@ -190,7 +190,7 @@ export const CUP_MIN_PX = 5; // minimum drawn cup radius, CSS px, before CUP_APP
 // but never under CUP_PUTT_MIN_PX, and the ball is always PUTT_BALL_CUP_FRAC of a cup at its zoom,
 // so the ball always looks like it fits the hole it is rolling at.
 export const CUP_PUTT_MIN_PX = 10; // putting view: minimum drawn cup radius, CSS px (true size takes over above it, near 111 px/yd)
-export const PUTT_BALL_CUP_FRAC = 0.44; // putting view: ball radius over cup radius at the same zoom (a real ball is 0.4 of a real cup; keep at or under CUP_BALL_MAX_FRAC)
+export const PUTT_BALL_CUP_FRAC = 0.3; // putting view: ball radius over cup radius at the same zoom (true size: a real ball is 0.4 of a real cup, but the drawn cup is the 1.5x capture hole, so 0.26; must stay at or under CUP_BALL_MAX_FRAC)
 export const PUTT_HOP_GROW_PER_YD = 4; // putting view from above: the ball swells by this fraction per yard off the green, so a hop off the lip shows (the player view shows it by position)
 export const CUP_WALL = 'rgb(66,62,44)'; // lit far wall of the hole (side away from the sun)
 export const CUP_DEEP = 'rgb(13,16,9)'; // shadowed interior

@@ -7,6 +7,7 @@ export type Mode = 'endless' | 'seeded' | 'daily';
 export const SEED_PARAM = 'seed'; // URL query parameter name
 const TIER_PARAM = 'tier'; // shared links carry the difficulty tier 
 const HOLE_PARAM = 'hole'; // and the 1-based hole to open on (omitted for hole 1)
+const WOODS_PARAM = 'woods'; // and woods=1 when the course was played with tree-heavy holes
 const HOLE_MAX = 100000; // largest hole number accepted from a link
 const SEED_MAX_DIGITS = 10; // digits accepted as a plain number seed
 const DAILY_SALT = 0x0da11e; // keeps daily seeds apart from plain hashes
@@ -39,13 +40,15 @@ export function parseSeedParam(search: string): number | null {
 }
 
 /** Link to the same page with ?seed=<seed>. Other parameters and the fragment are kept. */
-export function buildSeedLink(pageUrl: string, seed: number, opts: { tier?: Tier; hole?: number } = {}): string {
+export function buildSeedLink(pageUrl: string, seed: number, opts: { tier?: Tier; hole?: number; woods?: boolean } = {}): string {
   const url = new URL(pageUrl);
   url.searchParams.set(SEED_PARAM, String(seed >>> 0));
   url.searchParams.delete(TIER_PARAM);
   url.searchParams.delete(HOLE_PARAM);
+  url.searchParams.delete(WOODS_PARAM);
   if (opts.tier) url.searchParams.set(TIER_PARAM, opts.tier);
   if (opts.hole !== undefined && opts.hole > 0) url.searchParams.set(HOLE_PARAM, String(opts.hole));
+  if (opts.woods) url.searchParams.set(WOODS_PARAM, '1');
   return url.toString();
 }
 
@@ -59,6 +62,11 @@ function queryParams(search: string): URLSearchParams {
 export function parseTierParam(search: string): Tier | null {
   const v = queryParams(search).get(TIER_PARAM);
   return v === 'easy' || v === 'medium' || v === 'hard' || v === 'pro' || v === 'proplus' ? v : null;
+}
+
+/** True when the link asks for tree-heavy holes (?woods=1). */
+export function parseWoodsParam(search: string): boolean {
+  return queryParams(search).get(WOODS_PARAM) === '1';
 }
 
 /** Zero-based hole index from the 1-based ?hole= (0 when absent or invalid). */

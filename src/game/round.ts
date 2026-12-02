@@ -34,6 +34,7 @@ export interface RoundSnapshot {
   penalty: PenaltyKind | null; // set while in the penalty phase
   result: HoleResult | null; // set from holed on
   tier?: Tier; // hole difficulty tier; missing in saves from before tiers (easy)
+  woods?: boolean; // tree-heavy holes; missing in saves from before the Trees setting (off)
 }
 
 export interface StartOptions {
@@ -42,6 +43,7 @@ export interface StartOptions {
   card?: ScoreCard; // defaults to a fresh card
   generate?: GenerateHole; // defaults to the real generator
   tier?: Tier; // hole difficulty tier, defaults to easy
+  woods?: boolean; // tree-heavy holes (the Trees setting), defaults to off
   holeIndex?: number; // hole to open on, defaults to the first
 }
 
@@ -51,6 +53,7 @@ export class Round {
   readonly mode: Mode;
   readonly seed: number;
   readonly tier: Tier; // fixed for the round so a reload regenerates the same holes
+  readonly woods: boolean; // tree-heavy holes, fixed for the round like the tier
   card: ScoreCard;
   holeIndex = 0;
   phase: RoundPhase = 'intro';
@@ -64,10 +67,11 @@ export class Round {
   private readonly generate: GenerateHole;
   private cached: Hole | null = null;
 
-  private constructor(mode: Mode, seed: number, card: ScoreCard, generate: GenerateHole, tier: Tier = 'easy') {
+  private constructor(mode: Mode, seed: number, card: ScoreCard, generate: GenerateHole, tier: Tier = 'easy', woods = false) {
     this.mode = mode;
     this.seed = seed >>> 0;
     this.tier = tier;
+    this.woods = woods;
     this.card = card;
     this.generate = generate;
   }
@@ -79,14 +83,14 @@ export class Round {
 
   /** Starts hole 1 in the intro. */
   static start(opts: StartOptions): Round {
-    const r = new Round(opts.mode, opts.seed, opts.card ?? newCard(), opts.generate ?? generateHole, opts.tier);
+    const r = new Round(opts.mode, opts.seed, opts.card ?? newCard(), opts.generate ?? generateHole, opts.tier, opts.woods);
     r.setupHole(opts.holeIndex ?? 0);
     return r;
   }
 
   /** Rebuilds a round from a snapshot. */
   static restore(snap: RoundSnapshot, card: ScoreCard, generate: GenerateHole = generateHole): Round {
-    const r = new Round(snap.mode, snap.seed, card, generate, snap.tier);
+    const r = new Round(snap.mode, snap.seed, card, generate, snap.tier, snap.woods === true);
     r.holeIndex = snap.holeIndex;
     r.phase = snap.phase;
     r.ball = { ...snap.ball };
@@ -102,7 +106,7 @@ export class Round {
   /** The current hole, generated on demand. */
   get hole(): Hole {
     if (!this.cached || this.cached.index !== this.holeIndex) {
-      this.cached = this.generate(this.seed, this.holeIndex, this.tier);
+      this.cached = this.generate(this.seed, this.holeIndex, this.tier, this.woods);
     }
     return this.cached;
   }
@@ -226,6 +230,7 @@ export class Round {
       penalty: this.penalty,
       result: this.result ? { ...this.result } : null,
       tier: this.tier,
+      woods: this.woods,
     };
     if (this.phase === 'swinging') {
       return { ...base, phase: 'aiming', ball: { ...this.ball }, lie: this.lie, strokes: this.strokes, shotFrom: { ...this.shotFrom }, shotLie: this.shotLie };

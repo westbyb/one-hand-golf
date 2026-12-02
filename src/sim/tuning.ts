@@ -86,10 +86,11 @@ export const CUP_LIP_TURN_CAP = 0.9; // the turn never passes this fraction of t
 export const CUP_LIP_HOP_VZ = 1.2; // yd/s; upward speed of the hop off the far lip for such a ball (looks only: the roll carries on underneath; 1.2 is about 2.5 in high)
 
 // ---- Trees (DESIGN 5.4) ----
-export const TREE_SPEED_KEEP = 0.15; // fraction of speed kept when the ball hits a canopy in flight
-export const TREE_DROP_VZ = 1.5; // yd/s; downward vertical speed the ball is left with
-export const TREE_TRUNK_FRAC = 0.15; // trunk radius as a fraction of canopy radius (ground rolls)
+export const TREE_BRANCH_KEEP_PER_YD = 0.88; // fraction of its speed (and spin and shape) a ball keeps for each yard it flies through a canopy: 0.88 = branches take 12% a yard, so a clipped edge costs little and the middle of a big tree most of the shot
+export const TREE_TRUNK_FRAC = 0.1; // trunk radius as a fraction of canopy radius (drawn as wide: render PLAYER_TRUNK_FRAC is twice this)
 export const TREE_TRUNK_KEEP = 0.1; // fraction of speed kept when a rolling ball hits a trunk
+export const TREE_TRUNK_BOUNCE = 0.3; // a flying ball comes back off a trunk with this fraction of its speed into it
+export const TREE_TRUNK_GLANCE_KEEP = 0.7; // ...and keeps this fraction of its speed along the trunk's face (and up or down)
 
 // ---- Putter ----
 export const PUTTER_ROLL_DECEL = GROUND[Surface.Green].rollDecel; // yd/s^2 assumed when turning power into putt speed

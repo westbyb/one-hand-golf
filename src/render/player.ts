@@ -7,6 +7,7 @@ import type { BakedHole, BakedLayer } from './bake';
 import { makeCanvas, SUN_X, SUN_Y } from './bake';
 import type { Camera, CameraMode } from './camera';
 import { drawHorizon } from './horizon';
+import { hash2 } from './noise';
 import * as P from './palette';
 import {
   drawBall, drawBallShadow, drawCup, drawPin, drawSlopeMarks, type SceneData, type SlopeMarkRef,
@@ -369,38 +370,71 @@ function drawTreesBeyond(ctx: Ctx, cam: Camera, hole: Hole, minDepth: number): v
     const base = cam.worldToScreen(t.pos, tmp);
     const bx = base.x;
     const by = base.y;
-    const midH = Math.max(t.radius, t.height - t.radius); // canopy centre height, yards
-    const cy = by - midH * s;
+    const topH = t.height * s;
     // A tree behind a crest shows only above it.
     const crest = cam.crestRow(t.pos);
-    if (crest <= cy - r) continue;
+    if (crest <= by - topH) continue;
     const cut = crest < by - 1;
     if (cut) clipAbove(ctx, cam, crest);
     ctx.globalAlpha = a;
-    // Trunk from the ground into the canopy.
-    const tw = Math.max(1, r * T.PLAYER_TRUNK_FRAC);
-    ctx.fillStyle = P.TRUNK;
-    ctx.fillRect(bx - tw / 2, cy, tw, by - cy);
-    // Canopy: dark body, sunlit upper blob on the light side, soft shade underneath.
-    ctx.fillStyle = P.CANOPY_DARK;
-    ctx.beginPath();
-    ctx.ellipse(bx, cy, r, r * 0.95, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = P.CANOPY_LIGHT;
-    ctx.beginPath();
-    ctx.ellipse(bx + sunSide * r * 0.22, cy - r * 0.25, r * 0.68, r * 0.62, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = P.CANOPY_HILITE;
-    ctx.beginPath();
-    ctx.ellipse(bx + sunSide * r * 0.35, cy - r * 0.42, r * 0.36, r * 0.3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = P.CANOPY_SHADE;
-    ctx.beginPath();
-    ctx.ellipse(bx - sunSide * r * 0.1, cy + r * 0.45, r * 0.8, r * 0.42, 0, 0, Math.PI * 2);
-    ctx.fill();
+    drawTree(ctx, i, bx, by, r, Math.min(t.base ?? 0, t.height) * s, topH, sunSide);
     if (cut) ctx.restore();
   }
   ctx.globalAlpha = 1;
+}
+
+function oval(ctx: Ctx, fill: string, x: number, y: number, rx: number, ry: number): void {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/**
+ * One standing tree, foot at (x, y) on screen: a trunk with two limbs up into a canopy that
+ * fills the egg the ball meets (sim/step.ts), r px wide each side, from baseH px above the foot
+ * to topH. The air under the canopy stays open, so the way under the branches can be seen. Each
+ * tree (index i) keeps its own limbs and lobes from frame to frame.
+ */
+function drawTree(ctx: Ctx, i: number, x: number, y: number, r: number, baseH: number, topH: number, sunSide: number): void {
+  const hz = (topH - baseH) / 2; // canopy half height
+  const cy = y - baseH - hz; // canopy centre
+  const tw = Math.max(1, r * T.PLAYER_TRUNK_FRAC);
+  const detail = r >= T.PLAYER_TREE_DETAIL_PX;
+  const rnd = (k: number): number => hash2(T.PLAYER_TREE_SHAPE_SEED, i, k);
+  // Trunk: flared at the foot, tapering up into the leaves.
+  ctx.fillStyle = P.TRUNK;
+  ctx.beginPath();
+  ctx.moveTo(x - tw * 0.6, y);
+  ctx.lineTo(x - tw * 0.4, cy);
+  ctx.lineTo(x + tw * 0.4, cy);
+  ctx.lineTo(x + tw * 0.6, y);
+  ctx.fill();
+  if (detail && baseH > tw) {
+    // A limb each side, forking off under the canopy and up into it.
+    ctx.strokeStyle = P.TRUNK;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(1, tw * 0.4);
+    ctx.beginPath();
+    for (let k = 0; k < 2; k++) {
+      ctx.moveTo(x, y - baseH * (0.5 + 0.35 * rnd(k)));
+      ctx.lineTo(x + (k === 0 ? -1 : 1) * r * (0.3 + 0.25 * rnd(k + 2)), cy + hz * 0.35);
+    }
+    ctx.stroke();
+  }
+  // Canopy: the shaded underside, the body over it, lobes that break the outline, then the light.
+  oval(ctx, P.CANOPY_UNDER, x, cy, r, hz);
+  oval(ctx, P.CANOPY_DARK, x, cy - hz * 0.1, r * 0.97, hz * 0.9);
+  if (detail) {
+    const lobe = T.PLAYER_TREE_LOBE;
+    oval(ctx, P.CANOPY_DARK, x - r * (1.05 - lobe), cy + hz * (0.2 - 0.45 * rnd(4)), r * lobe, hz * 0.5);
+    oval(ctx, P.CANOPY_DARK, x + r * (1.05 - lobe), cy + hz * (0.2 - 0.45 * rnd(5)), r * lobe, hz * 0.5);
+    oval(ctx, P.CANOPY_DARK, x + r * 0.5 * (rnd(6) - 0.5), cy - hz * (1.05 - lobe), r * 0.55, hz * lobe);
+    oval(ctx, P.CANOPY_LIGHT, x - sunSide * r * 0.4, cy - hz * 0.05, r * 0.38, hz * 0.34);
+  }
+  oval(ctx, P.CANOPY_LIGHT, x + sunSide * r * 0.22, cy - hz * 0.28, r * 0.68, hz * 0.62);
+  oval(ctx, P.CANOPY_HILITE, x + sunSide * r * 0.35, cy - hz * 0.45, r * 0.36, hz * 0.32);
+  oval(ctx, P.CANOPY_SHADE, x - sunSide * r * 0.1, cy + hz * 0.5, r * 0.8, hz * 0.42);
 }
 
 /** Clip to the screen above row y (CSS px): what a crest at that row leaves in view. Pair with ctx.restore(). */

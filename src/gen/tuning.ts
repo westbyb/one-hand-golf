@@ -375,6 +375,32 @@ export const TREE_ROW_SPACING_YD: Range = [9, 16];
 export const TREE_ROW_GAP_YD: Range = [3, 7];
 /** Tree-lined sides: each tree's own wobble off the row, outward [min, max]. */
 export const TREE_ROW_JITTER_YD: Range = [0, 4];
+/** Bottom of a tree's canopy as a fraction of its height [min, max]: the clear trunk a ball can fly under. */
+export const TREE_BASE_FRAC: Range = [0.28, 0.42];
+
+// ---- Woods: the tree-heavy holes of the Trees setting (same course, more and bigger trees) ----
+/** Extra rough tree clusters on a woods hole. */
+export const WOODS_TREE_BONUS = 5;
+/** Chance each side of a woods hole is lined with a row of trees (never below the tier's own). */
+export const WOODS_TREE_LINE_CHANCE = 0.9;
+/** Woods rows: gap between the fairway edge and the canopy edge [min, max]; negative hangs branches over the fairway. */
+export const WOODS_ROW_GAP_YD: Range = [-5, 1];
+/** Woods: canopies keep this far from the centerline (other holes: TREE_LINE_CLEAR_YD), lone fairway trees excepted. */
+export const WOODS_LINE_CLEAR_YD = 7;
+/** Woods trees are old and big: multiplies canopy radius. */
+export const WOODS_RADIUS_SCALE = 1.2;
+/** ...and height, so fewer shots clear them and there is more room underneath. */
+export const WOODS_HEIGHT_SCALE = 1.35;
+/** Woods: lone trees standing in the fairway per hole [min, max], to go over, under or around. */
+export const WOODS_FAIRWAY_TREES: Range = [1, 3];
+/** Woods: a lone tree's trunk sits this share of the fairway's half width off the centerline [min, max]. */
+export const WOODS_FAIRWAY_TREE_OFFSET: Range = [0.35, 0.9];
+/** Woods: lone trees start this far from the tee along the hole. */
+export const WOODS_FAIRWAY_TREE_START_YD = 80;
+/** Woods: lone trees keep this far (along the hole) from every landing zone, so the safe landing stays open. */
+export const WOODS_LZ_CLEAR_YD = 25;
+/** Woods: lone trees stop this far short of the green's edge. */
+export const WOODS_GREEN_CLEAR_YD = 30;
 
 // ---- Tee box (6.2.6) ----
 /** Tee box half length along the hole [min, max]. */
@@ -484,6 +510,8 @@ export interface TierProfile {
   frontBunkerChance: number;
   /** Chance each side of the hole is lined with a row of trees just off the fairway. */
   treeLineChance: number;
+  /** Tree-heavy holes (the Trees setting, any tier): rows hang over the fairway and lone trees stand in it. Absent = off. */
+  woods?: boolean;
 }
 
 /** Holes the pro tier plays: pro's extra difficulty is in the swing and on the green, not the course. */
