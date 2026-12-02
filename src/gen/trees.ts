@@ -68,5 +68,23 @@ export function placeTrees(rng: Rng, lay: Layout, grid: Grid): TreeObstacle[] {
     );
     cluster(add(p, scale(perp(t), sd * lateral)));
   }
+
+  // Tree-lined fairways (pro+): a row down a side, just off the fairway edge, to the green.
+  if (lay.tier.treeLineChance > 0) {
+    for (const sd of [-1, 1]) {
+      if (rng.float() >= lay.tier.treeLineChance) continue;
+      const gap = range(rng, T.TREE_ROW_GAP_YD);
+      const end = lay.path.length - lay.greenRadius;
+      for (let s = T.TREE_START_YD; s < end; s += range(rng, T.TREE_ROW_SPACING_YD)) {
+        const { p, t } = pathAt(lay.path, s);
+        const [hl, hr] = lay.halfAt(s);
+        const r = range(rng, T.TREE_RADIUS_YD);
+        const height = range(rng, T.TREE_HEIGHT_YD);
+        const want = (sd > 0 ? hl : hr) + r + gap + range(rng, T.TREE_ROW_JITTER_YD);
+        const pos = add(p, scale(perp(t), sd * Math.min(want, lay.padAt(s) - T.TREE_EDGE_MARGIN_YD)));
+        if (fits(pos, r)) trees.push({ pos, radius: r, height });
+      }
+    }
+  }
   return trees;
 }

@@ -197,7 +197,7 @@ function buildHole(
   const bunkerRng = rng.fork('bunkers');
   const bunkers = [...landingBunkers(bunkerRng, lay), ...greenBunkers(bunkerRng, lay)];
   const ponds = water(rng.fork('water'), lay);
-  tierHazards(rng, lay, bunkers, ponds); // medium and hard only (tiers.ts)
+  tierHazards(rng, lay, bunkers, ponds); // medium, hard and pro+ only (tiers.ts)
 
   // Rasterise (6.2.8): later stamps win; out of bounds wins over everything.
   const grid = makeGrid(cols, rows, cell);

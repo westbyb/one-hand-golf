@@ -369,6 +369,12 @@ export const DOGLEG_TREE_LATERAL_YD: Range = [14, 28];
 export const DOGLEG_TREE_BACK_YD: Range = [15, 60];
 /** Extra margin over the tee-line fairness rule when placing trees. */
 export const TREE_TEE_MARGIN_YD = 1;
+/** Tree-lined sides (pro+): spacing along the hole between trees in the row [min, max]. */
+export const TREE_ROW_SPACING_YD: Range = [9, 16];
+/** Tree-lined sides: gap between the fairway edge and the canopy edge [min, max]. */
+export const TREE_ROW_GAP_YD: Range = [3, 7];
+/** Tree-lined sides: each tree's own wobble off the row, outward [min, max]. */
+export const TREE_ROW_JITTER_YD: Range = [0, 4];
 
 // ---- Tee box (6.2.6) ----
 /** Tee box half length along the hole [min, max]. */
@@ -470,12 +476,20 @@ export interface TierProfile {
   greenContourChance: number;
   /** Multiplies the rise of green contour features. */
   greenContourScale: number;
+  /** Added to the chance a landing zone gets a bunker on each side instead of one. */
+  lzBunkerPairBonus: number;
+  /** Landing-zone bunkers sit this much further into the fairway, pinching the landing area. */
+  lzBunkerInsetYd: number;
+  /** Chance of a wide bunker squarely in front of the green, so the run-up is blocked. */
+  frontBunkerChance: number;
+  /** Chance each side of the hole is lined with a row of trees just off the fairway. */
+  treeLineChance: number;
 }
 
 /** Holes the pro tier plays: pro's extra difficulty is in the swing and on the green, not the course. */
 export const PRO_HOLE_TIER = 'hard' as const;
 
-export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard', TierProfile>> = {
+export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard' | 'proplus', TierProfile>> = {
   easy: {
     diffFloor: 0,
     parLengthYd: PAR_LENGTH_YD,
@@ -496,6 +510,10 @@ export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard', TierProf
     lateralWaterChance: 0,
     greenContourChance: 0,
     greenContourScale: 1,
+    lzBunkerPairBonus: 0,
+    lzBunkerInsetYd: 0,
+    frontBunkerChance: 0,
+    treeLineChance: 0,
   },
   medium: {
     diffFloor: 0.5,
@@ -517,6 +535,10 @@ export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard', TierProf
     lateralWaterChance: 0.15,
     greenContourChance: 0.62,
     greenContourScale: 0.7,
+    lzBunkerPairBonus: 0,
+    lzBunkerInsetYd: 0,
+    frontBunkerChance: 0,
+    treeLineChance: 0,
   },
   hard: {
     diffFloor: 1,
@@ -538,6 +560,38 @@ export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard', TierProf
     lateralWaterChance: 0.35,
     greenContourChance: 1,
     greenContourScale: 1,
+    lzBunkerPairBonus: 0,
+    lzBunkerInsetYd: 0,
+    frontBunkerChance: 0,
+    treeLineChance: 0,
+  },
+  // Pro+ (with the pro swing): the test is where to put the ball, not the weather. Hard lengths
+  // and greens, calm air, but sand pinching every landing zone, the front of the green guarded
+  // and trees lining the fairways, so each shot needs a planned target and the right club.
+  proplus: {
+    diffFloor: 1,
+    parLengthYd: { 3: [150, 240], 4: [370, 480], 5: [520, 610] },
+    doglegChanceBonus: 0.2,
+    doglegAngleScale: 1.2,
+    fairwayScale: 0.95,
+    corridorScale: 0.85,
+    greenScale: 0.8,
+    greenBunkerBonus: 1,
+    greenFrontClear: 0.4,
+    lzBunkerBonus: 1,
+    waterBonus: 0.3,
+    frontPondShare: 0.9,
+    creekGreenClearYd: 8,
+    windScale: 0.6,
+    treeBonus: 1,
+    potBunkerChance: 0.7,
+    lateralWaterChance: 0.3,
+    greenContourChance: 0.85,
+    greenContourScale: 1,
+    lzBunkerPairBonus: 0.6,
+    lzBunkerInsetYd: 2.5,
+    frontBunkerChance: 0.75,
+    treeLineChance: 0.7,
   },
 };
 
@@ -560,6 +614,16 @@ export const POT_STAGGER_YD: Range = [-7, 7];
 export const POT_LZ_CLEAR_YD = 16;
 /** Outline wobble of pot bunkers (rounder than other bunkers). */
 export const POT_IRREGULARITY = 0.1;
+
+// ---- Bunker across the front of the green (tiers.ts, pro+) ----
+/** Front bunker sits within this angle either side of straight in front of the green (radians). */
+export const FRONT_BUNKER_ARC = 0.35;
+/** Front bunker radius [min, max]. */
+export const FRONT_BUNKER_RADIUS_YD: Range = [5, 8];
+/** Front bunker stretch across the line of play [min, max]. */
+export const FRONT_BUNKER_ASPECT: Range = [1.6, 2.3];
+/** Tries to fit the front bunker before giving up on it. */
+export const FRONT_BUNKER_TRIES = 4;
 
 // ---- Water down one side of the hole (tiers.ts) ----
 /** Lateral water starts this far along the hole, fraction of length [min, max]. */

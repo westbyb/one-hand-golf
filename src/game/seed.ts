@@ -58,7 +58,7 @@ function queryParams(search: string): URLSearchParams {
 /** Tier from ?tier= (null when absent or unknown). */
 export function parseTierParam(search: string): Tier | null {
   const v = queryParams(search).get(TIER_PARAM);
-  return v === 'easy' || v === 'medium' || v === 'hard' || v === 'pro' ? v : null;
+  return v === 'easy' || v === 'medium' || v === 'hard' || v === 'pro' || v === 'proplus' ? v : null;
 }
 
 /** Zero-based hole index from the 1-based ?hole= (0 when absent or invalid). */
