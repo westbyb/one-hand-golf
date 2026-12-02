@@ -127,7 +127,7 @@ dot in the middle of the pad shows the spin. How much bites depends on the surfa
 - **Green**: tap to toggle a green view from anywhere on the course: top-down over the whole
   green, turned so the line from the ball to the cup points up, slope marks showing. Tap again to
   return. Code: `render/camera.ts` (green mode), `ui/app.ts`.
-- **Menu**: bottom sheet with score card, settings (handedness, sound, haptics), new round, seed.
+- **Menu**: bottom sheet with score card, settings (hole tier, handedness, sound, haptics, trees), new round, seed.
   A sheet is only as tall as the page it shows (title, a line or two of text, its rows of
   buttons); the score card fills the thumb zone. Code: `ui/menu.ts`, panels in `ui/layout.ts`.
 
@@ -177,8 +177,13 @@ from rough and sand). It is drawn from a seeded stream so a round can be replaye
 - **Water**: +1 stroke. Drop where the ball last crossed into the water, on dry ground, no nearer
   the hole.
 - **Out of bounds** (outside the hole's corridor): +1 stroke, replay from the previous spot.
-- **Trees**: a ball below canopy height inside a canopy loses most of its speed and drops. A ball
-  above it flies over.
+- **Trees**: a tree is a trunk under a canopy. The canopy is an egg of leaves from its base
+  height (about a third of the way up the tree) to its top, as wide as the tree. Every yard the
+  ball flies through one takes 12% of its speed (and its spin and shape), so clipping a branch
+  costs a little and the middle of a big tree most of the shot. Under the canopy the air is open:
+  a low shot goes under the branches, and only the trunk is in the way (a flying ball bounces
+  back off it, a rolling ball stops against it). A ball above the tree flies over. No penalty
+  stroke.
 - **Stroke cap**: par + 5, then the ball is picked up and the hole is scored at the cap.
 
 ## 6. Hole generation
@@ -211,7 +216,10 @@ never used there.
    least 4 y from the edge on a flatter spot, clear of every bank.
 6. **Hazards**: bunkers beside landing zones and around the green; water (a pond beside the line,
    or sometimes a creek across it) on some holes; trees clustered in the rough and at dogleg
-   corners. Tee box is a small rectangle.
+   corners. Tee box is a small rectangle. With the Trees setting on Heavy (6.4) the same hole is
+   grown over as woods: five more clusters, a row down both sides whose branches hang up to 5 y
+   over the fairway, one to three lone trees standing in the fairway between the landing zones,
+   and every tree bigger (1.2x wide, 1.35x tall).
 7. **Wind**: direction and 0-15 mph per hole.
 8. **Rasterise**: stamp all shapes into a surface grid (1 y cells) for O(1) "what am I on"
    lookups. The renderer and the physics both read this grid, so they can never disagree.
@@ -268,6 +276,11 @@ front ponds on most watery par 3s and creeks close to greens, more pot bunkers, 
 trees lining one or both sides of the fairway. The landing zones stay 22 y wide and every green
 stays open from a side, so the safe line is always there for a player who picks it.
 
+Beside the tier, Settings has a Trees tile (Normal, Heavy), kept with the round and in shared
+links (`woods=1`) the same way. Heavy plays the same course as woods holes (6.2.6) on any tier:
+nothing else about the hole moves, so the two can be compared shot for shot. The tee line stays
+clear and the landing zones stay open, and the bot playtest runs on woods holes too.
+
 ## 7. Modes, scoring, saving
 
 - **Endless** (default): hole after hole, running score against par. A summary card every 9 holes.
@@ -292,7 +305,7 @@ no thick strokes, no bouncy animation, no faces on anything.
 | Green | `#7db35c`, smoother, thin lighter fringe |
 | Sand | `#d8c79a`, soft inner shadow at the lip, light grain |
 | Water | `#3d6c88` to `#2f566f` gradient, slow drifting highlights |
-| Trees | Layered canopy blobs `#2f5730` / `#3b6a39` in two layers, a darker body and sunlit crowns. From above the crowns lean out from the middle of the screen a little further than the body, so trees stand up as the view moves. A long soft shadow thrown by the sun, led from the foot by a thin trunk shadow, shorter up a rise and longer down a fall |
+| Trees | Layered canopy blobs `#2f5730` / `#3b6a39` in two layers, a darker body and sunlit crowns. From above the crowns lean out from the middle of the screen a little further than the body, so trees stand up as the view moves. In the player view a tree is a tapered trunk with a limb each side going up into a canopy drawn from its base to its top, the same egg the ball meets, with open air under it so the way under the branches can be seen. A long soft shadow thrown by the sun, led from the foot by a thin trunk shadow, shorter up a rise and longer down a fall |
 | Ball | White, lit as a sphere, hairline dark rim, a printed line and two dots that turn as it rolls, shadow that separates from the ball with height |
 | Pin | Thin pole, small red flag that leans with the wind; in the player view it stands at true height, so it grows as you close in. The cup is drawn larger while playing to the green and eases to true size when putting |
 | UI | Dark translucent panels, off-white text, one amber accent, system font |

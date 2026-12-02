@@ -56,7 +56,9 @@ Paths are relative to `src/`.
 | `STEEPNESS_LOSS` | sim/tuning.ts:58 | Steep landings (wedges) keep less speed | 0.3 | "Wedges skid on": raise |
 | `MIN_BOUNCE_VZ` | sim/tuning.ts:60 | Below this the ball stops bouncing and rolls, yd/s | 1.2 | "Too many tiny bounces": raise |
 | `SLOPE_GAIN` | sim/tuning.ts:64 | How hard green slopes pull the ball | 1.5 | "Putts break too much": lower (1.0). "Slopes don't matter": raise. Above about 1.4 a ball on the very steepest spots cannot rest and creeps on to flatter ground |
-| `TREE_SPEED_KEEP` | sim/tuning.ts:74 | Speed kept after hitting a canopy in flight | 0.15 | "Trees are too harsh": raise |
+| `TREE_BRANCH_KEEP_PER_YD` | sim/tuning.ts:85 | Speed (and spin and shape) a flying ball keeps for each yard it flies through a canopy: 0.88 is 12% lost a yard, about half the speed through 5 y of branches | 0.88 | "Trees are too harsh": raise (0.93). "Branches barely matter": lower (0.8) |
+| `TREE_TRUNK_FRAC` | sim/tuning.ts:86 | Trunk radius as a fraction of the canopy radius. Keep render `PLAYER_TRUNK_FRAC` at twice this so the trunk drawn is the trunk hit | 0.1 | "I keep hitting trunks I thought I missed": lower both |
+| `TREE_TRUNK_BOUNCE` / `TREE_TRUNK_GLANCE_KEEP` | sim/tuning.ts:88-89 | A flying ball off a trunk: share of its speed into the trunk it comes back with, and share of its speed along the trunk's face it keeps | 0.3 / 0.7 | "Ball rebounds too far off a trunk": lower the first. "A glancing trunk hit kills the shot": raise the second |
 | Lie spreads `powerSpread` / `angleSpread` | sim/tuning.ts:29-33 | Random spread per lie (fraction of power / radians) | 0.01 / 0.0087 fairway | "Too random": lower. "Too robotic": raise |
 | `SPIN_SWIPE_FULL_PX` | input/tuning.ts:109 | Spin after the strike: CSS px of swiping for full spin on one axis | 480 | "Spin is too touchy": raise. "Takes too many swipes": lower |
 | `SPIN_PER_SWIPE_MAX` | input/tuning.ts:110 | Most spin one swipe adds or takes off per axis | 0.25 | "Can't get full spin before it lands": raise. "Hard to add only a little": lower |
@@ -131,6 +133,11 @@ Paths are relative to `src/`.
 | `WATER_CHANCE` | gen/tuning.ts:277 | Chance of water [easy, hard] | [0, 0.45] | "Too much water": lower the second |
 | `LZ_BUNKER_CHANCE` | gen/tuning.ts:241 | Bunkers at landing zones [easy, hard] | [0.2, 0.75] | "Too many bunkers": lower |
 | `TREE_CLUSTERS_HARD` | gen/tuning.ts:335 | Tree clusters per hard hole | [3, 6] | "Too many trees": lower |
+| `TREE_BASE_FRAC` | gen/tuning.ts:379 | Bottom of a tree's canopy as a fraction of its height: the open air a ball can fly under | [0.28, 0.42] | "Can't get under the trees": raise (0.4 to 0.55). "Too easy to go under": lower |
+| `WOODS_TREE_BONUS` / `WOODS_TREE_LINE_CHANCE` | gen/tuning.ts:383, 385 | Trees setting on Heavy: extra clusters per hole, and the chance each side of the hole is lined with a row | 5 / 0.9 | "Not enough trees": raise the first (8). "Too boxed in": lower the second (0.6) |
+| `WOODS_ROW_GAP_YD` | gen/tuning.ts:387 | Heavy trees: gap from the fairway edge to the row's canopies; negative hangs branches over the fairway | [-5, 1] | "Fairways feel pinched": raise ([0, 4]). "Rows are easy to ignore": lower |
+| `WOODS_RADIUS_SCALE` / `WOODS_HEIGHT_SCALE` | gen/tuning.ts:391, 393 | Heavy trees: how much wider and taller than normal trees | 1.2 / 1.35 | "I just fly over everything": raise the height (1.6) |
+| `WOODS_FAIRWAY_TREES` | gen/tuning.ts:395 | Heavy trees: lone trees standing in the fairway per hole | [1, 3] | "Tree in my way too often": lower ([0, 1]) |
 | `CORRIDOR_PAD_YD` | gen/tuning.ts:53 | Out of bounds this far from the centreline | [60, 80] | "Too many out-of-bounds": raise |
 | `TERRAIN_CLIMB_EASY_YD` / `_HARD_YD` | gen/tuning.ts:594-596 | Height change of a hole's shape (climb, drop, valley, crest, terrace step) | [3,7] / [7,14] | "Courses feel flat": raise both. "Uphill holes too long": lower the hard range |
 | `TERRAIN_KIND_WEIGHTS` | gen/tuning.ts:585 | How often each hole shape is picked | rolling 1.5, up 2, down 2, valley 1.5, crest 1, terrace 1.5 | "Too many uphill holes": lower `uphill` |
