@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newCard, recordHole } from '../game';
-import { courseLabel, roundInProgress, scoreRows, shareLink, summaryLines, tierNote, totalLine } from './menulogic';
+import { courseLabel, roundInProgress, scoreRows, settingsText, shareLink, summaryLines, tierBlurb, tierNote, totalLine } from './menulogic';
 
 describe('score card rows', () => {
   it('lists holes with strokes, par and to-par, and a running total', () => {
@@ -60,12 +60,17 @@ describe('difficulty tier labels', () => {
     expect(courseLabel('daily', 'hard')).toBe('Daily, Hard');
   });
 
+  it('explains each difficulty on the settings page', () => {
+    for (const t of ['easy', 'medium', 'hard', 'pro'] as const) expect(settingsText(t, t)).toBe(tierBlurb(t));
+    expect(settingsText('pro', 'easy')).toContain('start with your next round');
+  });
+
   it('notes a tier change that waits for the next round', () => {
     expect(tierNote('medium', 'medium')).toBe('');
     expect(tierNote('hard', 'easy')).toContain('Hard holes start with your next round');
     expect(tierNote('pro', 'hard')).toContain('Pro holes start with your next round');
     expect(courseLabel('endless', 'pro')).toBe('Endless, Pro');
-    expect(courseLabel('daily', 'proplus')).toBe('Daily, Pro+');
+    expect(courseLabel('daily', 'hard')).toBe('Daily, Hard');
   });
 
   it('names tree-heavy holes as woods, on any tier', () => {

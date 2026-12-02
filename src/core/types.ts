@@ -199,10 +199,10 @@ export interface Rng {
 // Function signatures (implemented in gen/ and sim/).
 /**
  * Difficulty tier chosen by the player: easy is the original course, medium and hard play from
- * longer tees, pro plays the hard holes with less forgiving full swings and no putt line, and
- * proplus (Pro+) keeps the pro swing on calm holes whose test is course management.
+ * longer tees, and pro keeps the hard lengths on calm holes whose test is course management,
+ * with less forgiving full swings and no putt line.
  */
-export type Tier = 'easy' | 'medium' | 'hard' | 'pro' | 'proplus';
+export type Tier = 'easy' | 'medium' | 'hard' | 'pro';
 /** `woods`: the tree-heavy version of the same hole (the Trees setting), off when absent. */
 export type GenerateHole = (courseSeed: number, index: number, tier?: Tier, woods?: boolean) => Hole;
 export type SurfaceAt = (hole: Hole, p: Vec2) => Surface;

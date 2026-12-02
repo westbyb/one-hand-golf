@@ -21,7 +21,7 @@ export interface Settings {
   woods: boolean; // tree-heavy holes for new rounds (the Trees tile)
 }
 
-export const DEFAULT_SETTINGS: Settings = { leftHanded: false, sound: true, haptics: true, tier: 'easy', woods: false };
+export const DEFAULT_SETTINGS: Settings = { leftHanded: false, sound: true, haptics: true, tier: 'pro', woods: false };
 
 interface Envelope {
   v: number;
@@ -55,7 +55,7 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 const isVec = (x: unknown): boolean => isObj(x) && isNum(x.x) && isNum(x.y);
 const PHASES = ['intro', 'aiming', 'swinging', 'ballMoving', 'penalty', 'holed', 'scoreCard'];
 const MODES = ['endless', 'seeded', 'daily'];
-const TIERS: readonly unknown[] = ['easy', 'medium', 'hard', 'pro', 'proplus'] satisfies Tier[];
+const TIERS: readonly unknown[] = ['easy', 'medium', 'hard', 'pro'] satisfies Tier[];
 
 export function saveSettings(storage: KeyValueStorage, s: Settings): boolean {
   return write(storage, SAVE_KEY_SETTINGS, s);
@@ -70,6 +70,7 @@ export function loadSettings(storage: KeyValueStorage): Settings {
     if (k !== 'tier' && typeof d[k] === 'boolean') out[k] = d[k] as boolean;
   }
   if (TIERS.includes(d.tier)) out.tier = d.tier as Tier;
+  else if (d.tier === 'proplus') out.tier = 'pro'; // Pro+ was merged into Pro
   return out;
 }
 
