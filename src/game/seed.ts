@@ -1,7 +1,6 @@
 ﻿// Modes and seeds: parse ?seed=, build a share link, daily seed from the date.
 import { hash } from '../core/rng';
 import type { Tier } from '../core/types';
-import { DAILY_START_SPAN } from './tuning';
 
 export type Mode = 'endless' | 'seeded' | 'daily';
 
@@ -85,11 +84,6 @@ export function dateKey(d: Date): string {
 /** Same course for everyone on a given date key. */
 export function dailySeed(key: string): number {
   return hash(DAILY_SALT, hashString(key));
-}
-
-/** Zero-based hole a new endless round opens on today: changes with the date, same for everyone on that date. */
-export function dailyStartHole(key: string): number {
-  return DAILY_START_SPAN <= 1 ? 0 : hash(DAILY_SALT ^ 1, hashString(key)) % DAILY_START_SPAN;
 }
 
 export interface SeedChoice {

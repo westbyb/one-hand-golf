@@ -302,7 +302,10 @@ clear and the landing zones stay open, and the bot playtest runs on woods holes 
   people can play the same course.
 - **Daily**: seed taken from today's date. Same course for everyone that day.
 - **Saving**: `localStorage` holds settings, the current round (seed, hole number, strokes, ball
-  position), the score card and bests. A reload resumes mid-hole.
+  position), the score card and bests. A reload resumes mid-hole. Each save notes the date: an
+  endless or daily round left from an earlier day is not resumed, and the player starts a fresh
+  course on hole 1 (a new endless course, or today's daily), so every day is a new course to play
+  9, 18 or as many holes as they like. Bests carry over; a shared-seed round always resumes.
 
 ## 8. Look and camera
 

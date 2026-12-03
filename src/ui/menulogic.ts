@@ -30,7 +30,7 @@ export function totalLine(card: ScoreCard): string {
 
 /** True when starting something new would throw away play (a stroke taken or a hole finished). */
 export function roundInProgress(r: { strokes: number; holeIndex: number; played: number }): boolean {
-  return r.strokes > 0 || r.played > 0; // a round opened on a later hole (daily start) is still fresh
+  return r.strokes > 0 || r.holeIndex > 0 || r.played > 0;
 }
 
 export function modeLabel(mode: Mode): string {
