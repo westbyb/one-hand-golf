@@ -181,3 +181,24 @@ describe('resume', () => {
   });
 });
 
+describe('course themes', () => {
+  it('shape the first 18 holes only, and survive a save', () => {
+    const asked: [number, string | undefined][] = [];
+    const gen: GenerateHole = (seed, index, tier, woods, theme) => {
+      asked.push([index, theme]);
+      return generate(seed, index, tier, woods);
+    };
+    const r = Round.start({ mode: 'endless', seed: 3, theme: 'links', generate: gen, holeIndex: 17 });
+    void r.hole;
+    expect(r.themeAt(0)).toBe('links');
+    expect(r.themeAt(18)).toBeNull();
+    const st = fakeStorage();
+    saveRound(st, r);
+    const back = loadRound(st, gen)!;
+    expect(back.theme).toBe('links');
+    const late = Round.start({ mode: 'endless', seed: 3, theme: 'links', generate: gen, holeIndex: 18 });
+    void late.hole;
+    expect(asked).toEqual([[17, 'links'], [18, undefined]]);
+    expect(Round.start({ mode: 'endless', seed: 3, generate }).snapshot().theme).toBeUndefined();
+  });
+});

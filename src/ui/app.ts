@@ -2,8 +2,8 @@
 // requestAnimationFrame render with interpolation (DESIGN 10.4), behind the one-thumb HUD.
 import { Surface, type BallEvent, type BallState, type Club, type SwingResult, type Vec2 } from '../core/types';
 import {
-  Round, carryOverGround, clearRound, dailySeed, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseHoleParam, parseSeedParam, parseTierParam, parseWoodsParam, roundExpired, saveRound, saveSettings, savedRoundDay,
-  type KeyValueStorage, type Mode, type Settings, type ShotOutcome,
+  Round, carryOverGround, clearRound, dailySeed, dailyTheme, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseHoleParam, parseSeedParam, parseThemeParam, parseTierParam, parseWoodsParam, roundExpired, saveRound, saveSettings, savedRoundDay,
+  THEMED_HOLES, type KeyValueStorage, type Mode, type Settings, type ShotOutcome,
 } from '../game';
 import { AimControl, wrapAngle } from '../input/aim';
 import type { Hand } from '../input/tuning';
@@ -18,6 +18,7 @@ import { Hud, type MessageText } from './hud';
 import { ClubPicker } from './clubpicker';
 import { FixedStep } from './loop';
 import { Menu } from './menu';
+import { themeIntro } from './menulogic';
 import { GIMME_NOTE, padPutt, puttAimYd, PuttLine } from './putting';
 import { SwingPad } from './swingpad';
 import { attachSpinPad } from './spinpad';
@@ -125,7 +126,7 @@ export class Game {
       settings: () => this.settings,
       setSettings: (s) => this.applySettings(s),
       card: () => this.round.card,
-      course: () => ({ seed: this.round.seed, mode: this.round.mode, strokes: this.round.strokes, holeIndex: this.round.holeIndex, tier: this.round.tier, woods: this.round.woods }),
+      course: () => ({ seed: this.round.seed, mode: this.round.mode, strokes: this.round.strokes, holeIndex: this.round.holeIndex, tier: this.round.tier, woods: this.round.woods, theme: this.round.theme }),
       startCourse: (mode, seed) => this.startCourse(mode, seed),
       dismissSummary: () => {
         this.menuOpen = false; // the summary sheet set it; leaving it on would freeze the next hole
@@ -173,19 +174,22 @@ export class Game {
       const tier = linkTier ?? this.settings.tier;
       // A link with a tier says exactly which holes it means; a bare seed plays the player's own settings.
       const woods = parseWoodsParam(location.search) || (linkTier === null && this.settings.woods);
-      return Round.start({ mode: 'seeded', seed: urlSeed, card: newCard(saved?.card.bests), tier, woods, holeIndex: parseHoleParam(location.search) });
+      return Round.start({ mode: 'seeded', seed: urlSeed, card: newCard(saved?.card.bests), tier, woods, theme: parseThemeParam(location.search), holeIndex: parseHoleParam(location.search) });
     }
     if (expired && saved.mode === 'daily') {
-      return Round.start({ mode: 'daily', seed: dailySeed(today), card: newCard(saved.card.bests), tier: this.settings.tier, woods: this.settings.woods });
+      return Round.start({ mode: 'daily', seed: dailySeed(today), card: newCard(saved.card.bests), tier: this.settings.tier, woods: this.settings.woods, theme: dailyTheme(today) });
     }
-    return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests), tier: this.settings.tier, woods: this.settings.woods });
+    return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests), tier: this.settings.tier, woods: this.settings.woods, theme: dailyTheme(today) });
   }
 
   /** Endless (fresh seed), daily (today's seed) or a given seed; the URL follows the course. */
   private startCourse(mode: Mode, seed?: number): void {
     clearRound(this.storage);
-    const s = mode === 'daily' ? dailySeed(dateKey(new Date())) : mode === 'seeded' ? (seed ?? freshSeed()) : freshSeed();
-    this.round = Round.start({ mode, seed: s, card: newCard(this.round.card.bests), tier: this.settings.tier, woods: this.settings.woods });
+    const today = dateKey(new Date());
+    const s = mode === 'daily' ? dailySeed(today) : mode === 'seeded' ? (seed ?? freshSeed()) : freshSeed();
+    // Endless and daily rounds open on today's themed course; a typed seed plays its plain holes.
+    const theme = mode === 'seeded' ? null : dailyTheme(today);
+    this.round = Round.start({ mode, seed: s, card: newCard(this.round.card.bests), tier: this.settings.tier, woods: this.settings.woods, theme });
     const url = new URL(location.href);
     if (mode === 'seeded') url.searchParams.set(SEED_PARAM, String(s));
     else url.searchParams.delete(SEED_PARAM);
@@ -259,7 +263,7 @@ export class Game {
     this.ball = restBall(h.tee);
     this.message = {
       title: `Hole ${this.round.holeIndex + 1}`,
-      lines: [`Par ${h.par} · ${Math.round(h.lengthYd)} yards`],
+      lines: [`Par ${h.par} · ${Math.round(h.lengthYd)} yards`, ...themeIntro(this.round.theme, this.round.holeIndex, THEMED_HOLES)],
     };
   }
 

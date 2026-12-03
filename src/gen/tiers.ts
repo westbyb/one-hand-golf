@@ -1,18 +1,22 @@
 // Difficulty tiers (player setting): the profile for a tier, and the hazards only medium, hard
 // and pro holes get. Easy profiles have zero chances, so easy holes never reach these.
-import type { Rng, Tier, Vec2 } from '../core/types';
+import type { CourseTheme, Rng, Tier, Vec2 } from '../core/types';
 import { add, angleOf, fromAngle, perp, scale } from '../core/vec';
 import { distToPolygonEdge, pathAt, pointInPolygon, polygonsTouch, rayToPolygon, resample } from './geom';
 import type { Layout } from './layout';
 import { blob, ribbon } from './shapes';
 import * as T from './tuning';
 import type { TierProfile } from './tuning';
+import { themeProfile } from './themes';
 import { intRange, range, side } from './util';
 
-/** Tuning profile of a tier; easy when none is given. `woods` adds the tree-heavy set-up on top. */
-export const tierProfile = (tier: Tier = 'easy', woods = false): TierProfile => {
-  const p = T.TIER_PROFILES[tier] ?? T.TIER_PROFILES.easy;
-  if (!woods) return p;
+/**
+ * Tuning profile of a tier; easy when none is given. A course theme reshapes it (themes.ts), and
+ * `woods` (the player's Trees setting, or a woodland theme) adds the tree-heavy set-up on top.
+ */
+export const tierProfile = (tier: Tier = 'easy', woods = false, theme?: CourseTheme): TierProfile => {
+  const p = themeProfile(T.TIER_PROFILES[tier] ?? T.TIER_PROFILES.easy, theme);
+  if (!woods && theme !== 'woodland') return p;
   return { ...p, woods: true, treeBonus: p.treeBonus + T.WOODS_TREE_BONUS, treeLineChance: Math.max(p.treeLineChance, T.WOODS_TREE_LINE_CHANCE) };
 };
 

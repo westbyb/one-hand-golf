@@ -23,6 +23,7 @@ export function placeTrees(rng: Rng, lay: Layout, grid: Grid): TreeObstacle[] {
   const lineClear = woods ? T.WOODS_LINE_CLEAR_YD : T.TREE_LINE_CLEAR_YD;
   const rScale = woods ? T.WOODS_RADIUS_SCALE : 1;
   const hScale = woods ? T.WOODS_HEIGHT_SCALE : 1;
+  const treeScale = lay.tier.treeScale ?? 1; // course themes: links are bare, sandbelts sparse
   // Canopy bases come from their own stream, so trees stand where they did before they had one.
   const baseRng = rng.fork('base');
   const plant = (pos: Vec2, radius: number, height: number): void => {
@@ -65,7 +66,7 @@ export function placeTrees(rng: Rng, lay: Layout, grid: Grid): TreeObstacle[] {
     const dirIn = norm(sub(p, lay.centerline[i]));
     const dirOut = norm(sub(lay.centerline[i + 2], p));
     const turn = Math.acos(Math.max(-1, Math.min(1, dot(dirIn, dirOut))));
-    if (turn < T.DOGLEG_TREE_MIN_TURN || rng.float() >= atDiff(T.DOGLEG_TREE_CHANCE, lay.diff)) return;
+    if (turn < T.DOGLEG_TREE_MIN_TURN || rng.float() >= atDiff(T.DOGLEG_TREE_CHANCE, lay.diff) * treeScale) return;
     const inside = norm(sub(dirOut, dirIn));
     const half = Math.max(...lay.halfAt(lay.lzS[i]));
     const lateral = half + range(rng, T.DOGLEG_TREE_LATERAL_YD);
@@ -73,7 +74,7 @@ export function placeTrees(rng: Rng, lay: Layout, grid: Grid): TreeObstacle[] {
   });
 
   // Rough clusters along the hole.
-  const clusters = intRange(rng, blend(T.TREE_CLUSTERS_EASY, T.TREE_CLUSTERS_HARD, lay.diff)) + lay.tier.treeBonus;
+  const clusters = Math.round(intRange(rng, blend(T.TREE_CLUSTERS_EASY, T.TREE_CLUSTERS_HARD, lay.diff)) * treeScale) + lay.tier.treeBonus;
   for (let c = 0; c < clusters; c++) {
     const s = rng.range(T.TREE_START_YD, lay.path.length + T.TREE_PAST_GREEN_YD);
     const { p, t } = pathAt(lay.path, s);

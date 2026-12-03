@@ -512,6 +512,14 @@ export interface TierProfile {
   treeLineChance: number;
   /** Tree-heavy holes (the Trees setting, any tier): rows hang over the fairway and lone trees stand in it. Absent = off. */
   woods?: boolean;
+  /** Multiplies the rough tree clusters and the dogleg-corner tree chance (course themes). Absent = 1. */
+  treeScale?: number;
+  /** Multiplies the hole's overall climb, dip, crest or step (course themes). Absent = 1. */
+  climbScale?: number;
+  /** Multiplies the ground's swells and mounds (course themes). Absent = 1. */
+  moundScale?: number;
+  /** Chance of a second pond beside the line, besides the hole's usual water (course themes). Absent = 0. */
+  extraPondChance?: number;
 }
 
 export const TIER_PROFILES: Readonly<Record<'easy' | 'medium' | 'hard' | 'pro', TierProfile>> = {

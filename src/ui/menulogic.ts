@@ -1,5 +1,5 @@
 ﻿// Pure logic behind the menu sheet (no DOM): score card rows, share, "round in progress".
-import type { Tier } from '../core/types';
+import type { CourseTheme, Tier } from '../core/types';
 import type { Mode, NineSummary, ScoreCard } from '../game';
 import { formatToPar, scoreName } from './format';
 
@@ -56,9 +56,42 @@ export function holesLabel(tier: Tier, woods = false): string {
   return woods ? `${tierLabel(tier)} woods` : tierLabel(tier);
 }
 
-/** Menu title for a course: the mode, plus its holes when they are not plain easy. */
-export function courseLabel(mode: Mode, tier: Tier, woods = false): string {
-  return tier === 'easy' && !woods ? modeLabel(mode) : `${modeLabel(mode)}, ${holesLabel(tier, woods)}`;
+/** Short name of a course theme. */
+export function themeLabel(theme: CourseTheme): string {
+  switch (theme) {
+    case 'links': return 'Links';
+    case 'lakes': return 'Lakeside';
+    case 'sandbelt': return 'Sandbelt';
+    case 'woodland': return 'Woodland';
+    case 'highlands': return 'Highlands';
+    case 'target': return 'Target golf';
+  }
+}
+
+/** What a theme's holes are like, shown when its course opens. */
+export function themeBlurb(theme: CourseTheme): string {
+  switch (theme) {
+    case 'links': return 'Open, windy and rolling, with pot bunkers and hardly a tree.';
+    case 'lakes': return 'Water in play on most holes.';
+    case 'sandbelt': return 'Sand at every landing and round every green.';
+    case 'woodland': return 'Tight fairways through tall trees.';
+    case 'highlands': return 'Big climbs and drops on rumpled ground.';
+    case 'target': return 'Short holes to small, sloping greens.';
+  }
+}
+
+/** Hole intro lines for a themed round: today's course opening on hole 1, and where it ends. */
+export function themeIntro(theme: CourseTheme | null, holeIndex: number, themedHoles: number): string[] {
+  if (!theme) return [];
+  if (holeIndex === 0) return [`Today's course: ${themeLabel(theme)}`, themeBlurb(theme)];
+  if (holeIndex === themedHoles) return [`${themeLabel(theme)} course done. Mixed holes from here.`];
+  return [];
+}
+
+/** Menu title for a course: the mode, plus its holes when they are not plain easy, plus the theme of the holes being played. */
+export function courseLabel(mode: Mode, tier: Tier, woods = false, theme: CourseTheme | null = null): string {
+  const base = tier === 'easy' && !woods ? modeLabel(mode) : `${modeLabel(mode)}, ${holesLabel(tier, woods)}`;
+  return theme ? `${base} · ${themeLabel(theme)}` : base;
 }
 
 /** Settings page note when the chosen holes (tier, trees) differ from the round being played. */

@@ -3,6 +3,7 @@ import { Surface } from '../core/types';
 
 export const STROKE_CAP_OVER_PAR = 5; // DESIGN 5.4: ball is picked up at par + 5
 export const HOLES_PER_SUMMARY = 9; // DESIGN 7: summary card every 9 holes
+export const THEMED_HOLES = 18; // DESIGN 7: the day's course theme shapes this many opening holes, then holes are mixed
 export const WATER_PENALTY = 1; // strokes added for water
 export const OOB_PENALTY = 1; // strokes added for out of bounds
 export const DROP_SEARCH_STEP_YD = 1; // yards between search rings when looking for a dry drop spot

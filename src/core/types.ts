@@ -203,8 +203,14 @@ export interface Rng {
  * with less forgiving full swings and no putt line.
  */
 export type Tier = 'easy' | 'medium' | 'hard' | 'pro';
-/** `woods`: the tree-heavy version of the same hole (the Trees setting), off when absent. */
-export type GenerateHole = (courseSeed: number, index: number, tier?: Tier, woods?: boolean) => Hole;
+/**
+ * Style shared by the first 18 holes of a day's course (gen/themes.ts): open windy links, water,
+ * sand, forest, big hills, or short holes to small greens. Picked by the date (game/seed.ts).
+ */
+export type CourseTheme = 'links' | 'lakes' | 'sandbelt' | 'woodland' | 'highlands' | 'target';
+export const COURSE_THEMES: readonly CourseTheme[] = ['links', 'lakes', 'sandbelt', 'woodland', 'highlands', 'target'];
+/** `woods`: the tree-heavy version of the same hole (the Trees setting), off when absent. `theme`: the course style, none when absent. */
+export type GenerateHole = (courseSeed: number, index: number, tier?: Tier, woods?: boolean, theme?: CourseTheme) => Hole;
 export type SurfaceAt = (hole: Hole, p: Vec2) => Surface;
 /** Ground slope on the green at p; yards of fall per yard, pointing downhill. */
 export type GreenSlopeAt = (hole: Hole, p: Vec2) => Vec2;

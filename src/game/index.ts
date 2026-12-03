@@ -6,7 +6,8 @@ export { suggestShot, pickClub, effectiveCarry, carryOverGround } from './sugges
 export type { ShotSuggestion } from './suggest';
 export { emptyBests, newCard, nineSummary, recordHole, runningToPar } from './scoring';
 export type { Bests, HoleScore, NineSummary, ScoreCard } from './scoring';
-export { buildSeedLink, dailySeed, dateKey, parseHoleParam, parseSeedParam, parseTierParam, parseWoodsParam, resolveSeed, seedFromText } from './seed';
+export { buildSeedLink, dailySeed, dailyTheme, dateKey, parseHoleParam, parseSeedParam, parseThemeParam, parseTierParam, parseWoodsParam, resolveSeed, seedFromText } from './seed';
 export type { Mode, SeedChoice } from './seed';
 export { DEFAULT_SETTINGS, clearRound, loadCard, loadRound, roundExpired, savedRoundDay, loadSettings, saveCard, saveRound, saveSettings } from './save';
 export type { KeyValueStorage, Settings } from './save';
+export { THEMED_HOLES } from './tuning';

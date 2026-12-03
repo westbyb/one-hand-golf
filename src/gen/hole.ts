@@ -1,6 +1,6 @@
 // Procedural hole generator (DESIGN.md 6.2), with fairness retries and a plain fallback (6.3).
 import { createRng, hash } from '../core/rng';
-import type { GenerateHole, Hole, HoleRough, HoleTerrain, Rng, SurfaceAt, Tier, Vec2 } from '../core/types';
+import type { CourseTheme, GenerateHole, Hole, HoleRough, HoleTerrain, Rng, SurfaceAt, Tier, Vec2 } from '../core/types';
 import { Surface } from '../core/types';
 import { add, clamp, fromAngle, norm, rotate, scale, sub } from '../core/vec';
 import { checkFairness } from './fairness';
@@ -288,22 +288,22 @@ function holeBasics(courseSeed: number, index: number, prof: TierProfile): { par
 const attemptRng = (seed: number, attempt: number): Rng => createRng(hash(seed, ATTEMPT_SALT + attempt));
 
 /** The hole plus how many attempts it took (MAX_ATTEMPTS + 1 means the plain fallback). */
-export function generateHoleInfo(courseSeed: number, index: number, tier?: Tier, woods?: boolean): { hole: Hole; attempts: number } {
-  const prof = tierProfile(tier, woods);
+export function generateHoleInfo(courseSeed: number, index: number, tier?: Tier, woods?: boolean, theme?: CourseTheme): { hole: Hole; attempts: number } {
+  const prof = tierProfile(tier, woods, theme);
   const { par, lengthYd, diff, seed } = holeBasics(courseSeed, index, prof);
   for (let attempt = 0; attempt < T.MAX_ATTEMPTS; attempt++) {
     const c = buildHole(courseSeed, index, par, lengthYd, diff, attemptRng(seed, attempt), false, prof);
     if (checkFairness(c.hole).length === 0) return { hole: finish(c), attempts: attempt + 1 };
   }
-  return { hole: generateFallbackHole(courseSeed, index, tier, woods), attempts: T.MAX_ATTEMPTS + 1 };
+  return { hole: generateFallbackHole(courseSeed, index, tier, woods, theme), attempts: T.MAX_ATTEMPTS + 1 };
 }
 
 /** The plain, hazard-light template used after MAX_ATTEMPTS failed attempts. */
-export function generateFallbackHole(courseSeed: number, index: number, tier?: Tier, woods?: boolean): Hole {
-  const prof = tierProfile(tier, woods);
+export function generateFallbackHole(courseSeed: number, index: number, tier?: Tier, woods?: boolean, theme?: CourseTheme): Hole {
+  const prof = tierProfile(tier, woods, theme);
   const { par, lengthYd, diff, seed } = holeBasics(courseSeed, index, prof);
   return finish(buildHole(courseSeed, index, par, lengthYd, diff, attemptRng(seed, T.MAX_ATTEMPTS), true, prof));
 }
 
-/** Hole `index` of course `courseSeed`; same inputs always give the same hole. `woods` is the same hole in a forest. */
-export const generateHole: GenerateHole = (courseSeed, index, tier, woods) => generateHoleInfo(courseSeed, index, tier, woods).hole;
+/** Hole `index` of course `courseSeed`; same inputs always give the same hole. `woods` is the same hole in a forest; `theme` restyles it. */
+export const generateHole: GenerateHole = (courseSeed, index, tier, woods, theme) => generateHoleInfo(courseSeed, index, tier, woods, theme).hole;

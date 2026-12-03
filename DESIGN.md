@@ -301,7 +301,21 @@ clear and the landing zones stay open, and the bot playtest runs on woods holes 
 - **Seeded**: the course seed is shown in the menu and can be set from the URL (`?seed=`), so two
   people can play the same course.
 - **Daily**: seed taken from today's date. Same course for everyone that day.
-- **Saving**: `localStorage` holds settings, the current round (seed, hole number, strokes, ball
+- **Course of the day**: the first 18 holes of an endless or daily round share one theme, picked
+  by the date and the same for everyone that day, so the opening 18 play as one course. From hole
+  19 on, holes are mixed again. The themes take turns in a fixed rotation, so each one comes back
+  every six days. It shows in the menu title and in the hole 1 intro. A theme changes
+  the player's tier settings rather than replacing them, so easy stays easy (`gen/themes.ts`):
+  - **Links**: wide open and windy, pot bunkers, hardly a tree, low rolling ground.
+  - **Lakeside**: water in play on most holes, often two ponds, ponds in front of par 3 greens.
+  - **Sandbelt**: sand at every landing zone and around every green, no water, few trees.
+  - **Woodland**: the tree-heavy holes of the Trees setting.
+  - **Highlands**: big climbs and drops, rumpled ground, more doglegs, more wind.
+  - **Target golf**: holes about 14% shorter, small contoured greens, a guarded front.
+
+  Shared links carry the theme (`?theme=`) so a friend gets the same holes; a typed seed plays
+  without one.
+- **Saving**: `localStorage` holds settings, the current round (seed, theme, hole number, strokes, ball
   position), the score card and bests. A reload resumes mid-hole. Each save notes the date: an
   endless or daily round left from an earlier day is not resumed, and the player starts a fresh
   course on hole 1 (a new endless course, or today's daily), so every day is a new course to play
