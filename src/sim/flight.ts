@@ -3,6 +3,7 @@ import type { BallState, Hole, HoleTerrain, Vec2 } from '../core/types';
 import { terrainHeight } from '../gen/terrain';
 import {
   DRAG_K,
+  CARRY_MEMO_LEVELS,
   DT,
   GRAVITY,
   MIN_DESCENT_TAN,
@@ -24,6 +25,9 @@ export function windVector(hole: Hole): Vec2 {
 
 /** 0..1 share of the full wind felt at height z. */
 export function windHeightFactor(z: number): number {
+  // Exact shortcuts for the ground and above full height: the same values without the pow.
+  if (z <= 0) return 0;
+  if (z >= WIND_FULL_HEIGHT) return 1;
   return Math.min(1, Math.pow(Math.max(z, 0) / WIND_FULL_HEIGHT, WIND_HEIGHT_EXP));
 }
 
@@ -34,7 +38,7 @@ export function windHeightFactor(z: number): number {
  * the ball, so over terrain it also changes as the ground rises or falls beneath the flight.
  */
 export function stepFlight(b: BallState, wind: Vec2, dt: number, terrain?: HoleTerrain): boolean {
-  const hf = windHeightFactor(b.z);
+  const hf = wind.x === 0 && wind.y === 0 ? 0 : windHeightFactor(b.z); // calm air: the factor cannot matter
   const rx = b.vel.x - wind.x * hf;
   const ry = b.vel.y - wind.y * hf;
   const rz = b.vz;
@@ -96,15 +100,28 @@ export function carryForSpeed(speed: number, loftRad: number): number {
   return b.pos.x;
 }
 
+const carryMemo = new Map<string, number>();
+
+/** carryForSpeed, memoised for the speeds every search shares (the top of its bisection tree). */
+function sharedCarry(speed: number, loftRad: number): number {
+  const key = speed + '|' + loftRad;
+  const hit = carryMemo.get(key);
+  if (hit !== undefined) return hit;
+  const c = carryForSpeed(speed, loftRad);
+  carryMemo.set(key, c);
+  return c;
+}
+
 /** Launch speed (yd/s) that carries the given distance at the given launch angle. */
 export function launchSpeedForCarry(carryYd: number, loftRad: number): number {
   if (carryYd <= 0) return 0;
   let hi = 40;
-  while (carryForSpeed(hi, loftRad) < carryYd && hi < 4000) hi *= 2;
+  while (sharedCarry(hi, loftRad) < carryYd && hi < 4000) hi *= 2;
   let lo = 0;
   for (let i = 0; i < 22; i++) {
     const mid = (lo + hi) / 2;
-    if (carryForSpeed(mid, loftRad) < carryYd) lo = mid;
+    const carry = i < CARRY_MEMO_LEVELS ? sharedCarry(mid, loftRad) : carryForSpeed(mid, loftRad);
+    if (carry < carryYd) lo = mid;
     else hi = mid;
   }
   return (lo + hi) / 2;

@@ -23,21 +23,31 @@ function latticeValue(seed: number, x: number, y: number): number {
   return hash(seed ^ Math.imul(y | 0, 0x2c1b3c6d), x | 0) * INV32;
 }
 
-/** Smooth value noise in -1..1 with features about `step` yards apart. */
-function noise(seed: number, x: number, y: number, step: number): number {
-  const fx = x / step;
-  const fy = y / step;
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  let u = fx - x0;
-  let v = fy - y0;
-  u = u * u * (3 - 2 * u);
-  v = v * v * (3 - 2 * v);
-  const a = latticeValue(seed, x0, y0);
-  const b = latticeValue(seed, x0 + 1, y0);
-  const c = latticeValue(seed, x0, y0 + 1);
-  const d = latticeValue(seed, x0 + 1, y0 + 1);
-  return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+/**
+ * Smooth value noise in -1..1 with features about `step` yards apart. Neighbouring cells share a
+ * lattice square, so the sampler keeps the last square's corner hashes instead of rehashing them.
+ */
+function noiseSampler(seed: number, step: number): (x: number, y: number) => number {
+  let x0 = NaN, y0 = NaN, a = 0, b = 0, c = 0, d = 0;
+  return (x, y) => {
+    const fx = x / step;
+    const fy = y / step;
+    const nx = Math.floor(fx);
+    const ny = Math.floor(fy);
+    if (nx !== x0 || ny !== y0) {
+      x0 = nx;
+      y0 = ny;
+      a = latticeValue(seed, x0, y0);
+      b = latticeValue(seed, x0 + 1, y0);
+      c = latticeValue(seed, x0, y0 + 1);
+      d = latticeValue(seed, x0 + 1, y0 + 1);
+    }
+    let u = fx - x0;
+    let v = fy - y0;
+    u = u * u * (3 - 2 * u);
+    v = v * v * (3 - 2 * v);
+    return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+  };
 }
 
 /** One pass of the exact squared distance transform along a line of n samples (lower envelope of parabolas). */
@@ -78,7 +88,13 @@ export function cellDistance(grid: Hole['grid'], sources: ReadonlySet<Surface>):
   const d2 = new Float64Array(cols * rows);
   for (let i = 0; i < d2.length; i++) d2[i] = sources.has(data[i] as Surface) ? 0 : FAR;
   for (let c = 0; c < cols; c++) {
-    for (let r = 0; r < rows; r++) f[r] = d2[r * cols + c];
+    let any = false;
+    for (let r = 0; r < rows; r++) {
+      f[r] = d2[r * cols + c];
+      if (f[r] === 0) any = true;
+    }
+    // A column with no source stays exactly FAR (the integer arithmetic is exact), so skip it.
+    if (!any) continue;
     pass(f, rows, o, v, z);
     for (let r = 0; r < rows; r++) d2[r * cols + c] = o[r];
   }
@@ -103,6 +119,8 @@ export function buildRough(hole: RoughHole, diff: number): HoleRough {
   const mown = cellDistance(g, MOWN);
   const kept = cellDistance(g, KEPT);
   const seed = hash(hash(hole.courseSeed, hole.index), NOISE_SALT);
+  const broad = noiseSampler(seed, T.ROUGH_WOBBLE_BROAD_YD);
+  const fine = noiseSampler(seed + 1, T.ROUGH_WOBBLE_FINE_YD);
   const data = new Uint8Array(g.cols * g.rows);
   for (let r = 0; r < g.rows; r++) {
     const y = (r + 0.5) * g.cell;
@@ -116,8 +134,8 @@ export function buildRough(hole: RoughHole, diff: number): HoleRough {
         const x = (c + 0.5) * g.cell;
         const w =
           T.ROUGH_DEEP_WOBBLE_YD *
-          ((1 - T.ROUGH_WOBBLE_FINE_MIX) * noise(seed, x, y, T.ROUGH_WOBBLE_BROAD_YD) +
-            T.ROUGH_WOBBLE_FINE_MIX * noise(seed + 1, x, y, T.ROUGH_WOBBLE_FINE_YD));
+          ((1 - T.ROUGH_WOBBLE_FINE_MIX) * broad(x, y) +
+            T.ROUGH_WOBBLE_FINE_MIX * fine(x, y));
         depth += w * ramp;
         // Kept surrounds: no deep rough near the green or the tee.
         const inside = T.ROUGH_APRON_YD - (kept[i] * g.cell + w);
