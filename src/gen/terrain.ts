@@ -216,7 +216,7 @@ export function buildTerrain(
 
   // The hole's overall shape along the centreline.
   const kind = pickKind(rng);
-  const climb = range(rng, blend(T.TERRAIN_CLIMB_EASY_YD, T.TERRAIN_CLIMB_HARD_YD, d)) * mul * (lay.par === 3 ? T.TERRAIN_PAR3_CLIMB_MUL : 1);
+  const climb = range(rng, blend(T.TERRAIN_CLIMB_EASY_YD, T.TERRAIN_CLIMB_HARD_YD, d)) * mul * (lay.par === 3 ? T.TERRAIN_PAR3_CLIMB_MUL : 1) * (lay.tier.climbScale ?? 1);
   const drift = range(rng, T.TERRAIN_DRIFT_YD) * mul;
   const stepAt = range(rng, T.TERRAIN_TERRACE_AT);
   const stepHalf = range(rng, T.TERRAIN_TERRACE_HALF_YD);
@@ -238,8 +238,8 @@ export function buildTerrain(
   // Texture and the corridor's cross section.
   const swell = lattice(rng, width, height, T.TERRAIN_SWELL_WAVE_YD);
   const mound = lattice(rng, width, height, T.TERRAIN_MOUND_WAVE_YD);
-  const swellAmp = atDiff(T.TERRAIN_SWELL_YD, d) * mul;
-  const moundAmp = atDiff(T.TERRAIN_MOUND_YD, d) * mul;
+  const swellAmp = atDiff(T.TERRAIN_SWELL_YD, d) * mul * (lay.tier.moundScale ?? 1);
+  const moundAmp = atDiff(T.TERRAIN_MOUND_YD, d) * mul * (lay.tier.moundScale ?? 1);
   const flank = range(rng, T.TERRAIN_FLANK_YD) * mul;
   const camber = side(rng) * rng.float() * atDiff(T.TERRAIN_CAMBER, d) * mul;
   // The corridor terms come from the nearest centreline point, which jumps where two legs of a

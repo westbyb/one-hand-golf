@@ -1,5 +1,6 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { buildSeedLink, dailySeed, dateKey, parseHoleParam, parseSeedParam, parseTierParam, parseWoodsParam, resolveSeed, seedFromText } from './seed';
+import { COURSE_THEMES } from '../core/types';
+import { buildSeedLink, dailySeed, dailyTheme, dateKey, parseHoleParam, parseSeedParam, parseThemeParam, parseTierParam, parseWoodsParam, resolveSeed, seedFromText } from './seed';
 
 describe('seed helpers', () => {
   it('parses ?seed= numbers and text', () => {
@@ -23,6 +24,23 @@ describe('seed helpers', () => {
     expect(dateKey(new Date(2026, 10, 24, 23, 59))).toBe('2026-11-24');
     expect(dailySeed('2026-11-24')).toBe(dailySeed('2026-11-24'));
     expect(dailySeed('2026-11-24')).not.toBe(dailySeed('2026-11-25'));
+  });
+
+  it('picks a course theme per day: every theme once in any six days running', () => {
+    const keys = Array.from({ length: 400 }, (_, i) => dateKey(new Date(2026, 0, 1 + i)));
+    const themes = keys.map(dailyTheme);
+    expect(dailyTheme('2026-12-02')).toBe(dailyTheme('2026-12-02'));
+    for (let i = 0; i + COURSE_THEMES.length <= themes.length; i++) {
+      expect(new Set(themes.slice(i, i + COURSE_THEMES.length)).size).toBe(COURSE_THEMES.length);
+    }
+    expect(COURSE_THEMES).toContain(dailyTheme('not a date'));
+  });
+
+  it('carries the course theme in shared links', () => {
+    const url = buildSeedLink('https://x.test/golf/?theme=lakes', 42, { theme: 'links' });
+    expect(parseThemeParam(new URL(url).search)).toBe('links');
+    expect(parseThemeParam(new URL(buildSeedLink(url, 42)).search)).toBeNull();
+    expect(parseThemeParam('?theme=volcano')).toBeNull();
   });
 
   it('resolves a seed per mode', () => {

@@ -33,6 +33,16 @@ describe('save and load', () => {
     expect(roundExpired('endless', null, '2026-12-03')).toBe(false);
   });
 
+  it('rejects a save with an unknown course theme', () => {
+    const st = fakeStorage();
+    saveRound(st, Round.start({ mode: 'endless', seed: 9, theme: 'lakes', generate: () => Round.start({ mode: 'seeded', seed: 9 }).hole }));
+    expect(loadRound(st)?.theme).toBe('lakes');
+    const raw = JSON.parse(st.getItem(SAVE_KEY_ROUND)!);
+    raw.data.theme = 'volcano';
+    st.setItem(SAVE_KEY_ROUND, JSON.stringify(raw));
+    expect(loadRound(st)).toBeNull();
+  });
+
   it('round tier survives a save, and old saves without one load as easy', () => {
     const st = fakeStorage();
     const r = Round.start({ mode: 'seeded', seed: 99, tier: 'medium', generate: () => Round.start({ mode: 'seeded', seed: 99 }).hole });

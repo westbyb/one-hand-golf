@@ -1,8 +1,8 @@
 ﻿// Menu bottom sheet (DESIGN 4.1, 4.4, 7): main page, score card, settings, course seed and modes,
 // new-round confirmation and the nine-hole summary. Every control comes from the layout table.
-import type { Tier } from '../core/types';
+import type { CourseTheme, Tier } from '../core/types';
 import type { Mode, NineSummary, ScoreCard, Settings } from '../game';
-import { buildSeedLink, seedFromText } from '../game';
+import { THEMED_HOLES, buildSeedLink, seedFromText } from '../game';
 import { button, el, setText, show, type Placer } from './dom';
 import type { ControlId } from './layout';
 import { courseLabel, holesLabel, modeLabel, roundInProgress, scoreRows, settingsText, shareLink, summaryLines, tierLabel, totalLine } from './menulogic';
@@ -11,7 +11,7 @@ export interface MenuHost {
   settings(): Settings;
   setSettings(s: Settings): void; // apply at once and save
   card(): ScoreCard;
-  course(): { seed: number; mode: Mode; strokes: number; holeIndex: number; tier: Tier; woods: boolean };
+  course(): { seed: number; mode: Mode; strokes: number; holeIndex: number; tier: Tier; woods: boolean; theme: CourseTheme | null };
   startCourse(mode: Mode, seed?: number): void; // endless: fresh seed, daily: today's, seeded: seed
   dismissSummary(): void;
   onClose(): void;
@@ -200,7 +200,7 @@ export class Menu {
     let body = '';
     let close = 'Back';
     if (page === 'main') {
-      aside = courseLabel(h.mode, h.tier, h.woods);
+      aside = courseLabel(h.mode, h.tier, h.woods, h.holeIndex < THEMED_HOLES ? h.theme : null);
       close = 'Close';
     } else if (page === 'card') {
       const card = this.host.card();
@@ -304,7 +304,7 @@ Your current round will be lost.` : 'Your current round will be lost.';
   /** Shares a link to this course; with a hole number the link opens on that hole. */
   private async share(hole?: number): Promise<void> {
     const c = this.host.course();
-    const url = buildSeedLink(location.href, c.seed, { tier: c.tier, hole, woods: c.woods });
+    const url = buildSeedLink(location.href, c.seed, { tier: c.tier, hole, woods: c.woods, theme: c.theme });
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     const r = await shareLink(
       {

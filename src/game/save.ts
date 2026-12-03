@@ -1,4 +1,5 @@
 ﻿// Saving and loading through an injected storage (localStorage-shaped), versioned.
+import { COURSE_THEMES } from '../core/types';
 import type { GenerateHole, Tier } from '../core/types';
 import { Round } from './round';
 import type { RoundSnapshot } from './round';
@@ -104,6 +105,7 @@ function validSnapshot(d: unknown): d is RoundSnapshot {
     (d.penalty === null || d.penalty === 'water' || d.penalty === 'outOfBounds') &&
     (d.tier === undefined || TIERS.includes(d.tier)) &&
     (d.woods === undefined || typeof d.woods === 'boolean') &&
+    (d.theme === undefined || COURSE_THEMES.includes(d.theme as never)) &&
     (d.result === null || (isObj(d.result) && isNum(d.result.strokes) && isNum(d.result.score) && typeof d.result.pickedUp === 'boolean'))
   );
 }

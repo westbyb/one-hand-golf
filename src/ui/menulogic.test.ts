@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newCard, recordHole } from '../game';
-import { courseLabel, roundInProgress, scoreRows, settingsText, shareLink, summaryLines, tierBlurb, tierNote, totalLine } from './menulogic';
+import { courseLabel, roundInProgress, scoreRows, settingsText, shareLink, summaryLines, themeIntro, tierBlurb, tierNote, totalLine } from './menulogic';
 
 describe('score card rows', () => {
   it('lists holes with strokes, par and to-par, and a running total', () => {
@@ -53,6 +53,17 @@ describe('shareLink', () => {
   });
 });
 
+
+describe('course theme labels', () => {
+  it('names the theme in the menu title and opens and closes its course in the hole intro', () => {
+    expect(courseLabel('endless', 'pro', false, 'links')).toBe('Endless, Pro · Links');
+    expect(courseLabel('daily', 'easy', false, 'target')).toBe('Daily · Target golf');
+    expect(themeIntro('lakes', 0, 18)[0]).toBe("Today's course: Lakeside");
+    expect(themeIntro('lakes', 5, 18)).toEqual([]);
+    expect(themeIntro('lakes', 18, 18)[0]).toContain('Mixed holes from here');
+    expect(themeIntro(null, 0, 18)).toEqual([]);
+  });
+});
 
 describe('difficulty tier labels', () => {
   it('names the tier in the menu title only when it is not easy', () => {

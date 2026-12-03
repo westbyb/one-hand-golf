@@ -126,8 +126,19 @@ function creek(rng: Rng, lay: Layout): Vec2[] | null {
   return ribbon(path, 0, path.length, half);
 }
 
-/** Water for the hole: none, a pond beside the line, a creek across it, or a par 3 front pond. */
+/** Water for the hole: none, a pond beside the line, a creek across it, or a par 3 front pond; lakeside holes may add a second pond. */
 export function water(rng: Rng, lay: Layout): Vec2[][] {
+  const out = mainWater(rng, lay);
+  const extra = lay.tier.extraPondChance ?? 0;
+  if (lay.plain || extra <= 0 || rng.float() >= extra) return out;
+  for (let tries = 0; tries < T.WATER_TRIES; tries++) {
+    const poly = sidePond(rng, lay);
+    if (waterFits(poly, lay) && !out.some((o) => polygonsTouch(o, poly))) return [...out, poly];
+  }
+  return out;
+}
+
+function mainWater(rng: Rng, lay: Layout): Vec2[][] {
   if (lay.plain || rng.float() >= atDiff(T.WATER_CHANCE, lay.diff) + lay.tier.waterBonus) return [];
   const kindRoll = rng.float();
   for (let tries = 0; tries < T.WATER_TRIES; tries++) {

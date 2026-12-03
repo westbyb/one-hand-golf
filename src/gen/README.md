@@ -1,1 +1,1 @@
-﻿Hole generator, shapes, rasteriser and fairness checks (pure).
+﻿Hole generator, shapes, rasteriser and fairness checks (pure). `themes.ts`: course themes (links, lakes, sandbelt, woodland, highlands, target) that restyle a tier's profile for the day's first 18 holes.

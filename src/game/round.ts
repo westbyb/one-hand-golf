@@ -1,6 +1,6 @@
 ﻿// Round state machine (DESIGN 10.4): intro, aiming, swinging, ball moving, penalty, holed, score card.
 import { Surface } from '../core/types';
-import type { BallEvent, GenerateHole, Hole, Rng, Tier, Vec2 } from '../core/types';
+import type { BallEvent, CourseTheme, GenerateHole, Hole, Rng, Tier, Vec2 } from '../core/types';
 import { createRng, hash } from '../core/rng';
 import { generateHole } from '../gen';
 import type { Mode } from './seed';
@@ -10,6 +10,7 @@ import { newCard, nineSummary, recordHole, runningToPar } from './scoring';
 import type { NineSummary, ScoreCard } from './scoring';
 import { suggestShot } from './suggest';
 import type { ShotSuggestion } from './suggest';
+import { THEMED_HOLES } from './tuning';
 
 export type RoundPhase = 'intro' | 'aiming' | 'swinging' | 'ballMoving' | 'penalty' | 'holed' | 'scoreCard';
 export type PenaltyKind = 'water' | 'outOfBounds';
@@ -35,6 +36,7 @@ export interface RoundSnapshot {
   result: HoleResult | null; // set from holed on
   tier?: Tier; // hole difficulty tier; missing in saves from before tiers (easy)
   woods?: boolean; // tree-heavy holes; missing in saves from before the Trees setting (off)
+  theme?: CourseTheme; // style of the opening holes; missing when the round has none
 }
 
 export interface StartOptions {
@@ -44,6 +46,7 @@ export interface StartOptions {
   generate?: GenerateHole; // defaults to the real generator
   tier?: Tier; // hole difficulty tier, defaults to easy
   woods?: boolean; // tree-heavy holes (the Trees setting), defaults to off
+  theme?: CourseTheme | null; // style of the first THEMED_HOLES holes, defaults to none
   holeIndex?: number; // hole to open on, defaults to the first
 }
 
@@ -54,6 +57,7 @@ export class Round {
   readonly seed: number;
   readonly tier: Tier; // fixed for the round so a reload regenerates the same holes
   readonly woods: boolean; // tree-heavy holes, fixed for the round like the tier
+  readonly theme: CourseTheme | null; // style of the opening holes (the day's course), fixed like the tier
   card: ScoreCard;
   holeIndex = 0;
   phase: RoundPhase = 'intro';
@@ -67,11 +71,12 @@ export class Round {
   private readonly generate: GenerateHole;
   private cached: Hole | null = null;
 
-  private constructor(mode: Mode, seed: number, card: ScoreCard, generate: GenerateHole, tier: Tier = 'easy', woods = false) {
+  private constructor(mode: Mode, seed: number, card: ScoreCard, generate: GenerateHole, tier: Tier = 'easy', woods = false, theme: CourseTheme | null = null) {
     this.mode = mode;
     this.seed = seed >>> 0;
     this.tier = tier;
     this.woods = woods;
+    this.theme = theme;
     this.card = card;
     this.generate = generate;
   }
@@ -81,16 +86,21 @@ export class Round {
     return this.tier === 'pro';
   }
 
+  /** The theme shaping hole `index`: the round's for its first THEMED_HOLES holes, then none. */
+  themeAt(index: number): CourseTheme | null {
+    return index < THEMED_HOLES ? this.theme : null;
+  }
+
   /** Starts hole 1 in the intro. */
   static start(opts: StartOptions): Round {
-    const r = new Round(opts.mode, opts.seed, opts.card ?? newCard(), opts.generate ?? generateHole, opts.tier, opts.woods);
+    const r = new Round(opts.mode, opts.seed, opts.card ?? newCard(), opts.generate ?? generateHole, opts.tier, opts.woods, opts.theme ?? null);
     r.setupHole(opts.holeIndex ?? 0);
     return r;
   }
 
   /** Rebuilds a round from a snapshot. */
   static restore(snap: RoundSnapshot, card: ScoreCard, generate: GenerateHole = generateHole): Round {
-    const r = new Round(snap.mode, snap.seed, card, generate, snap.tier, snap.woods === true);
+    const r = new Round(snap.mode, snap.seed, card, generate, snap.tier, snap.woods === true, snap.theme ?? null);
     r.holeIndex = snap.holeIndex;
     r.phase = snap.phase;
     r.ball = { ...snap.ball };
@@ -106,7 +116,7 @@ export class Round {
   /** The current hole, generated on demand. */
   get hole(): Hole {
     if (!this.cached || this.cached.index !== this.holeIndex) {
-      this.cached = this.generate(this.seed, this.holeIndex, this.tier, this.woods);
+      this.cached = this.generate(this.seed, this.holeIndex, this.tier, this.woods, this.themeAt(this.holeIndex) ?? undefined);
     }
     return this.cached;
   }
@@ -231,6 +241,7 @@ export class Round {
       result: this.result ? { ...this.result } : null,
       tier: this.tier,
       woods: this.woods,
+      ...(this.theme && { theme: this.theme }),
     };
     if (this.phase === 'swinging') {
       return { ...base, phase: 'aiming', ball: { ...this.ball }, lie: this.lie, strokes: this.strokes, shotFrom: { ...this.shotFrom }, shotLie: this.shotLie };

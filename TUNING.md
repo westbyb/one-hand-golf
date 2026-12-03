@@ -159,6 +159,24 @@ Paths are relative to `src/`.
 Changing anything in gen/tuning.ts changes which course a given seed makes (old share links and
 the daily course change with it).
 
+### Course themes
+
+Each day's first 18 holes share a theme (DESIGN 7). The settings for each theme live in
+`gen/themes.ts`, as changes on top of the tier's profile. `THEMED_HOLES` (game/tuning.ts) sets
+how many opening holes a theme covers (18).
+
+| Theme | Main knobs | Complaint: move it |
+|---|---|---|
+| Links | `windScale` ×1.5, `treeScale` 0.15, `potBunkerChance` +0.35, `climbScale` 0.5, `moundScale` 1.6 | "Links wind is brutal": lower the wind (×1.3). "Doesn't feel like links": raise `moundScale` |
+| Lakeside | `waterBonus` +0.4, `lateralWaterChance` +0.35, `extraPondChance` 0.5 | "Wet every hole": lower `extraPondChance` (0.3) |
+| Sandbelt | `lzBunkerBonus` +0.3, `greenBunkerBonus` +2, `frontBunkerChance` +0.3, `potBunkerChance` +0.35 | "Too much sand": lower `greenBunkerBonus` to +1 |
+| Woodland | the Trees setting (`WOODS_*`) | see the woods rows above |
+| Highlands | `climbScale` 1.6, `moundScale` 1.25, `doglegChanceBonus` +0.15 | "Too much uphill": lower `climbScale` (1.4) |
+| Target golf | lengths ×0.86, `greenScale` ×0.85, `greenContourChance` +0.35 | "Greens too small": raise `greenScale` (×0.92) |
+
+`src/gen/themes.test.ts` checks that each theme still looks like its style, and
+`src/bot/themes.test.ts` checks that it stays fair.
+
 ## Camera and view
 
 | Knob | File:line | What it does | Now | Complaint: move it |
