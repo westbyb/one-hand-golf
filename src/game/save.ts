@@ -4,6 +4,7 @@ import { Round } from './round';
 import type { RoundSnapshot } from './round';
 import { newCard } from './scoring';
 import type { ScoreCard } from './scoring';
+import type { Mode } from './seed';
 import { SAVE_KEY_CARD, SAVE_KEY_ROUND, SAVE_KEY_SETTINGS, SAVE_VERSION } from './tuning';
 
 /** The slice of Storage we use. Tests pass a fake. */
@@ -107,9 +108,9 @@ function validSnapshot(d: unknown): d is RoundSnapshot {
   );
 }
 
-/** Saves the round (mid-hole ball position included) and its score card. */
-export function saveRound(storage: KeyValueStorage, round: Round): boolean {
-  const a = write(storage, SAVE_KEY_ROUND, round.snapshot());
+/** Saves the round (mid-hole ball position included) and its score card; `day` is today's date key. */
+export function saveRound(storage: KeyValueStorage, round: Round, day?: string): boolean {
+  const a = write(storage, SAVE_KEY_ROUND, day === undefined ? round.snapshot() : { ...round.snapshot(), day });
   const b = saveCard(storage, round.card);
   return a && b;
 }
@@ -119,6 +120,17 @@ export function loadRound(storage: KeyValueStorage, generate?: GenerateHole): Ro
   const d = read(storage, SAVE_KEY_ROUND);
   if (!validSnapshot(d)) return null;
   return Round.restore(d, loadCard(storage) ?? newCard(), generate);
+}
+
+/** Date key the saved round was last played on, or null (none saved, or an older save without one). */
+export function savedRoundDay(storage: KeyValueStorage): string | null {
+  const d = read(storage, SAVE_KEY_ROUND);
+  return isObj(d) && typeof d.day === 'string' ? d.day : null;
+}
+
+/** Endless and daily rounds are one day's course, so a save from an earlier day starts over on hole 1. A shared seed is kept. */
+export function roundExpired(mode: Mode, day: string | null, today: string): boolean {
+  return mode !== 'seeded' && day !== null && day !== today;
 }
 
 /** Forgets the saved round but keeps settings and the card (bests). */

@@ -2,7 +2,7 @@
 // requestAnimationFrame render with interpolation (DESIGN 10.4), behind the one-thumb HUD.
 import { Surface, type BallEvent, type BallState, type Club, type SwingResult, type Vec2 } from '../core/types';
 import {
-  Round, carryOverGround, clearRound, dailySeed, dailyStartHole, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseHoleParam, parseSeedParam, parseTierParam, parseWoodsParam, saveRound, saveSettings,
+  Round, carryOverGround, clearRound, dailySeed, dateKey, effectiveCarry, loadRound, loadSettings, newCard, parseHoleParam, parseSeedParam, parseTierParam, parseWoodsParam, roundExpired, saveRound, saveSettings, savedRoundDay,
   type KeyValueStorage, type Mode, type Settings, type ShotOutcome,
 } from '../game';
 import { AimControl, wrapAngle } from '../input/aim';
@@ -162,8 +162,11 @@ export class Game {
 
   private initialRound(): Round {
     const urlSeed = parseSeedParam(location.search);
+    const today = dateKey(new Date());
     const saved = loadRound(this.storage);
-    if (saved && (urlSeed === null || saved.seed === urlSeed)) return saved;
+    // Endless and daily rounds are a day's course: coming back on a new day opens a fresh one on hole 1.
+    const expired = saved !== null && roundExpired(saved.mode, savedRoundDay(this.storage), today);
+    if (saved && !expired && (urlSeed === null || saved.seed === urlSeed)) return saved;
     if (urlSeed !== null) {
       // A shared link may carry the tier and hole it was shared from.
       const linkTier = parseTierParam(location.search);
@@ -172,14 +175,17 @@ export class Game {
       const woods = parseWoodsParam(location.search) || (linkTier === null && this.settings.woods);
       return Round.start({ mode: 'seeded', seed: urlSeed, card: newCard(saved?.card.bests), tier, woods, holeIndex: parseHoleParam(location.search) });
     }
-    return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests), tier: this.settings.tier, woods: this.settings.woods, holeIndex: dailyStartHole(dateKey(new Date())) });
+    if (expired && saved.mode === 'daily') {
+      return Round.start({ mode: 'daily', seed: dailySeed(today), card: newCard(saved.card.bests), tier: this.settings.tier, woods: this.settings.woods });
+    }
+    return Round.start({ mode: 'endless', seed: freshSeed(), card: newCard(saved?.card.bests), tier: this.settings.tier, woods: this.settings.woods });
   }
 
   /** Endless (fresh seed), daily (today's seed) or a given seed; the URL follows the course. */
   private startCourse(mode: Mode, seed?: number): void {
     clearRound(this.storage);
     const s = mode === 'daily' ? dailySeed(dateKey(new Date())) : mode === 'seeded' ? (seed ?? freshSeed()) : freshSeed();
-    this.round = Round.start({ mode, seed: s, card: newCard(this.round.card.bests), tier: this.settings.tier, woods: this.settings.woods, holeIndex: mode === 'endless' ? dailyStartHole(dateKey(new Date())) : 0 });
+    this.round = Round.start({ mode, seed: s, card: newCard(this.round.card.bests), tier: this.settings.tier, woods: this.settings.woods });
     const url = new URL(location.href);
     if (mode === 'seeded') url.searchParams.set(SEED_PARAM, String(s));
     else url.searchParams.delete(SEED_PARAM);
@@ -218,7 +224,7 @@ export class Game {
   }
 
   private save(): void {
-    saveRound(this.storage, this.round);
+    saveRound(this.storage, this.round, dateKey(new Date()));
   }
 
   /** Default aim and auto club for a new shot from the ball's spot (putter on the green). */

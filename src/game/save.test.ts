@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, clearRound, loadCard, loadRound, loadSettings, saveCard, saveRound, saveSettings } from './save';
+import { DEFAULT_SETTINGS, clearRound, loadCard, loadRound, loadSettings, roundExpired, saveCard, saveRound, saveSettings, savedRoundDay } from './save';
 import { Round } from './round';
 import { newCard, recordHole } from './scoring';
 import { SAVE_KEY_CARD, SAVE_KEY_ROUND, SAVE_KEY_SETTINGS, SAVE_VERSION } from './tuning';
@@ -16,6 +16,21 @@ describe('save and load', () => {
     expect(DEFAULT_SETTINGS.tier).toBe('pro');
     st.setItem(SAVE_KEY_SETTINGS, JSON.stringify({ v: SAVE_VERSION, data: { leftHanded: 'yes', sound: false, tier: 'brutal' } }));
     expect(loadSettings(st)).toEqual({ ...DEFAULT_SETTINGS, sound: false });
+  });
+
+  it('endless and daily saves expire on a new day, shared seeds and undated saves do not', () => {
+    const st = fakeStorage();
+    const r = Round.start({ mode: 'endless', seed: 5, generate: () => Round.start({ mode: 'seeded', seed: 5 }).hole });
+    saveRound(st, r);
+    expect(savedRoundDay(st)).toBeNull();
+    saveRound(st, r, '2026-12-02');
+    expect(savedRoundDay(st)).toBe('2026-12-02');
+    expect(loadRound(st)?.seed).toBe(5); // the day field does not break loading
+    expect(roundExpired('endless', '2026-12-02', '2026-12-02')).toBe(false);
+    expect(roundExpired('endless', '2026-12-02', '2026-12-03')).toBe(true);
+    expect(roundExpired('daily', '2026-12-02', '2026-12-03')).toBe(true);
+    expect(roundExpired('seeded', '2026-12-02', '2026-12-03')).toBe(false);
+    expect(roundExpired('endless', null, '2026-12-03')).toBe(false);
   });
 
   it('round tier survives a save, and old saves without one load as easy', () => {
